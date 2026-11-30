@@ -7490,6 +7490,7 @@ function pgContr() {
     <div class="seg" id="cvw"><button data-v="sem">${ic('calendar')}<span class="desk-only">Por semana</span></button><button data-v="tbl">${ic('table')}<span class="desk-only">Tabela</span></button></div>
     <button class="btn" id="cExp" title="Exportar Excel / PDF">${ic('download')}</button>
     ${canEdit() && !isGestor() ? `<button class="btn" id="cCruz" title="Junta duplicadas, coloca no quadro quem ainda não entrou, marca alocado quem já está e desligado quem já saiu">${ic('swap')} Cruzar com o quadro</button>` : ''}
+    ${isAdmin() ? `<button class="btn" id="cHcm" title="Compara a lista de colaboradores ativos do Bizneo HCM com o Quadro">${ic('file')} Conferir com o HCM</button>` : ''}
     ${canContr() ? `<button class="btn primary" id="cNew">${ic('plus')} Nova contratação</button>` : ''}
   </div>
   <div id="cBulk" class="bulk hidden"></div>
@@ -7573,6 +7574,7 @@ function pgContr() {
   $('#cExp').onclick = () => exportCSV('contratacoes', HX, filt().map(r => HX.map(k => r[k])));
   if ($('#cNew')) $('#cNew').onclick = () => openContr(null);
   if ($('#cCruz')) $('#cCruz').onclick = e => openCruzar(e.currentTarget);
+  if ($('#cHcm')) $('#cHcm').onclick = () => openConfHcm();
   drawPer(); drawCk(); draw();
   // gráfico semanal
   const weeks = []; for (let i = 11; i >= -2; i--) weeks.push(new Date(ws.getTime() - i * 7 * 864e5));
@@ -8763,6 +8765,57 @@ function alocSug_(c, usadas) {
   return L.length ? L[0].r : null;
 }
 // Assistente de contratações: junta duplicadas, marca quem já está no quadro / já saiu e aloca quem ainda não entrou no quadro
+/* ---------------- Conferência Quadro × Bizneo HCM (planilha exportada) ---------------- */
+let xlsxLib_ = null;
+const xlsxCarregar_ = () => xlsxLib_ || (xlsxLib_ = new Promise((ok, erro) => { if (window.XLSX) return ok(); const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = () => ok(); sc.onerror = () => { xlsxLib_ = null; erro(new Error('Não foi possível ler a planilha. Verifique a internet.')); }; document.head.appendChild(sc); }));
+function hcmLer_(linhas) {
+  const hi = linhas.findIndex(l => (l || []).some(c => /^(NOME|NOME COMPLETO|COLABORADOR|EMPREGADO|FUNCIONARIO)$/.test(norm(c))));
+  if (hi < 0) throw new Error('Não achei a coluna de nome na planilha. Ela precisa ter um cabeçalho "Nome" ou "Colaborador".');
+  const H = linhas[hi].map(c => norm(c)), col = re => H.findIndex(x => re.test(x));
+  const cN = H.findIndex(x => /^(NOME|NOME COMPLETO|COLABORADOR|EMPREGADO|FUNCIONARIO)$/.test(x)), cS = col(/SITUACAO|STATUS|ESTADO|ATIVO/), cL = col(/LOJA|UNIDADE|FILIAL|CENTRO DE CUSTO|LOCAL DE TRABALHO|DEPARTAMENTO|EMPRESA/), cF = col(/CARGO|FUNCAO|POSTO/);
+  return linhas.slice(hi + 1).map(l => ({ nome: String(l[cN] || '').trim(), st: cS >= 0 ? String(l[cS] || '') : '', loja: cL >= 0 ? String(l[cL] || '').trim() : '', cargo: cF >= 0 ? String(l[cF] || '').trim() : '' }))
+    .filter(x => x.nome && !/DESLIG|INATIV|BAIXA|DEMIT|RESCIS/.test(norm(x.st)));
+}
+function hcmComparar_(hcm) {
+  const k1 = s => norm(s).replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim(), k2 = s => { const p = k1(s).split(' ').filter(w => w.length > 2); return p.length > 1 ? p[0] + ' ' + p[p.length - 1] : k1(s); };
+  const quadro = S.all.filter(r => r.nome).map(r => ({ nome: r.nome, loja: LOJA_NOMES[r.loja] || r.loja, funcao: r.funcao, a: k1(r.nome), b: k2(r.nome) }));
+  const hA = new Set(hcm.map(x => k1(x.nome))), hB = new Set(hcm.map(x => k2(x.nome))), qA = new Set(quadro.map(x => x.a)), qB = new Set(quadro.map(x => x.b));
+  const soHcm = hcm.filter(x => !qA.has(k1(x.nome)) && !qB.has(k2(x.nome)));
+  const soQuadro = quadro.filter(x => !hA.has(x.a) && !hB.has(x.b));
+  return { soHcm, soQuadro, ok: hcm.length - soHcm.length, total: hcm.length };
+}
+function openConfHcm() {
+  modal({
+    title: 'Conferir com o Bizneo HCM', icon: 'check',
+    body: `<p class="muted" style="margin-top:0">No Bizneo HCM, exporte a lista de <b>colaboradores ativos</b> em Excel ou CSV e envie aqui. O Quadro compara pelo nome e mostra quem está em um e não está no outro. A planilha é lida só no seu navegador e não fica salva.</p>
+      <label class="btn primary">${ic('file')} Escolher planilha<input type="file" id="hcF" accept=".xlsx,.xls,.csv" hidden></label>
+      <div id="hcR" class="mt"></div>`,
+    foot: `<button class="btn" data-close>Fechar</button>`,
+    onMount: m => {
+      $('#hcF', m.el).onchange = async e => {
+        const fl = e.target.files[0], R = $('#hcR', m.el); if (!fl) return;
+        R.innerHTML = '<div class="spin"></div>';
+        try {
+          await xlsxCarregar_();
+          const wb = /\.csv$/i.test(fl.name) ? window.XLSX.read(await fl.text(), { type: 'string' }) : window.XLSX.read(await fl.arrayBuffer(), { type: 'array' });
+          const linhas = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+          const c = hcmComparar_(hcmLer_(linhas));
+          const grp = {}; c.soHcm.forEach(x => (grp[x.loja || 'Sem unidade'] = grp[x.loja || 'Sem unidade'] || []).push(x));
+          const lst = (a, f) => a.length ? `<div class="dv-list">${a.map(f).join('')}</div>` : `<div class="dv-ok">${ic('check')} Nada aqui</div>`;
+          R.innerHTML = `<div class="card" style="margin-bottom:10px"><b>${c.ok}</b> de ${c.total} colaboradores ativos do HCM batem com o Quadro.</div>
+            <h3 style="margin:14px 0 4px">No HCM, mas fora do Quadro (${c.soHcm.length})</h3><div class="muted" style="font-size:12.5px">Admitidos que ainda não foram colocados no quadro. Unidades que não têm quadro no sistema (ex.: administrativo) aparecem aqui também e podem ser ignoradas.</div>
+            ${Object.keys(grp).sort().map(g => `<div style="margin-top:8px;font-weight:700;font-size:13px">${h(g)} · ${grp[g].length}</div>` + lst(grp[g], x => `<div class="dv-it"><div><b>${h(x.nome)}</b><span>${h(x.cargo)}</span></div></div>`)).join('') || lst([], null)}
+            <h3 style="margin:18px 0 4px">No Quadro, mas não ativo no HCM (${c.soQuadro.length})</h3><div class="muted" style="font-size:12.5px">Possíveis desligados que continuam no quadro, ou nome escrito diferente nos dois sistemas.</div>
+            ${lst(c.soQuadro, x => `<div class="dv-it"><div><b>${h(x.nome)}</b><span>${h(x.loja)} · ${h(x.funcao)}</span></div></div>`)}
+            <button class="btn mt" id="hcX">${ic('download')} Baixar resultado (CSV)</button>`;
+          $('#hcX', m.el).onclick = () => exportCSV('conferencia_hcm', ['SITUAÇÃO', 'NOME', 'LOJA / UNIDADE', 'CARGO / FUNÇÃO'], c.soHcm.map(x => ['No HCM, fora do Quadro', x.nome, x.loja, x.cargo]).concat(c.soQuadro.map(x => ['No Quadro, fora do HCM', x.nome, x.loja, x.funcao])));
+        } catch (er) { R.innerHTML = `<div class="card" style="color:var(--bad)">${h(er.message)}</div>`; }
+        e.target.value = '';
+      };
+    }
+  });
+}
+
 async function openCruzar(btn) {
   const K = S.ck, rows = (S.data.contratacoes.rows || []).filter(r => r[K.colab]);
   // 1) duplicadas: mesmo nome + mesma loja com até 60 dias de diferença

@@ -1,1 +1,1 @@
-versao: agenda - link de agendamento dos outros recrutadores 2026-11-27
+versao: dashboard objetivo (vagas em aberto por loja) 2026-11-30

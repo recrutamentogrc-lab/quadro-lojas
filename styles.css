@@ -1610,3 +1610,21 @@ body:has(.app)::after{content:"";position:fixed;inset:-10%;pointer-events:none;z
 @media (min-width:861px){.sidebar{background:linear-gradient(165deg,rgba(30,36,190,.66),rgba(10,13,124,.6) 50%,rgba(6,8,82,.72))!important}}
 :root[data-theme="light"] .modal{background:rgba(255,255,255,.7)!important}
 :root[data-theme="light"] .topbar{background:rgba(255,255,255,.45)!important}
+
+/* dashboard objetivo: vagas em aberto por loja */
+.dv-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.dv-top>div:first-child{display:flex;flex-direction:column;flex:1;min-width:140px}
+.dv-top b{font-size:40px;line-height:1.1;color:var(--bad);font-weight:800}
+.dv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-items:start}
+.dv-loja{border-top:4px solid var(--lc);padding:14px}
+.dv-h{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
+.dv-h b{display:block;font-size:16px}.dv-h span{font-size:12px}
+.dv-n{font-size:28px;font-weight:800;text-align:right;line-height:1}.dv-n small{display:block;font-size:11px;font-weight:600;color:var(--muted)}
+.dv-list{margin-top:12px;display:flex;flex-direction:column;gap:2px}
+.dv-it{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;text-decoration:none;color:inherit;background:var(--surface2)}
+.dv-it:hover{background:var(--surface3)}
+.dv-it b{display:block;font-size:13.5px;font-weight:600}.dv-it span{font-size:11.5px;color:var(--muted)}
+.dv-q{display:flex;gap:6px;align-items:center;font-weight:700;font-size:13px;white-space:nowrap}
+.dv-q em{font-style:normal;font-size:11px;padding:2px 6px;border-radius:999px;background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.dv-ok{margin-top:12px;color:var(--ok);font-weight:600;font-size:13px;display:flex;gap:6px;align-items:center}
+@media(max-width:600px){.dv-grid{grid-template-columns:1fr}.dv-top b{font-size:34px}}

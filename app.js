@@ -5155,134 +5155,22 @@ function table(el, key, cols, data, onRow) {
  * DASHBOARD
  * ===================================================================== */
 function pgDash() {
-  setTitle('Dashboard', 'Visão geral de todas as lojas');
-  const T = S.tot, L = S.data.lojas, D = S.data;
-  const hr = new Date().getHours();
-  const saud = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
-  const contrPend = (D.contratacoes.rows || []).filter(r => r._pend);
-  const expV = (D.experiencias || []).filter(e => e._exp && e._dias <= 15);
-  const fech30 = (D.vagasFechadas || []).filter(v => { const d = daysTo(parseISO(v.fechamento)); return d != null && d >= -30; });
-  const tFech = (D.vagasFechadas || []).filter(v => parseISO(v.abertura) && parseISO(v.fechamento)).map(v => (parseISO(v.fechamento) - parseISO(v.abertura)) / 864e5).filter(x => isFinite(x) && x >= 0);
-  const tMedioFech = tFech.length ? Math.round(sum(tFech) / tFech.length) : null;
-
-  // alertas
-  const alerts = [];
-  (D.experiencias || []).filter(e => e._exp && e._dias <= 7).sort((a, b) => a._dias - b._dias).forEach(e => alerts.push({ c: e._dias <= 2 ? 'c-red' : 'c-amber', i: 'clock', t: `${e.nome}`, s: `Experiência de ${e._prox} dias vence ${e._dias === 0 ? 'hoje' : 'em ' + e._dias + ' dia(s)'} · ${LOJA_NOMES[e._loja] || e.loja}`, href: '#/experiencias' }));
-  L.forEach(l => {
-    if (l.st.aprendiz < l.st.cotaAprendiz) alerts.push({ c: 'c-violet', i: 'grad', t: `${l.nome}: aprendizes abaixo da meta`, s: `${l.st.aprendiz} de ${l.st.cotaAprendiz} (5% de ${l.st.baseAprendiz} colaboradores, sem gerentes, diretoria, aprendizes e estagiários)`, href: '#/loja/' + l.key });
-    if (l.st.pcd < l.st.cotaPcd) alerts.push({ c: 'c-pink', i: 'accessibility', t: `${l.nome}: PCD abaixo da meta`, s: `${l.st.pcd} de ${l.st.cotaPcd} (${Math.round(S.pcdPct * 100)}% de ${l.st.empregados} empregados · faixa da empresa: ${S.tot.empregados} empregados)`, href: '#/loja/' + l.key });
-  });
-  // conferência do quadro: diferenças que fazem Ideal − Atual não bater com as vagas
-  if (isAdmin()) L.forEach(l => {
-    const dif = l.setores.filter(sx => sx.padrao && Math.abs(sx.padrao - sum(sx.linhas, r => r.qt)) > .001);
-    if (dif.length) alerts.push({ c: 'c-amber', i: 'alert', t: `${l.nome}: padrão do setor diferente das posições`, s: dif.map(sx => `${sx.nome} (padrão ${fmt(sx.padrao)} × ${fmt(sum(sx.linhas, r => r.qt))} posições)`).join(' · '), href: '#/loja/' + l.key });
-    const vz = l.rows.filter(r => !r.nome && !r.isVaga);
-    if (vz.length) alerts.push({ c: 'c-amber', i: 'alert', t: `${l.nome}: ${vz.length} posição(ões) vazia(s) sem vaga aberta`, s: vz.map(r => `${r.setor} · ${r.funcao}`).join(' · '), href: '#/loja/' + l.key });
-  });
-  const velhas = S.all.filter(r => r.vagaAberta && r.dias != null && r.dias > 30);
-  if (velhas.length) alerts.push({ c: 'c-red', i: 'briefcase', t: `${velhas.length} vaga(s) abertas há mais de 30 dias`, s: 'Revise o andamento da seleção', href: '#/vagas' });
-  if (isAdmin() && S.notif.pendentes) alerts.unshift({ c: 'c-amber', i: 'check', t: `${S.notif.pendentes} solicitação(ões) aguardando sua aprovação`, s: 'Requisições de vaga e alterações de recrutadores', href: '#/aprovacoes' });
-  if (contrPend.length) alerts.push({ c: 'c-blue', i: 'userplus', t: `${contrPend.length} contratação(ões) aguardando alocação`, s: 'Vincule ao quadro da loja', href: '#/contratacoes' });
-
-  const nova = L.find(l => l.nova);
-  const v = $('#view');
-  v.innerHTML = `
-  <div class="hero hero-dash" style="--lc:#ff5a14;--foto:url('${GRC_FOTO_}sobre-equipe.jpg')">
-    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:relative;z-index:1">
-      ${avatar(S.user.nome, S.user.foto, 'lg')}
-      <div style="flex:1;min-width:220px">
-        <div class="muted" style="font-weight:600">${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}</div>
-        <h2>${saud}, ${h(S.user.nome.split(' ')[0])}!</h2>
-        <div class="muted" style="margin-top:4px">Atualizado em ${h(D.atualizadoEm || '')} · ${L.length} lojas no seu acesso</div>
-        ${!S.user.foto ? `<a class="btn sm" href="#/perfil" style="margin-top:10px">${ic('camera')} Adicionar minha foto</a>` : ''}
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <a class="btn" href="#/vagas">${ic('briefcase')} Ver vagas</a>
-        ${canContr() ? `<a class="btn primary" href="#/contratacoes">${ic('userplus')} Contratações</a>` : ''}
-      </div>
-    </div>
-    <div class="stats">
-      <div><b>${fmt(T.ideal)}</b><span>QUADRO IDEAL</span></div>
-      <div><b>${fmt(T.atual)}</b><span>QUADRO ATUAL</span></div>
-      <div><b>${T.ocup}%</b><span>OCUPAÇÃO</span></div>
-      <div><b>${T.colab}</b><span>COLABORADORES NO QUADRO</span></div>
-      <div><b style="color:var(--bad)">${T.vagas}</b><span>VAGAS EM ABERTO</span></div>
-    </div>
-  </div>
-
-  <div class="grid g4 mt">
-    ${kpi({ lbl: 'Vagas em aberto', val: `${T.vagas} <small>posições</small>`, sub: `${fmt(T.vagasQt)} em quadro (FTE) · ${T.futuras} futuras`, icon: 'briefcase', c: 'c-red', href: '#/vagas' })}
-    ${kpi({ lbl: 'Ocupação do quadro', val: `${T.ocup}%`, bar: T.ocup, sub: `${fmt(T.atual)} de ${fmt(T.ideal)} posições`, icon: 'target', c: 'c-cyan' })}
-    ${kpi({ lbl: 'Aprendizes', val: `${T.aprendiz} <small>/ meta ${T.cotaAprendiz}</small>`, bar: pct(T.aprendiz, T.cotaAprendiz), sub: T.aprendiz >= T.cotaAprendiz ? `${ic('check')} Meta atingida` : `Faltam ${T.cotaAprendiz - T.aprendiz} para a meta`, icon: 'grad', c: 'c-violet' })}
-    ${kpi({ lbl: 'PCD', val: `${T.pcd} <small>/ meta ${T.cotaPcd}</small>`, bar: pct(T.pcd, T.cotaPcd), sub: (T.pcd >= T.cotaPcd ? `${ic('check')} Meta atingida` : `Faltam ${T.cotaPcd - T.pcd} para a meta`) + ` · faixa ${Math.round(S.pcdPct * 100)}% (${T.empregados} empregados)`, icon: 'accessibility', c: 'c-pink' })}
-    ${kpi({ lbl: 'Em aviso prévio', val: T.aviso, sub: 'Vagas que vão abrir', icon: 'door', c: 'c-amber' })}
-    ${kpi({ lbl: 'Contratações pendentes', val: contrPend.length, sub: 'Aguardando alocação no quadro', icon: 'userplus', c: 'c-blue', href: '#/contratacoes' })}
-    ${kpi({ lbl: 'Experiências a vencer', val: `${expV.length} <small>em 15 dias</small>`, sub: `${(D.experiencias || []).filter(e => e._exp && e._dias <= 7).length} nos próximos 7 dias`, icon: 'clock', c: 'c-amber', href: '#/experiencias' })}
-    ${kpi({ lbl: 'Vagas fechadas (30d)', val: fech30.length, sub: tMedioFech != null ? `Tempo médio p/ fechar: ${tMedioFech} dias` : 'Histórico começa a contar pelo sistema', icon: 'trend', c: 'c-green' })}
-  </div>
-
-  <div class="grid g4 mt">${L.map(storeCard).join('')}</div>
-
-  <div class="grid g-dash mt">
-    <div class="card"><div class="card-h"><div><h3>Vagas abertas por setor</h3><div class="sub">Empilhado por loja</div></div><a class="btn sm" href="#/vagas">Detalhar</a></div><div class="chart-box" style="height:320px"><canvas id="chSetor"></canvas></div></div>
-    <div class="card"><div class="card-h"><div><h3>Alertas</h3><div class="sub">O que precisa da sua atenção</div></div><span class="badge ${alerts.length ? 'b-bad' : 'b-ok'}">${alerts.length}</span></div>
-      <div class="alist">${alerts.length ? alerts.map(a => `<a class="aitem ${a.c}" href="${a.href}" style="text-decoration:none"><div class="ai" style="background:color-mix(in srgb,var(--kc) 15%,transparent);color:var(--kc)">${ic(a.i)}</div><div><b>${h(a.t)}</b><span>${h(a.s)}</span></div></a>`).join('') : `<div class="empty">${ic('check')}<div>Tudo em dia!</div></div>`}</div>
-    </div>
-  </div>
-
-  <div class="grid g3 mt">
-    <div class="card"><div class="card-h"><h3>Ideal × Atual por loja</h3></div><div class="chart-box sm"><canvas id="chIdeal"></canvas></div></div>
-    <div class="card"><div class="card-h"><h3>Composição do quadro</h3><span class="sub">por tipo de contrato</span></div><div class="chart-box sm"><canvas id="chContr"></canvas></div></div>
-    <div class="card"><div class="card-h"><h3>Tempo de casa</h3><span class="sub">colaboradores</span></div><div class="chart-box sm"><canvas id="chTempo"></canvas></div></div>
-  </div>
-
-  <div class="grid g-dash mt">
-    ${nova ? eusebioCard(nova) : '<div></div>'}
-    <div class="card"><div class="card-h"><h3>Atividade recente</h3>${isAdmin() ? '<a class="btn sm" href="#/historico">Ver tudo</a>' : ''}</div>
-      <div class="alist">${(D.log || []).length ? D.log.slice(0, 12).map(l => `<div class="aitem"><div class="ai" style="background:var(--surface3)">${ic(/Abriu|posição/.test(l.acao) ? 'briefcase' : /Preencheu|contrata/i.test(l.acao) ? 'userplus' : /acesso|senha/i.test(l.acao) ? 'shield' : 'edit')}</div><div><b>${h(l.acao)}${l.loja ? ' · ' + h(LOJA_NOMES[l.loja] || l.loja) : ''}</b><span>${h(l.detalhe)}<br>${h(l.usuario)} · ${h(l.data)}</span></div></div>`).join('') : '<div class="empty">Sem registros ainda</div>'}</div>
-    </div>
-  </div>`;
-  $$('.store', v).forEach(el => el.onclick = () => location.hash = '#/loja/' + el.dataset.k);
-
-  // charts
-  const vagas = S.all.filter(r => r.vagaAberta);
-  const setorNorm = s => norm(s).replace(/PREVENCAO DE PERDAS/, 'PREVENCAO').replace(/DEPOSITO/, 'DEPOSITO').replace(/ACOUGUE.*/, 'ACOUGUE');
-  const setores = uniq(vagas.map(r => setorNorm(r.setor)));
-  setores.sort((a, b) => vagas.filter(r => setorNorm(r.setor) === b).length - vagas.filter(r => setorNorm(r.setor) === a).length);
-  const top = setores.slice(0, 10);
-  chart($('#chSetor'), {
-    type: 'bar',
-    data: { labels: top.map(s => s.replace('FRENTE DE LOJA - ', 'F.L. ').replace('LOGISTICA - ', '')), datasets: L.map(l => ({ label: l.nome, data: top.map(s => vagas.filter(r => r.loja === l.key && setorNorm(r.setor) === s).length), backgroundColor: l.color, borderRadius: 6, maxBarThickness: 22 })) },
-    options: { indexAxis: 'y', scales: { x: { stacked: true, grid: { color: css('--border') }, ticks: { precision: 0 } }, y: { stacked: true, grid: { display: false } } } }
-  });
-  chart($('#chIdeal'), {
-    type: 'bar',
-    data: { labels: L.map(l => l.nome), datasets: [{ label: 'Ideal', data: L.map(l => l.st.ideal), backgroundColor: css('--surface3'), borderRadius: 8, maxBarThickness: 30 }, { label: 'Atual', data: L.map(l => l.st.atual), backgroundColor: L.map(l => l.color), borderRadius: 8, maxBarThickness: 30 }] },
-    options: { scales: { y: { grid: { color: css('--border') } }, x: { grid: { display: false } } } }
-  });
-  const ctMap = {};
-  S.all.filter(r => r.nome).forEach(r => { let c = norm(r.contrato); c = /APRENDIZ/.test(c) ? 'Aprendiz' : /ESTAGIO/.test(c) ? 'Estágio' : /PARCIAL/.test(c) ? 'Parcial' : /RATEIO/.test(c) ? 'Rateio' : /INTEGRAL/.test(c) || !c ? 'Integral' : 'Outros'; ctMap[c] = (ctMap[c] || 0) + 1; });
-  const ctK = Object.keys(ctMap).sort((a, b) => ctMap[b] - ctMap[a]);
-  chart($('#chContr'), {
-    type: 'doughnut',
-    data: { labels: ctK, datasets: [{ data: ctK.map(k => ctMap[k]), backgroundColor: ['#6366f1', '#a78bfa', '#22d3ee', '#f59e0b', '#f472b6', '#94a3b8'], borderColor: css('--surface'), borderWidth: 3 }] },
-    options: { cutout: '68%', plugins: { legend: { position: 'right' } } }
-  });
-  const faixas = [['< 3 meses', 0, 3], ['3–12 m', 3, 12], ['1–2 anos', 12, 24], ['2–5 anos', 24, 60], ['5+ anos', 60, 1e4]];
-  const ms = S.all.filter(r => r.nome && r.meses != null).map(r => r.meses);
-  chart($('#chTempo'), {
-    type: 'bar',
-    data: { labels: faixas.map(f => f[0]), datasets: [{ label: 'Colaboradores', data: faixas.map(f => ms.filter(m => m >= f[1] && m < f[2]).length), backgroundColor: ['#f87171', '#fbbf24', '#22d3ee', '#6366f1', '#34d399'], borderRadius: 8, maxBarThickness: 40 }] },
-    options: { plugins: { legend: { display: false } }, scales: { y: { grid: { color: css('--border') }, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
-  });
-  if (nova) {
-    const nv = nova.setores.filter(s => s.linhas.length).map(s => ({ n: s.nome, p: s.linhas.length, o: s.linhas.filter(r => r.nome).length }));
-    chart($('#chNova'), {
-      type: 'bar',
-      data: { labels: nv.map(x => x.n.replace('FRENTE DE LOJA - ', 'F.L. ').replace('LOGISTICA - ', '')), datasets: [{ label: 'Preenchidas', data: nv.map(x => x.o), backgroundColor: nova.color, borderRadius: 6 }, { label: 'Em aberto', data: nv.map(x => x.p - x.o), backgroundColor: css('--surface3'), borderRadius: 6 }] },
-      options: { scales: { x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 50, minRotation: 40, font: { size: 10 } } }, y: { stacked: true, grid: { color: css('--border') }, ticks: { precision: 0 } } } }
-    });
-  }
+  setTitle('Dashboard', 'Vagas em aberto por loja');
+  const L = S.data.lojas, vagas = S.all.filter(r => r.vagaAberta);
+  const fn = r => String(r.funcao || r.cargo || 'Vaga').trim();
+  const card = l => {
+    const vs = vagas.filter(r => r.loja === l.key), g = {};
+    vs.forEach(r => { const k = norm(fn(r)) + '|' + norm(r.setor); (g[k] = g[k] || { f: fn(r), s: r.setor || '', n: 0, d: 0 }).n++; g[k].d = Math.max(g[k].d, r.dias || 0); });
+    const it = Object.values(g).sort((a, b) => b.n - a.n || a.f.localeCompare(b.f));
+    return `<div class="card dv-loja" style="--lc:${l.color}">
+      <a class="dv-h" href="#/loja/${l.key}">${lojaLogoTile_(l)}<div style="flex:1;min-width:0"><b>${h(l.nome)}</b><span class="muted">${h(l.sub || '')}</span></div><div class="dv-n" style="color:${vs.length ? 'var(--bad)' : 'var(--ok)'}">${vs.length}<small>${vs.length === 1 ? 'vaga' : 'vagas'}</small></div></a>
+      ${it.length ? `<div class="dv-list">${it.map(x => `<a class="dv-it" href="#/vagas"><div><b>${h(x.f)}</b><span>${h(x.s)}</span></div><div class="dv-q">${x.n > 1 ? '×' + x.n : ''}${x.d > 30 ? `<em title="Aberta há mais de 30 dias">${x.d}d</em>` : ''}</div></a>`).join('')}</div>` : `<div class="dv-ok">${ic('check')} Quadro completo</div>`}
+    </div>`;
+  };
+  const ord = L.slice().sort((a, b) => vagas.filter(r => r.loja === b.key).length - vagas.filter(r => r.loja === a.key).length);
+  $('#view').innerHTML = `
+  <div class="dv-top card"><div><span class="muted">Vagas em aberto</span><b>${vagas.length}</b></div><div class="muted" style="font-size:13px">${L.filter(l => vagas.some(r => r.loja === l.key)).length} de ${L.length} lojas com vagas</div><a class="btn" href="#/vagas">${ic('briefcase')} Ver todas</a></div>
+  <div class="dv-grid mt">${ord.map(card).join('')}</div>`;
 }
 function storeCard(l) {
   const s = l.st;

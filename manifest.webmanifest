@@ -1,7 +1,7 @@
 {
-  "name": "Quadro de Lojas · GRC",
-  "short_name": "Quadro GRC",
-  "description": "Quadro de pessoal, vagas e recrutamento das lojas do Grupo R Center",
+  "name": "RH GRC · Grupo R Center",
+  "short_name": "RH GRC",
+  "description": "Recursos Humanos do Grupo R Center",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

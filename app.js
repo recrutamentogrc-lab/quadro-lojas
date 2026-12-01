@@ -3556,7 +3556,7 @@ function animaView_(v) {
     tn.nodeValue = m[1] + fmtN(0) + m[3]; requestAnimationFrame(passo);
   });
 }
-function setTitle(t, crumb) { $('#title').textContent = t; $('#crumb').textContent = crumb || ''; document.title = t + ' · Quadro GRC'; }
+function setTitle(t, crumb) { $('#title').textContent = t; $('#crumb').textContent = crumb || ''; document.title = t + ' · RH GRC'; }
 
 function setupGlobalSearch() {
   const q = $('#gq'), box = $('#gres');
@@ -8968,7 +8968,7 @@ async function applyAppIcon() {
   let ap = document.querySelector('link[rel=apple-touch-icon]'); if (ap) ap.href = ic2.i180;
   try {
     const base = location.origin + location.pathname.replace(/[^/]*$/, '');
-    const man = { name: (cfgv('sistema', 'Quadro de Lojas')) + ' · ' + cfgv('empresa', 'GRC'), short_name: 'Quadro GRC', start_url: base + 'index.html', scope: base, display: 'standalone', orientation: 'portrait', background_color: '#070b16', theme_color: '#0b1122', lang: 'pt-BR', icons: [{ src: ic2.i192, sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: ic2.i512, sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: ic2.i512, sizes: '512x512', type: 'image/png', purpose: 'maskable' }] };
+    const man = { name: 'RH GRC · Grupo R Center', short_name: 'RH GRC', start_url: base + 'index.html', scope: base, display: 'standalone', orientation: 'portrait', background_color: '#070b16', theme_color: '#0b1122', lang: 'pt-BR', icons: [{ src: ic2.i192, sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: ic2.i512, sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: ic2.i512, sizes: '512x512', type: 'image/png', purpose: 'maskable' }] };
     const ml = document.querySelector('link[rel=manifest]');
     if (ml) ml.href = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/manifest+json' }));
   } catch (e) {}

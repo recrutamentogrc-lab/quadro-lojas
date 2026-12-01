@@ -46,9 +46,20 @@ html.site-desk .content{padding-top:18px}
 .tn-panel .nav .lbl{display:inline}
 .tn-lojas .tn-panel-in{display:grid;grid-template-columns:1fr 1fr;gap:2px;min-width:440px}
 
-.tn-tools{display:flex;align-items:center;gap:6px;flex:none}
-.tn-tools .gsearch{width:240px;max-width:24vw;margin:0}
-.tn-tools .gsearch .input{padding-left:38px!important;background:rgba(255,255,255,.1)!important;border-color:rgba(255,255,255,.16)!important;color:#fff;border-radius:99px}
+.tn-tools{display:flex;align-items:center;gap:2px;flex:none}
+.tn-tools .gsearch{position:relative;width:40px;height:40px;max-width:none;margin:0;flex:none}
+.tn-tools .gsearch .input-icon{position:absolute;right:0;top:0;width:40px;height:40px;transition:width .25s cubic-bezier(.22,1,.36,1);z-index:2}
+.tn-tools .gsearch .input-icon .input{height:40px;width:100%;cursor:pointer}
+.tn-tools .gsearch:not(:focus-within):not(.tem) .input-icon .input{background:transparent!important;border-color:transparent!important}
+.tn-tools .gsearch:not(:focus-within):not(.tem):hover .input-icon .input{background:rgba(255,255,255,.12)!important}
+.tn-tools .gsearch .input-icon .input::placeholder{color:transparent!important}
+.tn-tools .gsearch .input-icon svg.i{position:absolute;left:11px;top:50%;transform:translateY(-50%);pointer-events:none;z-index:3;color:rgba(255,255,255,.85)!important}
+.tn-tools .gsearch:focus-within .input-icon,.tn-tools .gsearch.tem .input-icon{width:min(360px,40vw)}
+.tn-tools .gsearch:focus-within .input-icon .input{cursor:text;background:#fff!important;color:#0b1037!important;border-color:#fff!important}
+.tn-tools .gsearch:focus-within .input-icon .input::placeholder{color:#7a81ad!important}
+.tn-tools .gsearch:focus-within .input-icon svg.i{color:#7a81ad!important}
+.tn-tools .gsearch .results{left:auto!important;right:0;width:min(400px,44vw);top:calc(100% + 10px)}
+.tn-tools .gsearch .input{padding-left:38px!important;padding-right:12px!important;background:rgba(255,255,255,.1)!important;border-color:rgba(255,255,255,.16)!important;color:#fff;border-radius:99px}
 .tn-tools .gsearch .input::placeholder{color:rgba(255,255,255,.55)}
 .tn-tools .gsearch .input-icon svg.i{color:rgba(255,255,255,.6)}
 .tn-tools .gsearch .results{color:var(--text)}
@@ -66,16 +77,14 @@ html.site-desk .content{padding-top:18px}
 
 @media (max-width:1480px){
   .tn-brand>div:last-child{display:none}
-  .tn-tools .gsearch{width:200px}
   .tn-in{gap:14px}
 }
 @media (max-width:1300px){
   .tn-link{padding:0 10px;font-size:13px}
-  .tn-tools .gsearch{width:160px}
   .tn-in{padding:0 20px}
 }
 @media (max-width:1140px){
-  .tn-tools .gsearch{display:none}
+  .tn-cnt{display:none}
 }
 
 /* logos das lojas dentro do menu suspenso */

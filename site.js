@@ -72,6 +72,7 @@
       if (g.itens.length === 1) {
         const a = clone(g.itens[0]); a.classList.add('tn-link');
         const l = a.querySelector('.lbl'); if (l && /vis/i.test(g.nome)) l.textContent = 'Dashboard';
+        if (l) l.textContent = l.textContent.replace(/^Simulador de escalas$/i, 'Escalas');
         box.appendChild(a); return;
       }
       const w = document.createElement('div'); w.className = 'tn-dd' + (/lojas/i.test(g.nome) ? ' tn-lojas' : '');
@@ -107,6 +108,8 @@
     const ids = ['.gsearch', '#btnReq', '.bell-wrap', '#btnTheme', '#btnRefresh'];
     if (paraTopo) ids.forEach(s => { const el = tb.querySelector(s); if (el) tools.appendChild(el); });
     else ids.forEach(s => { const el = tools.querySelector(s); if (el) tb.appendChild(el); });
+    const gq = document.getElementById('gq'), gs = gq && gq.closest('.gsearch');
+    if (gq && gs && !gq.dataset.tn) { gq.dataset.tn = '1'; gq.addEventListener('input', () => gs.classList.toggle('tem', !!gq.value)); gq.setAttribute('placeholder', 'Buscar colaborador ou função…'); }
   }
 
   function montarSite() {

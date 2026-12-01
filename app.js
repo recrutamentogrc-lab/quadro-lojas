@@ -8987,6 +8987,46 @@ function openBaseHcm() {
   });
 }
 
+/* ---------------- ligação direta com a API do Bizneo HCM ---------------- */
+function openHcmApi() {
+  const B = hcmBase_(), tem = !!(S.cfg && S.cfg.hcmTokenSet);
+  modal({
+    title: 'Ligação com o Bizneo HCM', icon: 'link', wide: true,
+    body: `<div class="hb-intro">${ilus('base', 'sm')}<div><p style="margin:0 0 6px"><b>O sistema busca os colaboradores direto do Bizneo HCM</b>: CNPJ do empregador, lotação, cargo e deficiência de cada pessoa.</p>
+      <p class="muted" style="margin:0;font-size:12.5px;line-height:1.55">A sincronização roda sozinha todo dia às 6h e também pelo botão abaixo. O token fica guardado só no servidor, nunca aparece no site.</p></div></div>
+      <div class="card mt" style="background:var(--surface2)">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>Token da API</b>${tem ? `<span class="badge b-ok">${ic('check')} cadastrado</span>` : '<span class="badge b-warn">não cadastrado</span>'}</div>
+        <p class="muted" style="font-size:12.5px;margin:6px 0 10px">No Bizneo HCM: <b>Configurações → APIs e importações → API e documentação</b> → copie o token <b>RH GRC - Quadro (leitura)</b> e cole aqui.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><input class="input" id="haTk" type="password" autocomplete="off" placeholder="${tem ? 'Cole um novo token para trocar' : 'Cole o token aqui'}" style="flex:1;min-width:220px"><button class="btn" id="haSv">${ic('check')} Salvar token</button></div>
+      </div>
+      <div class="card mt" style="background:var(--surface2)">
+        <b>Última sincronização</b>
+        <p class="muted" style="font-size:12.5px;margin:6px 0 0">${B ? `${new Date(B.em).toLocaleString('pt-BR')} · ${h(B.por || '')} · ${B.total} ativos${B.origem === 'api' ? ' (API)' : ' (planilha)'}${B.semLoja ? ` · <b style="color:var(--warn)">${B.semLoja} sem loja definida</b>` : ''}` : 'Ainda não sincronizado.'}</p>
+        ${B && B.campos ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Encontrados: CNPJ em ${B.campos.cnpj} · lotação em ${B.campos.unidade} · ${B.campos.pcd} PCD · ${B.campos.aprendiz} aprendizes</p>` : ''}
+        ${B && B.unidades ? `<details class="mt"><summary style="cursor:pointer;font-weight:700;font-size:13px">Lotações do HCM e a loja de cada uma</summary><div class="hb-map mt">${Object.entries(B.unidades).sort((a, b) => b[1] - a[1]).map(([u, n]) => `<label class="hb-un"><div><b>${h(u)}</b><span>${n} colaborador(es)</span></div><select class="input" data-hu="${h(u)}"><option value="">— escolher —</option>${S.data.lojas.map(l => `<option value="${l.key}" ${(B.mapa || {})[u] === l.key ? 'selected' : ''}>${h(l.nome)}</option>`).join('')}<option value="FORA" ${(B.mapa || {})[u] === 'FORA' ? 'selected' : ''}>Fora do quadro</option></select></label>`).join('')}</div><button class="btn sm mt" id="haMp">${ic('check')} Salvar lojas e sincronizar</button></details>` : ''}
+      </div>`,
+    foot: `<button class="btn" data-close>Fechar</button><button class="btn primary" id="haSync" ${tem ? '' : 'disabled'}>${ic('refresh')} Sincronizar agora</button>`,
+    onMount: m => {
+      const sync = async () => {
+        const j = await api('hcmSync', {}); if (j && j.cfg) S.cfg = j.cfg;
+        saveCfgLocal(); derive(); updateShell(); route(true); m.close();
+        toast(`Sincronizado com o Bizneo HCM: ${j.total} ativos${j.semLoja ? ` · ${j.semLoja} sem loja definida (escolha a loja em Ligação com o HCM)` : ''}.`, !!j.semLoja);
+      };
+      $('#haSv', m.el).onclick = e => run(e.currentTarget, async () => {
+        const v = $('#haTk', m.el).value.trim(); if (v.length < 20) throw new Error('Cole o token completo');
+        const j = await api('saveConfig', { data: { hcmToken: v } }); if (j && j.cfg) S.cfg = j.cfg; $('#haTk', m.el).value = '';
+        if (!S.cfg.hcmTokenSet) throw new Error('O servidor não guardou o token.');
+        toast('Token salvo. Sincronizando…'); await sync();
+      });
+      $('#haSync', m.el).onclick = e => run(e.currentTarget, sync);
+      const mp = $('#haMp', m.el); if (mp) mp.onclick = e => run(e.currentTarget, async () => {
+        const mapa = Object.assign({}, B.mapa || {}); $$('[data-hu]', m.el).forEach(s => { if (s.value) mapa[s.dataset.hu] = s.value; else delete mapa[s.dataset.hu]; });
+        await api('saveConfig', { data: { hcmBase: Object.assign({}, B, { mapa }) } }); await sync();
+      });
+    }
+  });
+}
+
 /* ---------------- CNPJ de cada loja ---------------- */
 function openCnpjs() {
   const B = hcmBase_();
@@ -9024,11 +9064,11 @@ function pgCotas() {
     <div class="ct-hero-txt">
       <span class="muted" style="font-size:12px;font-weight:700;letter-spacing:.04em">BASE DE CÁLCULO</span>
       <h2 style="margin:4px 0 6px">${fonte === 'hcm' ? 'Bizneo HCM (oficial)' : 'Quadro das lojas (ao vivo)'}</h2>
-      <p class="muted" style="margin:0;font-size:13px;line-height:1.55">${B ? `Base do HCM: <b>${B.total}</b> ativos, importada ${dd === 0 ? 'hoje' : dd === 1 ? 'ontem' : `há ${dd} dias`}${B.por ? ' por ' + h(B.por) : ''}. ` : 'Nenhuma base do HCM importada ainda. '}Admissões, tags e desligamentos feitos no sistema atualizam as cotas na hora; o HCM completa quem é PCD e aprendiz.</p>
+      <p class="muted" style="margin:0;font-size:13px;line-height:1.55">${B ? `Base do HCM${B.origem === 'api' ? ' (API, sincroniza todo dia)' : ''}: <b>${B.total}</b> ativos, atualizada ${dd === 0 ? 'hoje' : dd === 1 ? 'ontem' : `há ${dd} dias`}${B.por ? ' por ' + h(B.por) : ''}. ` : 'Nenhuma base do HCM importada ainda. '}Admissões, tags e desligamentos feitos no sistema atualizam as cotas na hora; o HCM completa quem é PCD e aprendiz.</p>
       ${B && dd > 15 ? `<div class="badge b-warn mt" style="white-space:normal">${ic('alert')} A base do HCM tem mais de 15 dias. Importe de novo para manter as cotas exatas.</div>` : ''}
       ${semCnpj ? `<div class="badge b-warn mt" style="white-space:normal">${ic('alert')} ${semCnpj} loja(s) sem CNPJ informado — a cota PCD trata essas lojas como uma única empresa.</div>` : ''}
       <div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">
-        ${isAdmin() ? `<button class="btn primary" id="ctImp">${ic('file')} ${B ? 'Atualizar base do HCM' : 'Importar base do HCM'}</button><button class="btn" id="ctCnpj">${ic('shield')} CNPJs das lojas</button>` : ''}
+        ${isAdmin() ? `<button class="btn primary" id="ctApi">${ic('link')} Ligação com o HCM</button><button class="btn" id="ctImp">${ic('file')} Importar planilha</button><button class="btn" id="ctCnpj">${ic('shield')} CNPJs das lojas</button>` : ''}
         ${isAdmin() && B ? `<div class="seg" id="ctFonte"><button class="${fonte === 'quadro' ? 'on' : ''}" data-f="quadro">Quadro</button><button class="${fonte === 'hcm' ? 'on' : ''}" data-f="hcm">HCM</button></div>` : ''}
       </div>
     </div>
@@ -9053,6 +9093,7 @@ function pgCotas() {
     ${nomes(s.aprendizNomes.map(n => n + ' · aprendiz').concat(s.pcdNomes.map(n => n + ' · PCD')))}
   </div>`; }).join('')}</div>`;
   const bi = $('#ctImp'); if (bi) bi.onclick = openBaseHcm;
+  const ba = $('#ctApi'); if (ba) ba.onclick = openHcmApi;
   const bc = $('#ctCnpj'); if (bc) bc.onclick = openCnpjs;
   $$('#ctFonte [data-f]').forEach(b => b.onclick = e => run(e.currentTarget, async () => { const j = await api('saveConfig', { data: { cotaFonte: b.dataset.f } }); if (j && j.cfg) S.cfg = j.cfg; saveCfgLocal(); derive(); updateShell(); route(true); }));
 }

@@ -8962,6 +8962,7 @@ function logoIcons(lg) {
   });
 }
 async function applyAppIcon() {
+  return; // ícones fixos do RH GRC (favicon.ico / icon-*.png) — não troca pela logo cadastrada
   const lg = cfgv('logo', ''); if (!lg) return;
   const ic2 = await logoIcons(lg); if (!ic2) return;
   $$('link[rel=icon]').forEach(l => l.href = ic2.fav);

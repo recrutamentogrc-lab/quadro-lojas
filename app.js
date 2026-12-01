@@ -5184,6 +5184,7 @@ function pgDash() {
   const L = S.data.lojas, vagas = S.all.filter(r => r.vagaAberta);
   const nL = l => vagas.filter(r => r.loja === l.key).length;
   const com = L.filter(l => nL(l)).length, max = Math.max(1, ...L.map(nL));
+  const hb = hcmBase_(), ativosTot = hb && hb.total ? hb.total : S.tot.colab;
   const card = l => {
     const n = nL(l), velhas = vagas.filter(r => r.loja === l.key && (r.dias || 0) > 30).length;
     return `<a class="card dv-card ${n ? '' : 'zero'}" href="#/${n ? 'vagas' : 'loja/' + l.key}" data-vl="${n ? l.key : ''}" style="--lc:${l.color}">
@@ -5197,8 +5198,10 @@ function pgDash() {
   const ord = L.slice().sort((a, b) => nL(b) - nL(a) || String(a.num).localeCompare(String(b.num)));
   $('#view').innerHTML = `
   <div class="card dv-hero">
-    <div class="dv-hero-txt"><span class="dv-eb">Vagas em aberto</span><b class="dv-tot">${vagas.length}</b>
-      <div class="muted" style="font-size:13.5px">${com ? `${com} de ${L.length} lojas com vagas` : 'Todas as lojas estão com o quadro completo'}</div>
+    <div class="dv-hero-txt"><div class="dv-stats"><div><span class="dv-eb">Vagas em aberto</span><b class="dv-tot">${vagas.length}</b>
+      <div class="muted" style="font-size:13.5px">${com ? `${com} de ${L.length} lojas com vagas` : 'Todas as lojas estão com o quadro completo'}</div></div>
+      <div class="dv-ativos"><span class="dv-eb">Colaboradores ativos</span><b class="dv-tot dv-tot2">${fmt(ativosTot, 0)}</b>
+      <div class="muted" style="font-size:13.5px">${hb ? `Bizneo HCM · ${new Date(hb.em).toLocaleDateString('pt-BR')}` : 'Todas as lojas · pelo quadro'}</div></div></div>
       <a class="btn primary mt" href="#/vagas">${ic('briefcase')} Ver todas as vagas</a></div>
     ${ilus('vagas', 'dv-hero-ilus')}
   </div>

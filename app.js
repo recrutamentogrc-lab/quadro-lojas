@@ -3234,8 +3234,16 @@ async function meRefresh() {
     afterBoot();
   } catch (e) { if (S.token) console.warn('me', e.message); }
 }
+// experiências do Bizneo HCM: buscadas na hora no servidor (não ficam gravadas — LGPD); só para RH, DP e diretoria
+let hcmExpP_ = null;
+function hcmExpCarregar_(forcar) {
+  if (!S.user || isGestor() || DEMO || !hcmBase_()) return;
+  if (hcmExpP_ && !forcar) return;
+  hcmExpP_ = api('hcmExp', {}, { silent: true }).then(j => { if (j && j.exp) { S.hcmExp = j; derive(); updateShell(); if (/^#\/experiencias/.test(location.hash) && !$('.overlay')) route(true); } }).catch(e => { console.warn('hcmExp', e); hcmExpP_ = null; });
+}
 function afterBoot() {
   if (liveBooted) return; liveBooted = true;
+  setTimeout(() => hcmExpCarregar_(), 2500);
   startPolling(); initOneSignal(); carregarAcessoSel(); carregarAcessoMob(); carregarAcessoEsc(); carregarFotos(); filaStart_();
   if (isAdmin() && !DEMO) setTimeout(() => usersBuscar_().catch(() => {}), 4000); // deixa a aba Acessos pronta
   if (S.user && S.user.trocarSenha && !DEMO) forcePassword();
@@ -3395,7 +3403,7 @@ function derive() {
     r._falta = r._chk.find(x => !x.ok) || null;
   });
   // experiências: Bizneo HCM (admitidos nos últimos 120 dias) + histórico da planilha
-  { const hb = hcmBase_(), hx = (hb && hb.exp) || [];
+  { const hb = S.hcmExp, hx = (hb && hb.exp) || [];
     if (hx.length && D._expHcm !== hb.em) {
       const iso2br = x => x ? x.slice(8, 10) + '/' + x.slice(5, 7) + '/' + x.slice(0, 4) : '';
       const soma = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
@@ -6104,7 +6112,7 @@ function openAlocar(c, force) {
  * EXPERIÊNCIAS
  * ===================================================================== */
 function pgExp() {
-  const hbE = hcmBase_(); setTitle('Contratos de experiência', hbE && hbE.exp ? `Bizneo HCM (atualizado ${new Date(hbE.em).toLocaleDateString('pt-BR')}) — vencimentos de 30 e 90 dias` : 'Aba Painel de RH — vencimentos de 30 e 90 dias');
+  hcmExpCarregar_(); const hbE = S.hcmExp; setTitle('Contratos de experiência', hbE && hbE.exp ? `Bizneo HCM (atualizado ${new Date(hbE.em).toLocaleDateString('pt-BR')}) — vencimentos de 30 e 90 dias` : 'Aba Painel de RH — vencimentos de 30 e 90 dias');
   const E = S.data.experiencias || [], f = getF('exp');
   if (!f.jan) f.jan = 'exp';
   const em = E.filter(e => e._exp);
@@ -8909,8 +8917,8 @@ function hcmResumo_(rows, mapa, arquivo) {
     const L = lojas[k] = lojas[k] || { ativos: 0, empregados: 0, base: 0, estagio: 0, aprendiz: [], pcd: [], cnpjs: {} };
     L.ativos++; if (x.estagio) L.estagio++; else L.empregados++;
     if (!x.aprendiz && !x.estagio && !x.gerente) L.base++;
-    if (x.aprendiz) L.aprendiz.push(x.nome);
-    if (x.pcd) L.pcd.push(x.nome);
+    if (x.aprendiz) L.aprN = (L.aprN || 0) + 1;
+    if (x.pcd) L.pcdN = (L.pcdN || 0) + 1; // LGPD: só contagens, sem nomes
     if (x.cnpj) L.cnpjs[x.cnpj] = (L.cnpjs[x.cnpj] || 0) + 1;
   });
   Object.values(lojas).forEach(L => { const c = Object.entries(L.cnpjs).sort((a, b) => b[1] - a[1])[0]; L.cnpj = c ? c[0] : ''; delete L.cnpjs; });
@@ -8924,10 +8932,10 @@ function cotasCalc_(L) {
   L.forEach(l => {
     const st = l.st, hb = B && B.lojas && B.lojas[l.key];
     const q = l.rows.filter(r => r.nome), uni = (a, b) => { const m = new Map(); a.concat(b).forEach(n => { const k = nomeKey_(n); if (k && !desl.has(k) && !m.has(k)) m.set(k, n); }); return [...m.values()]; };
-    st.aprendizNomes = uni(q.filter(r => r.aprendiz).map(r => r.nome), hb ? hb.aprendiz || [] : []);
+    st.aprendizNomes = uni(q.filter(r => r.aprendiz).map(r => r.nome), []); // HCM: só contagem (LGPD)
     st.pcdNomes = uni(q.filter(r => r.pcd).map(r => r.nome), []); // PCD do HCM vem só como número (LGPD)
     st.aprendizQuadro = st.aprendiz; st.pcdQuadro = st.pcd;
-    st.aprendiz = st.aprendizNomes.length; st.pcd = Math.max(st.pcdNomes.length, (hb && hb.pcdN) || 0);
+    st.aprendiz = Math.max(st.aprendizNomes.length, (hb && hb.aprN) || 0); st.pcd = Math.max(st.pcdNomes.length, (hb && hb.pcdN) || 0);
     st.hcm = hb ? { ativos: hb.ativos, empregados: hb.empregados, base: hb.base } : null;
     st.empregadosQuadro = st.empregados; st.baseQuadro = st.baseAprendiz;
     if (fonte === 'hcm' && hb) { st.empregados = hb.empregados; st.baseAprendiz = hb.base; }
@@ -8969,7 +8977,7 @@ function openBaseHcm() {
       const mapaAtual = () => { const mp = {}; $$('[data-un]', m.el).forEach(s => { mp[s.dataset.un] = s.value; }); return mp; };
       const prever = () => {
         const res = hcmResumo_(lido.rows, mapaAtual(), arq), box = $('#hbPrev', m.el); if (!box) return res;
-        box.innerHTML = `<div class="hb-prev">${lojas.map(l => { const x = res.lojas[l.key]; return `<div class="hb-pl" style="--lc:${l.color}"><b>${h(l.nome)}</b>${x ? `<span><i>${x.ativos}</i> ativos</span><span><i>${x.aprendiz.length}</i> aprendizes</span><span><i>${x.pcd.length}</i> PCD</span>${x.cnpj ? `<small>${fmtCnpj(x.cnpj)}</small>` : ''}` : '<span class="muted">sem ninguém</span>'}</div>`; }).join('')}</div>
+        box.innerHTML = `<div class="hb-prev">${lojas.map(l => { const x = res.lojas[l.key]; return `<div class="hb-pl" style="--lc:${l.color}"><b>${h(l.nome)}</b>${x ? `<span><i>${x.ativos}</i> ativos</span><span><i>${x.aprN || 0}</i> aprendizes</span><span><i>${x.pcdN || 0}</i> PCD</span>${x.cnpj ? `<small>${fmtCnpj(x.cnpj)}</small>` : ''}` : '<span class="muted">sem ninguém</span>'}</div>`; }).join('')}</div>
           ${res.semLoja ? `<div class="badge b-warn mt" style="white-space:normal">${ic('alert')} ${res.semLoja} colaborador(es) em unidades sem loja definida. Escolha a loja acima ou marque "Fora do quadro".</div>` : ''}`;
         return res;
       };
@@ -9115,9 +9123,9 @@ function pgCotas() {
     <p class="muted ct-sub">Contagem do HCM pelo CNPJ do empregador de cada colaborador (como é declarado no eSocial). ${B.campos && !B.campos.pcd ? '<b style="color:var(--warn)">Nenhum colaborador marcado como PCD no HCM (campo "é PCD?") — os PCDs abaixo vêm só das tags do quadro.</b>' : 'PCD aparece só como número, sem identificar a pessoa (LGPD).'}</p>
     <div class="ct-grid">${Object.entries(R).map(([r, g]) => { const p = faixaPcd(g.emp), cota = Math.ceil(g.emp * p), pcdQ = new Set(); S.data.lojas.filter(l => cnpjRaiz_(l.st.cnpj) === r).forEach(l => (l.st.pcdNomes || []).forEach(n2 => pcdQ.add(nomeKey_(n2)))); const n = Math.max(g.pcdN, pcdQ.size); return `<div class="card ct-card"><div class="ct-top"><div><b>${h(g.razao || 'Empresa')}</b><span class="muted">Raiz ${fx(r)} · cota PCD da empresa</span></div>${sit(n, cota)}</div>
       <div class="ct-nums"><div><b>${g.emp}</b><span>empregados</span></div><div><b>${Math.round(p * 100)}%</b><span>faixa</span></div><div><b>${n}<small>/${cota}</small></b><span>PCD / cota</span></div></div>${barra(n, cota, '#f472b6')}</div>`; }).join('')}
-    ${E.map(([c, e]) => { const cota = Math.ceil(e.base * COTA_APRENDIZ), lots = Object.entries(e.lot).sort((a, b) => b[1] - a[1]).map(([k, n]) => h(LOJA_NOMES[k] || k) + ' ' + n).join(' · '); return `<div class="card ct-card" style="--lc:#a78bfa"><div class="ct-top"><div style="min-width:0"><b>${fmtCnpj(c)}</b><span class="muted">${h(e.razao || '')}${c.slice(8, 12) === '0001' ? ' · matriz' : ' · filial ' + c.slice(8, 12)}</span></div>${sit(e.aprendiz.length, cota)}</div>
-      <div class="ct-nums"><div><b>${e.ativos}</b><span>ativos</span></div><div><b>${e.base}</b><span>base</span></div><div><b>${cota}<small>–${Math.floor(e.base * .15)}</small></b><span>aprendiz mín.–máx.</span></div><div><b>${e.aprendiz.length}</b><span>aprendizes</span></div></div>
-      ${barra(e.aprendiz.length, cota, '#a78bfa')}<div class="ct-foot"><span>Lotação: ${lots}</span></div>${nomes(e.aprendiz.map(n => n + ' · aprendiz'))}${e.pcdN ? `<div class="ct-foot"><span>${e.pcdN} PCD no HCM</span></div>` : ''}</div>`; }).join('')}</div>`;
+    ${E.map(([c, e]) => { const cota = Math.ceil(e.base * COTA_APRENDIZ), lots = Object.entries(e.lot).sort((a, b) => b[1] - a[1]).map(([k, n]) => h(LOJA_NOMES[k] || k) + ' ' + n).join(' · '); return `<div class="card ct-card" style="--lc:#a78bfa"><div class="ct-top"><div style="min-width:0"><b>${fmtCnpj(c)}</b><span class="muted">${h(e.razao || '')}${c.slice(8, 12) === '0001' ? ' · matriz' : ' · filial ' + c.slice(8, 12)}</span></div>${sit(e.aprN || 0, cota)}</div>
+      <div class="ct-nums"><div><b>${e.ativos}</b><span>ativos</span></div><div><b>${e.base}</b><span>base</span></div><div><b>${cota}<small>–${Math.floor(e.base * .15)}</small></b><span>aprendiz mín.–máx.</span></div><div><b>${e.aprN || 0}</b><span>aprendizes</span></div></div>
+      ${barra(e.aprN || 0, cota, '#a78bfa')}<div class="ct-foot"><span>Lotação: ${lots}</span></div>${e.pcdN ? `<div class="ct-foot"><span>${e.pcdN} PCD no HCM</span></div>` : ''}</div>`; }).join('')}</div>`;
   })() : ''}
 
   <h3 class="ct-h">${ic('accessibility')} PCD · por empresa (CNPJ raiz)</h3>

@@ -2143,6 +2143,27 @@ function openAgendaNovo(rec, D, hh, done) {
     }
   });
 }
+// botão do Escavador fora da aba Fichas (agenda, testes): abre pelo CPF e marca a ficha como vista
+const fichaPorCpf_ = (cpf, nome) => { const c = fichasCache_(), d = String(cpf || '').replace(/\D/g, ''); const L = (c && c.fichas) || []; return (d && L.find(x => String(x.cpf || '').replace(/\D/g, '') === d)) || (nome && L.find(x => norm(x.nome) === norm(nome))) || null; };
+function escBtn_(cpf, nome) {
+  const fi = fichaPorCpf_(cpf, nome), d = String(cpf || (fi && fi.cpf) || '').replace(/\D/g, '');
+  if (!d) return '';
+  const visto = fi && fi.esc, neg = visto && fi.escNeg;
+  return `<button class="btn sm fi-ck-b${visto ? (neg ? ' danger fi-neg-b' : ' ok') : ''}" data-escav="${h(d)}" data-escn="${h(nome || '')}" title="${visto ? 'Escavador já conferido' + (fi.escPor ? ' por ' + h(fi.escPor) : '') + ' · clique para abrir de novo' : 'Abrir o Escavador pelo CPF (marca a ficha como vista)'}">${visto ? ic(neg ? 'alert' : 'check') : ic('search')} Escavador</button>`;
+}
+function escBind_(root) {
+  $$('[data-escav]', root).forEach(b => b.onclick = e => {
+    e.preventDefault(); e.stopPropagation();
+    window.open('https://www.escavador.com/busca?q=' + encodeURIComponent(b.dataset.escav), '_blank', 'noopener');
+    const fi = fichaPorCpf_(b.dataset.escav, b.dataset.escn);
+    b.classList.add('ok'); b.innerHTML = ic('check') + ' Escavador';
+    if (fi && !fi.esc && podeFichas()) {
+      const c = fichasCache_();
+      fichasSet_({ fichas: c.fichas.map(y => y.id === fi.id ? Object.assign({}, y, { esc: new Date().toISOString(), escPor: (S.user && S.user.nome) || '', escNeg: false }) : y) });
+      api('fichaChk', { id: fi.id, campo: 'esc', valor: true, neg: false }, { silent: true }).then(j => fichasSet_(j)).catch(() => {});
+    }
+  });
+}
 function openAgendaItem(rec, D, hh, done) {
   const o = D.s[hh];
   if (o.st === 'bloqueado') {
@@ -2159,6 +2180,7 @@ function openAgendaItem(rec, D, hh, done) {
       ${o.email ? `<div>✉️ <a href="mailto:${h(o.email)}">${h(o.email)}</a> <button class="btn sm ghost" id="aiCpE" title="Copiar e-mail">${ic('copy')}</button></div>` : ''}
       ${o.tel ? `<div>📱 <a target="_blank" rel="noopener" href="https://wa.me/55${h(o.tel)}">${h(telFmt(o.tel))}</a></div>` : ''}
       ${o.ficha ? `<div>📄 <b>Ficha preenchida no agendamento</b>${o.cpf ? ' · CPF ' + h(cpfFmt(o.cpf)) : ''}${podeFichas() ? ` · <a href="#/fichas" data-close style="color:var(--accent)">ver em Fichas</a>` : ''}</div>` : ''}
+      ${escBtn_(o.cpf, o.nome) ? `<div class="ar-esc">🔎 ${escBtn_(o.cpf, o.nome)}${o.cpf ? `<button class="btn sm ghost" data-cpcpf="${h(o.cpf)}" title="Copiar CPF">${ic('copy')} CPF</button>` : ''}</div>` : ''}
       <div class="ar-meet" id="aiMeet">${o.meet ? `<span>🎥</span><a href="${h(o.meet)}" target="_blank" rel="noopener">${h(o.meet.replace('https://', ''))}</a><button class="btn sm" id="aiCpL">${ic('copy')} Copiar</button><a class="btn sm primary" href="${h(o.meet)}" target="_blank" rel="noopener">Entrar</a>` : `<span>🎥</span><span class="faint">${o.meetErro ? 'Não foi possível gerar o link: ' + h(o.meetErro) : 'Sem link do Google Meet'}</span><button class="btn sm primary" id="aiGer">Gerar link do Meet</button>`}</div>
       ${o.remarcado ? `<div class="faint" style="font-size:12px">🔁 Remarcada (antes: ${h(o.remarcado.split(' ')[0].split('-').reverse().join('/'))} às ${h(o.remarcado.split(' ')[1])})</div>` : ''}
       <div class="faint" style="font-size:12px">${o.origem === 'candidato' ? 'Escolhido pelo candidato no link' : 'Marcado pelo RH'} · ${dtHr_(o.em)}${o.alt ? ' · última alteração: ' + h(o.alt) : ''}</div></div>
@@ -2169,6 +2191,7 @@ function openAgendaItem(rec, D, hh, done) {
       let st = o.st;
       $$('[data-st]', m.el).forEach(b => b.onclick = () => { st = b.dataset.st; $$('[data-st]', m.el).forEach(x => x.classList.toggle('primary', x === b)); });
       if ($('#aiCpE', m.el)) $('#aiCpE', m.el).onclick = () => copiar_(o.email, 'E-mail copiado');
+      escBind_(m.el); $$('[data-cpcpf]', m.el).forEach(b => b.onclick = () => copiar_(String(b.dataset.cpcpf).replace(/\D/g, ''), 'CPF copiado'));
       $('#aiCp', m.el).onclick = () => copiar_(convite, 'Dados copiados para criar o convite');
       $('#aiMv', m.el).onclick = () => { m.close(); openAgendaMover(rec, D, hh, done); };
       $('#aiMsg', m.el).onclick = () => { m.close(); openAgendaConfirma(rec, D.dia, hh); };
@@ -2409,7 +2432,7 @@ function openTesteCand(c, done) {
   const textoTudo = () => `*${c.nome}* · CPF ${cpfFmt(c.cpf)}${c.titulo ? '\nVaga: ' + c.titulo : ''}\n\n*Parecer geral*\n${G.txt}\n\n` + R.map(r => `*${TESTE_INFO[r.teste].nome}*\n${testeCorrigir_(r).txt}${r.obs ? '\n_Parecer:_ ' + r.obs : ''}`).join('\n\n');
   modal({
     title: c.nome, icon: 'users', wide: true,
-    body: `<div class="faint" style="margin:-4px 0 12px">CPF ${h(cpfFmt(c.cpf))}${c.tel ? ' · <a style="color:var(--accent)" target="_blank" rel="noopener" href="https://wa.me/55' + h(c.tel) + '">' + h(telFmt(c.tel)) + '</a>' : ''}${c.recrutador ? ' · <b>' + h(c.recrutador) + '</b>' : ''}${c.titulo ? ' · ' + h(c.titulo) : ''}</div>
+    body: `<div class="faint" style="margin:-4px 0 12px">CPF ${h(cpfFmt(c.cpf))} ${escBtn_(c.cpf, c.nome)}${c.tel ? ' · <a style="color:var(--accent)" target="_blank" rel="noopener" href="https://wa.me/55' + h(c.tel) + '">' + h(telFmt(c.tel)) + '</a>' : ''}${c.recrutador ? ' · <b>' + h(c.recrutador) + '</b>' : ''}${c.titulo ? ' · ' + h(c.titulo) : ''}</div>
       <div class="card tr-sec tr-geral" style="--c:${G.cor}"><div class="tr-h"><span class="tr-ic">📋</span><div><b>Parecer geral: <span style="color:${G.cor}">${G.nivel}</span></b><small>${R.length} de ${TESTE_ORDEM.length} testes · vaga analisada: ${h(vagaCat_(c.titulo).nome)}</small></div></div>
         <div class="tr-gk">${TESTE_ORDEM.map(t => { const k = G.C[t]; if (!k) return `<div class="off"><span>${TESTE_INFO[t].icone}</span><small>${TESTE_INFO[t].curto}</small><b>não fez</b></div>`; const v = t === 'disc' ? k.perfil : t === 'forcas' ? k.ader + '%' : k.nota + '%', ruim = (t === 'fit' && k.abaixo) || (t === 'situacional' && k.nota < 65) || (t === 'forcas' && k.ader < 60) || (t === 'disc' && k.afinTxt === 'baixa'); return `<div class="${ruim ? 'ruim' : ''}"><span>${TESTE_INFO[t].icone}</span><small>${TESTE_INFO[t].curto}${t === 'forcas' ? ' × vaga' : t === 'disc' ? ' · afinidade ' + k.afinTxt : ''}</small><b>${h(v)}</b></div>`; }).join('')}</div>
         ${trLista_('✅ Pontos favoráveis', G.fortes, 'bom')}${trLista_('🔎 Pontos de atenção', G.atencao, 'ruim')}${trLista_('⚠ Alertas', G.alertas, 'ruim')}${trLista_('💬 Perguntas sugeridas para a entrevista', G.perg)}
@@ -2417,7 +2440,7 @@ function openTesteCand(c, done) {
       <div class="tr-aviso">Resultados de apoio à entrevista. A decisão deve considerar também a entrevista e a análise do(a) psicólogo(a).</div>
       ${R.map(testeResumoHTML_).join('')}`,
     foot: `<button class="btn ghost" id="tcDel" style="margin-right:auto;color:var(--bad)">${ic('trash')} Apagar</button><button class="btn" data-close>Fechar</button><button class="btn" id="tcPdf">${ic('download')} Baixar PDF</button><button class="btn primary" id="tcCp">${ic('copy')} Copiar relatório</button>`,
-    onMount: m => {
+    onMount: m => { escBind_(m.el);
       setTimeout(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); const b = $('.modal-b', m.el); if (b) b.scrollTop = 0; }, 90);
       $('#tcCp', m.el).onclick = () => copiar_(textoTudo(), 'Relatório copiado');
       $('#tcPdf', m.el).onclick = () => testePDF_(c);
@@ -2521,12 +2544,12 @@ function openGrcCand(c, done) {
   const r = c.testes.grc, k = grcCorrigir_(r), antigos = TESTE_ORDEM.map(t => c.testes[t]).filter(Boolean);
   modal({
     title: c.nome, icon: 'users', wide: true,
-    body: `<div class="faint" style="margin:-4px 0 12px">CPF ${h(cpfFmt(c.cpf))}${c.tel ? ' · <a style="color:var(--accent)" target="_blank" rel="noopener" href="https://wa.me/55' + h(c.tel) + '">' + h(telFmt(c.tel)) + '</a>' : ''}${c.recrutador ? ' · <b>' + h(c.recrutador) + '</b>' : ''}${c.titulo ? ' · ' + h(c.titulo) : ''}</div>
+    body: `<div class="faint" style="margin:-4px 0 12px">CPF ${h(cpfFmt(c.cpf))} ${escBtn_(c.cpf, c.nome)}${c.tel ? ' · <a style="color:var(--accent)" target="_blank" rel="noopener" href="https://wa.me/55' + h(c.tel) + '">' + h(telFmt(c.tel)) + '</a>' : ''}${c.recrutador ? ' · <b>' + h(c.recrutador) + '</b>' : ''}${c.titulo ? ' · ' + h(c.titulo) : ''}</div>
       ${grcResumoHTML_(r)}
       <div class="tr-aviso">Resultado de apoio à entrevista. Se a pessoa for contratada, use o <b>PDI de integração</b> para combinar as metas com o líder e acompanhar os 30 e 90 dias da experiência.</div>
       ${antigos.length ? `<details class="tr-det"><summary>Testes do modelo anterior (${antigos.length})</summary>${antigos.map(testeResumoHTML_).join('')}</details>` : ''}`,
     foot: `<button class="btn ghost" id="tcDel" style="margin-right:auto;color:var(--bad)">${ic('trash')} Apagar</button><button class="btn" data-close>Fechar</button><button class="btn" id="tcPdf">${ic('download')} Relatório PDF</button><button class="btn primary" id="tcPdi">${ic('file')} PDI de integração</button>`,
-    onMount: m => {
+    onMount: m => { escBind_(m.el);
       setTimeout(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); const b = $('.modal-b', m.el); if (b) b.scrollTop = 0; }, 90);
       $('#tcPdf', m.el).onclick = () => grcDoc_(c, 'rel');
       $('#tcPdi', m.el).onclick = () => grcDoc_(c, 'pdi');

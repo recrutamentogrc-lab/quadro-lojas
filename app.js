@@ -3393,7 +3393,19 @@ function derive() {
     r._chk = chkSteps(r); r._chkOk = r._chk.filter(x => x.ok).length;
     r._falta = r._chk.find(x => !x.ok) || null;
   });
-  // experiências
+  // experiências: Bizneo HCM (admitidos nos últimos 120 dias) + histórico da planilha
+  { const hb = hcmBase_(), hx = (hb && hb.exp) || [];
+    if (hx.length && D._expHcm !== hb.em) {
+      const iso2br = x => x ? x.slice(8, 10) + '/' + x.slice(5, 7) + '/' + x.slice(0, 4) : '';
+      const soma = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+      const hoje = new Date().toLocaleDateString('sv-SE'), dd = iso => Math.round((new Date(iso + 'T12:00:00') - new Date(hoje + 'T12:00:00')) / 864e5);
+      const st = iso => { const n = dd(iso); return n < 0 ? 'Concluído' : n === 0 ? 'Vence hoje' : 'Faltam ' + n + ' dias'; };
+      const H = hx.map(x => { const v30 = soma(x.adm, 29), v90 = soma(x.adm, 89), dias = -dd(x.adm); return { loja: x.loja || x.lotacao, nome: x.nome, cargo: x.cargo, admissao: iso2br(x.adm), venc30: iso2br(v30), st30: st(v30), venc90: iso2br(v90), st90: st(v90), tempo: dias + (dias === 1 ? ' dia' : ' dias'), _fonte: 'HCM' }; });
+      const ks = new Set(H.map(x => nomeKey_(x.nome)));
+      D.experiencias = H.concat((D.experiencias || []).filter(e => !ks.has(nomeKey_(e.nome))).map(e => Object.assign(e, { _fonte: e._fonte || 'Planilha' })));
+      D._expHcm = hb.em;
+    }
+  }
   (D.experiencias || []).forEach(e => {
     e._loja = lojaKey(e.loja);
     e._d30 = daysTo(parseBR(e.venc30)); e._d90 = daysTo(parseBR(e.venc90));
@@ -6091,7 +6103,7 @@ function openAlocar(c, force) {
  * EXPERIÊNCIAS
  * ===================================================================== */
 function pgExp() {
-  setTitle('Contratos de experiência', 'Aba Painel de RH — vencimentos de 30 e 90 dias');
+  const hbE = hcmBase_(); setTitle('Contratos de experiência', hbE && hbE.exp ? `Bizneo HCM (atualizado ${new Date(hbE.em).toLocaleDateString('pt-BR')}) — vencimentos de 30 e 90 dias` : 'Aba Painel de RH — vencimentos de 30 e 90 dias');
   const E = S.data.experiencias || [], f = getF('exp');
   if (!f.jan) f.jan = 'exp';
   const em = E.filter(e => e._exp);
@@ -6124,7 +6136,8 @@ function pgExp() {
     { t: '1º venc. (30d)', k: 'venc30', r: e => `${h(e.venc30)}<br>${stB(e.st30, e._d30)}`, sort: e => e._d30 },
     { t: '2º venc. (90d)', k: 'venc90', r: e => `${h(e.venc90)}<br>${stB(e.st90, e._d90)}`, sort: e => e._d90 },
     { t: 'Próximo', k: '_dias', r: e => e._exp ? `<span class="badge ${e._dias <= 7 ? 'b-bad' : e._dias <= 15 ? 'b-warn' : 'b-info'}">${e._dias === 0 ? 'HOJE' : e._dias + ' dias'}</span> <span class="faint" style="font-size:11px">${e._prox}d</span>` : '<span class="faint">—</span>' },
-    { t: 'Tempo de empresa', k: 'tempo' }
+    { t: 'Tempo de empresa', k: 'tempo' },
+    { t: 'Fonte', k: '_fonte', r: e => e._fonte === 'HCM' ? '<span class="badge b-info">HCM</span>' : '<span class="badge">Planilha</span>' }
   ], filt().sort((a, b) => (a._dias == null ? 1e9 : a._dias) - (b._dias == null ? 1e9 : b._dias)));
   const bind = (id, k) => { const el = $('#' + id); el.oninput = el.onchange = () => { f[k] = el.value; saveF(); draw(); }; };
   bind('eq', 'q'); bind('eLoja', 'loja'); bind('eTipo', 'tipo');
@@ -6497,13 +6510,26 @@ function updateBell() {
   n.textContent = u > 9 ? '9+' : u; n.classList.toggle('hidden', !u);
   const mb = $('#mbBell'); if (mb) { mb.textContent = u > 9 ? '9+' : u; mb.classList.toggle('hidden', !u); }
 }
+/* som das notificações (liga/desliga por aparelho) */
+const somOn_ = () => { try { return localStorage.getItem('grc_som') !== '0'; } catch (e) { return true; } };
+let somCtx_ = null;
+const somDestrava_ = () => { try { if (!somCtx_) somCtx_ = new (window.AudioContext || window.webkitAudioContext)(); if (somCtx_.state === 'suspended') somCtx_.resume(); } catch (e) {} };
+['click', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, somDestrava_, { once: true, passive: true }));
+function tocarSom_() {
+  if (!somOn_()) return;
+  try {
+    somDestrava_(); const c = somCtx_; if (!c) return; const t = c.currentTime;
+    [[880, 0], [1318.5, 0.14]].forEach(([f, d]) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.28, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.42); o.connect(g); g.connect(c.destination); o.start(t + d); o.stop(t + d + 0.45); });
+  } catch (e) {}
+}
 function renderBellPanel() {
   const p = $('#bellPanel'); const it = S.notif.items || [];
   const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
-  p.innerHTML = `<div class="bp-h"><b>Notificações</b>${S.notif.unread ? `<button class="btn sm ghost" id="bpRead">${ic('check')} Marcar como lidas</button>` : ''}</div>
+  p.innerHTML = `<div class="bp-h"><b>Notificações</b><span style="display:flex;gap:4px;align-items:center"><button class="btn sm ghost" id="bpSom" title="${somOn_() ? 'Som ligado · clique para desligar' : 'Som desligado · clique para ligar'}">${somOn_() ? '🔔 Som' : '🔕 Mudo'}</button>${S.notif.unread ? `<button class="btn sm ghost" id="bpRead">${ic('check')} Marcar como lidas</button>` : ''}</span></div>
     ${perm === 'default' ? `<div class="bp-perm"><span>${ic('bell')} Receba alertas no celular e no computador</span><button class="btn sm primary" id="bpPerm">Ativar</button></div>` : ''}
     ${isAdmin() && S.notif.pendentes ? `<a class="bp-item hot" href="#/aprovacoes"><div class="ai" style="background:var(--warn-bg);color:var(--warn)">${ic('clock')}</div><div><b>${S.notif.pendentes} aprovação(ões) pendente(s)</b><span>Toque para revisar</span></div></a>` : ''}
     <div class="bp-list">${it.length ? it.map(n => { const x = NOTIF_IC[n.tipo] || ['bell', 'c-slate']; return `<a class="bp-item ${n.nova ? 'new' : ''} ${x[1]}" href="${h(n.link || '#/inicio')}"><div class="ai" style="background:color-mix(in srgb,var(--kc) 15%,transparent);color:var(--kc)">${ic(x[0])}</div><div><b>${h(n.titulo)}</b><span>${h(n.texto)}</span><span class="faint">${h(n.autor || '')} · ${h(n.data)}</span></div></a>`; }).join('') : `<div class="empty" style="padding:26px">${ic('bell')}<div>Nenhuma notificação</div></div>`}</div>`;
+  const so = $('#bpSom', p); if (so) so.onclick = e => { e.stopPropagation(); try { localStorage.setItem('grc_som', somOn_() ? '0' : '1'); } catch (er) {} if (somOn_()) tocarSom_(); renderBellPanel(); };
   const r = $('#bpRead', p); if (r) r.onclick = async e => { e.stopPropagation(); try { S.notif = await api('marcarLidas', {}, { silent: true }); updateBell(); renderBellPanel(); } catch (er) { toast(er.message, true); } };
   const pr = $('#bpPerm', p); if (pr) pr.onclick = async e => { e.stopPropagation(); await askNotifPermission(); renderBellPanel(); };
   $$('.bp-item', p).forEach(a => a.addEventListener('click', () => { p.classList.add('hidden'); if (S.notif.unread) api('marcarLidas', {}, { silent: true }).then(j => { S.notif = j; updateBell(); }).catch(() => {}); }));
@@ -6540,6 +6566,7 @@ async function pollNotifs() {
     if (novas.length) {
       const n = novas[0];
       toast(`${n.titulo}: ${n.texto}`.slice(0, 160));
+      tocarSom_();
       if (document.visibilityState !== 'visible' && !(S.cfg && S.cfg.onesignalAppId)) localNotify(n.titulo, n.texto, n.link);
       if (!$('.overlay') && !document.activeElement.matches('input,textarea,select')) loadAll(false, true);
     } else if (pendChanged) updateShell();

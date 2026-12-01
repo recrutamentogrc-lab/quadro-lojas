@@ -10,7 +10,7 @@ const API_OK = /^https:\/\/script\.google(usercontent)?\.com\//.test(CFG.API_URL
 
 const LC = { MATRIZ: '#22d3ee', MESSEJANA: '#a78bfa', TORRA: '#f59e0b', EUSEBIO: '#34d399', GRC: '#f5c451', SUPERFRALDAS: '#f472b6', MONITORAMENTO: '#60a5fa', CASA_CONSTRUCAO: '#fb923c' };
 const LOJA_NOMES = { MATRIZ: 'Matriz', MESSEJANA: 'Messejana', TORRA: 'Torra', EUSEBIO: 'Eusébio', GRC: 'GRC (Adm.)', SUPERFRALDAS: 'Super Fraldas', MONITORAMENTO: 'Monitoramento', CASA_CONSTRUCAO: 'Casa & Construção' };
-const PERFIS = { ADMIN: 'Administrador', EDITOR: 'Editor (gestão)', RECRUTADOR: 'Recrutador', LEITOR: 'Gestor / Líder', DP: 'Departamento Pessoal' };
+const PERFIS = { ADMIN: 'Administrador', EDITOR: 'Editor (gestão)', RECRUTADOR: 'Recrutador', LEITOR: 'Gestor / Líder', DP: 'Departamento Pessoal', DIRETORIA: 'Diretoria' };
 const GATED = { saveRow: 1, abrirVaga: 1, preencherVaga: 1, addPosicao: 1, removerPosicao: 1, addContratacao: 1, saveContratacao: 1, alocar: 1, desligar: 1, marcarDesligadoContr: 1, desligarLote: 1, contrBulkSet: 1, cruzarContr: 1, setPadrao: 1, setVagaInfo: 'etapas', setVagaInfoLote: 'etapas' , movimentar: 1 };
 const GATED_EDITOR = { setPadrao: 1, addPosicao: 1 };
 const MOTIVOS_REQ = ['Substituição (desligamento)', 'Troca / transferência', 'Vaga em aberto (já existe no quadro)', 'Aumento de quadro', 'Temporário / sazonal', 'Abertura de loja', 'Outro'];
@@ -327,6 +327,7 @@ const canEdit = k => S.user && (S.user.perfil === 'ADMIN' || ((S.user.perfil ===
 const isRecrut = () => S.user && S.user.perfil === 'RECRUTADOR';
 const isGestor = () => S.user && S.user.perfil === 'LEITOR';
 const isDP = () => S.user && S.user.perfil === 'DP';
+const isDir = () => S.user && S.user.perfil === 'DIRETORIA';
 // DP: quadro só leitura; contratações/admissões com edição nas lojas liberadas
 const canContr = k => canEdit(k) || (isDP() && (!k || S.user.lojas.includes(k)));
 const cfgv = (k, d) => (S.cfg && S.cfg[k]) || d;
@@ -3629,7 +3630,7 @@ function setupGlobalSearch() {
 }
 
 // acesso ao simulador (igual à Mobilidade): dono, adm. secundário, acesso (edita) e só visualizar — liberado pelo dono
-const podePesq = () => !!(S.user && (isAdmin() || S.user.podePesquisa));
+const podePesq = () => !!(S.user && (isAdmin() || isDir() || S.user.podePesquisa));
 const podeEscala = () => !!(S.user && (S.esc ? S.esc.acesso : ls.get('grc_escAcesso_' + S.user.id, false)));
 const escEdita = () => !!(S.esc && S.esc.edita);
 const escAdm = () => !!(S.esc && S.esc.adm);
@@ -5390,7 +5391,7 @@ function pgLoja(l) {
     <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:relative;z-index:1">
       ${lojaLogoTile_(l, true)}
       <div style="flex:1;min-width:200px"><div class="muted" style="font-weight:600">${h(l.sub)} ${l.nova ? '<span class="badge b-ok">LOJA NOVA</span>' : ''}</div><h2>${h(l.nome)}</h2></div>
-      ${!isAdmin() && !isDP() ? `<button class="btn primary" id="lReq">${ic('plus')} Requisitar vaga</button>` : ''}
+      ${!isAdmin() && !isDP() && !isDir() ? `<button class="btn primary" id="lReq">${ic('plus')} Requisitar vaga</button>` : ''}
       <div class="ring" style="--p:${Math.min(100, s.ocup)};--c:${l.color};width:78px;height:78px" data-v="${s.ocup}%"></div>
     </div>
     <div class="stats">
@@ -8201,6 +8202,7 @@ async function pgAdmin() {
     <div class="card"><b>${ic('edit')} Editor (gestão)</b><p class="muted" style="margin:6px 0 0;font-size:12.5px">Movimenta quadro, vagas e contratações das lojas liberadas sem aprovação. Aumento/redução de quadro e novas posições passam por você. Não acessa Acessos, Configurações, Aprovações nem Histórico.</p></div>
     <div class="card"><b>${ic('briefcase')} Recrutador</b><p class="muted" style="margin:6px 0 0;font-size:12.5px">Pode editar, abrir, fechar e contratar, mas cada alteração aguarda sua aprovação.</p></div>
     <div class="card"><b>${ic('eye')} Gestor / Líder</b><p class="muted" style="margin:6px 0 0;font-size:12.5px">Consulta as lojas liberadas e requisita vagas para aprovação do RH.</p></div>
+    <div class="card"><b>${ic('eye')} Diretoria</b><p class="muted" style="margin:6px 0 0;font-size:12.5px">Vê tudo (dashboard, lojas, vagas, cotas, experiências e cargos e salários), sem editar e sem requisitar vagas.</p></div>
     <div class="card"><b>${ic('userplus')} Departamento Pessoal</b><p class="muted" style="margin:6px 0 0;font-size:12.5px">Visualiza o quadro das lojas liberadas (sem editar) e cadastra/edita contratações para fazer a admissão, com exportação em PDF e Excel.</p></div>
   </div>
   <div id="uBody"><div class="sk" style="height:200px"></div></div>`;
@@ -8210,7 +8212,7 @@ async function pgAdmin() {
     table($('#uBody'), 'users', [
       { t: 'Usuário', k: 'nome', r: u => `<div class="cell-person">${avatar(u.nome, u.foto, 'sm')}<div><b>${h(u.nome)}</b><div class="muted" style="font-size:11.5px">${h(u.cargo || '')}</div></div></div>` },
       { t: 'Login', k: 'login', r: u => `<span class="mono">${h(u.login)}</span>${u.email ? `<div class="muted" style="font-size:11.5px">${h(u.email)}</div>` : ''}` },
-      { t: 'Perfil', k: 'perfil', r: u => `<span class="badge ${u.perfil === 'ADMIN' ? 'b-violet' : u.perfil === 'EDITOR' ? 'b-info' : u.perfil === 'RECRUTADOR' ? 'b-acc' : u.perfil === 'DP' ? 'b-ok' : ''}">${h(PERFIS[u.perfil] || u.perfil)}</span>` },
+      { t: 'Perfil', k: 'perfil', r: u => `<span class="badge ${u.perfil === 'ADMIN' ? 'b-violet' : u.perfil === 'EDITOR' ? 'b-info' : u.perfil === 'RECRUTADOR' ? 'b-acc' : u.perfil === 'DP' ? 'b-ok' : u.perfil === 'DIRETORIA' ? 'b-violet' : ''}">${h(PERFIS[u.perfil] || u.perfil)}</span>` },
       { t: 'Lojas', k: 'lojas', r: u => (u.lojas.length >= todasLojas().length ? '<span class="badge b-acc">Todas</span>' : u.lojas.map(lojaPill).join(' ')) + (u.setores && u.setores.length ? `<div class="muted" style="font-size:11.5px">Setores: ${h(u.setores.join(', '))}</div>` : '') },
       { t: 'Status', k: 'ativo', r: u => u.ativo ? (u.trocarSenha ? '<span class="badge b-warn">Aguardando 1º acesso</span>' : '<span class="badge b-ok">Ativo</span>') : '<span class="badge b-bad">Inativo</span>' },
       { t: 'Último acesso', k: 'ultimoAcesso' },
@@ -8241,7 +8243,7 @@ function openUser(u, done) {
       <div class="row2">
       <div class="field"><label>${u ? 'Nova senha (deixe vazio para manter)' : 'Senha inicial (vazio = gerar automaticamente)'}</label><input class="input" id="uS" type="text" autocomplete="new-password" placeholder="mín. 6 caracteres"></div>
       <div class="field"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;font-weight:600;padding-top:8px"><input type="checkbox" id="uM" ${u ? '' : 'checked'}> ${ic('mail')} ${u ? 'Enviar a nova senha por e-mail' : 'Enviar login, senha e link do sistema por e-mail'}</label></div></div>
-      <div class="field"><label>Perfil</label>${chipPicker('perfil', ['ADMIN', 'EDITOR', 'RECRUTADOR', 'LEITOR', 'DP'], u ? u.perfil : 'LEITOR', false)}</div>
+      <div class="field"><label>Perfil</label>${chipPicker('perfil', ['ADMIN', 'EDITOR', 'RECRUTADOR', 'LEITOR', 'DP', 'DIRETORIA'], u ? u.perfil : 'LEITOR', false)}</div>
       <div class="field"><label>Lojas liberadas</label>${chipPicker('lojas', L, u ? u.lojas.join(', ') : L.join(', '))}</div>
       <div class="field"><label>Setores que pode ver <span class="muted">(nenhum marcado = todos os setores)</span></label>${chipPicker('setores', uniq(S.data.lojas.flatMap(l => (l.setores || []).map(s => s.nome))).sort(), u && u.setores ? u.setores.join(', ') : '')}</div>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="uA" ${!u || u.ativo ? 'checked' : ''}> Acesso ativo</label>
@@ -8923,9 +8925,9 @@ function cotasCalc_(L) {
     const st = l.st, hb = B && B.lojas && B.lojas[l.key];
     const q = l.rows.filter(r => r.nome), uni = (a, b) => { const m = new Map(); a.concat(b).forEach(n => { const k = nomeKey_(n); if (k && !desl.has(k) && !m.has(k)) m.set(k, n); }); return [...m.values()]; };
     st.aprendizNomes = uni(q.filter(r => r.aprendiz).map(r => r.nome), hb ? hb.aprendiz || [] : []);
-    st.pcdNomes = uni(q.filter(r => r.pcd).map(r => r.nome), hb ? hb.pcd || [] : []);
+    st.pcdNomes = uni(q.filter(r => r.pcd).map(r => r.nome), []); // PCD do HCM vem só como número (LGPD)
     st.aprendizQuadro = st.aprendiz; st.pcdQuadro = st.pcd;
-    st.aprendiz = st.aprendizNomes.length; st.pcd = st.pcdNomes.length;
+    st.aprendiz = st.aprendizNomes.length; st.pcd = Math.max(st.pcdNomes.length, (hb && hb.pcdN) || 0);
     st.hcm = hb ? { ativos: hb.ativos, empregados: hb.empregados, base: hb.base } : null;
     st.empregadosQuadro = st.empregados; st.baseQuadro = st.baseAprendiz;
     if (fonte === 'hcm' && hb) { st.empregados = hb.empregados; st.baseAprendiz = hb.base; }
@@ -9026,7 +9028,7 @@ function openHcmApi() {
       <p class="muted" style="margin:0;font-size:12.5px;line-height:1.55">A sincronização roda sozinha todo dia às 6h e também pelo botão abaixo. O token fica guardado só no servidor, nunca aparece no site.</p></div></div>
       <div class="card mt" style="background:var(--surface2)">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>Token da API</b>${tem ? `<span class="badge b-ok">${ic('check')} cadastrado</span>` : '<span class="badge b-warn">não cadastrado</span>'}</div>
-        <p class="muted" style="font-size:12.5px;margin:6px 0 10px">No Bizneo HCM: <b>Configurações → APIs e importações → API e documentação</b> → copie o token <b>RH GRC - Quadro (leitura)</b> e cole aqui.</p>
+        <p class="muted" style="font-size:12.5px;margin:6px 0 10px">No Bizneo HCM: <b>Configurações → APIs e importações → API e documentação</b> → copie o token <b>RECRUTAMENTO GRC</b> e cole aqui.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><input class="input" id="haTk" type="password" autocomplete="off" placeholder="${tem ? 'Cole um novo token para trocar' : 'Cole o token aqui'}" style="flex:1;min-width:220px"><button class="btn" id="haSv">${ic('check')} Salvar token</button></div>
       </div>
       <div class="card mt" style="background:var(--surface2)">
@@ -9107,15 +9109,15 @@ function pgCotas() {
 
   ${B && B.estab ? (() => {
     const E = Object.entries(B.estab).filter(([c]) => c !== 'SEM').sort((a, b) => b[1].ativos - a[1].ativos);
-    const R = {}; E.forEach(([c, e]) => { const r = c.slice(0, 8), g = R[r] = R[r] || { razao: e.razao, emp: 0, pcd: [] }; g.emp += e.empregados; g.pcd = g.pcd.concat(e.pcd); });
+    const R = {}; E.forEach(([c, e]) => { const r = c.slice(0, 8), g = R[r] = R[r] || { razao: e.razao, emp: 0, pcdN: 0 }; g.emp += e.empregados; g.pcdN += e.pcdN || 0; });
     const fx = r => r.slice(0, 2) + '.' + r.slice(2, 5) + '.' + r.slice(5, 8);
     return `<h3 class="ct-h">${ic('shield')} Oficial · Bizneo HCM por CNPJ <span class="badge b-info" style="font-size:11px">${B.origem === 'api' ? 'API · ' : ''}${new Date(B.em).toLocaleDateString('pt-BR')}</span></h3>
-    <p class="muted ct-sub">Contagem do HCM pelo CNPJ do empregador de cada colaborador (como é declarado no eSocial). ${B.campos && !B.campos.pcd ? '<b style="color:var(--warn)">Nenhum colaborador com o campo Deficiência preenchido no HCM — os PCDs abaixo vêm só das tags do quadro.</b>' : ''}</p>
-    <div class="ct-grid">${Object.entries(R).map(([r, g]) => { const p = faixaPcd(g.emp), cota = Math.ceil(g.emp * p), pcdQ = new Set(g.pcd.map(nomeKey_)); S.data.lojas.filter(l => cnpjRaiz_(l.st.cnpj) === r).forEach(l => (l.st.pcdNomes || []).forEach(n2 => pcdQ.add(nomeKey_(n2)))); const n = pcdQ.size; return `<div class="card ct-card"><div class="ct-top"><div><b>${h(g.razao || 'Empresa')}</b><span class="muted">Raiz ${fx(r)} · cota PCD da empresa</span></div>${sit(n, cota)}</div>
+    <p class="muted ct-sub">Contagem do HCM pelo CNPJ do empregador de cada colaborador (como é declarado no eSocial). ${B.campos && !B.campos.pcd ? '<b style="color:var(--warn)">Nenhum colaborador marcado como PCD no HCM (campo "é PCD?") — os PCDs abaixo vêm só das tags do quadro.</b>' : 'PCD aparece só como número, sem identificar a pessoa (LGPD).'}</p>
+    <div class="ct-grid">${Object.entries(R).map(([r, g]) => { const p = faixaPcd(g.emp), cota = Math.ceil(g.emp * p), pcdQ = new Set(); S.data.lojas.filter(l => cnpjRaiz_(l.st.cnpj) === r).forEach(l => (l.st.pcdNomes || []).forEach(n2 => pcdQ.add(nomeKey_(n2)))); const n = Math.max(g.pcdN, pcdQ.size); return `<div class="card ct-card"><div class="ct-top"><div><b>${h(g.razao || 'Empresa')}</b><span class="muted">Raiz ${fx(r)} · cota PCD da empresa</span></div>${sit(n, cota)}</div>
       <div class="ct-nums"><div><b>${g.emp}</b><span>empregados</span></div><div><b>${Math.round(p * 100)}%</b><span>faixa</span></div><div><b>${n}<small>/${cota}</small></b><span>PCD / cota</span></div></div>${barra(n, cota, '#f472b6')}</div>`; }).join('')}
     ${E.map(([c, e]) => { const cota = Math.ceil(e.base * COTA_APRENDIZ), lots = Object.entries(e.lot).sort((a, b) => b[1] - a[1]).map(([k, n]) => h(LOJA_NOMES[k] || k) + ' ' + n).join(' · '); return `<div class="card ct-card" style="--lc:#a78bfa"><div class="ct-top"><div style="min-width:0"><b>${fmtCnpj(c)}</b><span class="muted">${h(e.razao || '')}${c.slice(8, 12) === '0001' ? ' · matriz' : ' · filial ' + c.slice(8, 12)}</span></div>${sit(e.aprendiz.length, cota)}</div>
       <div class="ct-nums"><div><b>${e.ativos}</b><span>ativos</span></div><div><b>${e.base}</b><span>base</span></div><div><b>${cota}<small>–${Math.floor(e.base * .15)}</small></b><span>aprendiz mín.–máx.</span></div><div><b>${e.aprendiz.length}</b><span>aprendizes</span></div></div>
-      ${barra(e.aprendiz.length, cota, '#a78bfa')}<div class="ct-foot"><span>Lotação: ${lots}</span></div>${nomes(e.aprendiz.map(n => n + ' · aprendiz').concat(e.pcd.map(n => n + ' · PCD')))}</div>`; }).join('')}</div>`;
+      ${barra(e.aprendiz.length, cota, '#a78bfa')}<div class="ct-foot"><span>Lotação: ${lots}</span></div>${nomes(e.aprendiz.map(n => n + ' · aprendiz'))}${e.pcdN ? `<div class="ct-foot"><span>${e.pcdN} PCD no HCM</span></div>` : ''}</div>`; }).join('')}</div>`;
   })() : ''}
 
   <h3 class="ct-h">${ic('accessibility')} PCD · por empresa (CNPJ raiz)</h3>

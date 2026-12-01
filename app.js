@@ -89,6 +89,7 @@ const ICONS = {
   file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
   swap: '<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>',
+  chevr: '<path d="M9 18l6-6-6-6"/>',
   chevl: '<path d="M15 18l-6-6 6-6"/>',
   chevl2: '<path d="M11 17l-5-5 5-5"/><path d="M18 17l-5-5 5-5"/>',
   bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -818,7 +819,7 @@ const TESTE_INFO = {
   disc: { nome: 'Perfil comportamental', curto: 'DISC', icone: '🧭', min: 6, cor: '#3b82f6', desc: 'Como você costuma agir, decidir e se relacionar no dia a dia.' },
   forcas: { nome: 'Forças pessoais', curto: 'Forças', icone: '💪', min: 7, cor: '#16a34a', desc: 'Descubra as qualidades que mais aparecem em você.' },
   situacional: { nome: 'Jornada GRC', curto: 'Jogo', icone: '🗺️', min: 12, cor: '#ff5a14', desc: 'Jogo de aventura: crie seu personagem, explore as cidades do Grupo R Center e conquiste os selos.' },
-  fit: { nome: 'Fit cultural', curto: 'Fit cultural', icone: '💙', min: 12, cor: '#0a0d7c', desc: 'O quanto você se identifica com os nossos valores. Termina com 3 perguntas para responder com as suas palavras.' }
+  fit: { nome: 'Fit cultural', curto: 'Fit cultural', icone: '💙', min: 12, cor: '#2c4a9a', desc: 'O quanto você se identifica com os nossos valores. Termina com 3 perguntas para responder com as suas palavras.' }
 };
 const TESTE_ORDEM = ['disc', 'forcas', 'situacional', 'fit'];
 // ---- DISC: escolha a frase que MAIS combina com você (D, I, S, C)
@@ -2340,15 +2341,15 @@ function testePDF_(c) {
   const big = (v, rot, c2) => `<div class="big" style="--c:${c2}"><b>${esc(v)}</b><span>${esc(rot)}</span></div>`;
   const sec = r => {
     const k = testeCorrigir_(r), T = TESTE_INFO[r.teste]; let corpo = '';
-    if (k.tipo === 'disc') corpo = `<div class="row">${big(k.perfil, DISC_FATOR[k.pri].nome + (k.equil ? ' · equilibrado' : ''), '#0a0d7c')}${big(k.afinTxt, 'Afinidade com a vaga · ' + k.vg.nome, k.afinTxt === 'alta' ? '#16a34a' : k.afinTxt === 'média' ? '#f59e0b' : '#dc2626')}</div>${'DISC'.split('').map(f => bar(f + ' · ' + DISC_FATOR[f].nome, k.p[f], DISC_FATOR[f].cor)).join('')}`;
-    if (k.tipo === 'forcas') corpo = `<div class="row">${big(k.ader + '%', 'Aderência das forças à vaga · ' + k.afinTxt, cor(k.ader, 75))}${big(k.top.slice(0, 3).map(x => x.nome).join(', '), 'Forças de destaque', '#0a0d7c')}</div>
+    if (k.tipo === 'disc') corpo = `<div class="row">${big(k.perfil, DISC_FATOR[k.pri].nome + (k.equil ? ' · equilibrado' : ''), '#2c4a9a')}${big(k.afinTxt, 'Afinidade com a vaga · ' + k.vg.nome, k.afinTxt === 'alta' ? '#16a34a' : k.afinTxt === 'média' ? '#f59e0b' : '#dc2626')}</div>${'DISC'.split('').map(f => bar(f + ' · ' + DISC_FATOR[f].nome, k.p[f], DISC_FATOR[f].cor)).join('')}`;
+    if (k.tipo === 'forcas') corpo = `<div class="row">${big(k.ader + '%', 'Aderência das forças à vaga · ' + k.afinTxt, cor(k.ader, 75))}${big(k.top.slice(0, 3).map(x => x.nome).join(', '), 'Forças de destaque', '#2c4a9a')}</div>
       <h4>Forças essenciais para ${esc(k.vg.nome)}</h4><table><thead><tr><th>Posição</th><th>Força</th><th>Nota</th><th>Por que importa na função</th></tr></thead><tbody>${k.req.map(x => `<tr><td><span class="pos" style="background:${x.pos <= 8 ? '#16a34a' : x.pos <= 16 ? '#f59e0b' : '#dc2626'}">${x.pos}º</span></td><td><b>${esc(x.nome)}</b></td><td>${x.p}%</td><td>${esc(x.pq)}</td></tr>`).join('')}</tbody></table>
       <h4>Virtudes</h4>${k.virt.map(v => bar(v.nome, v.p, '#16a34a')).join('')}
       <h4>Ranking das 24 forças</h4><div class="cols">${k.lista.map(x => bar(x.pos + 'º ' + x.nome, x.p, '#86efac')).join('')}</div>`;
-    if (k.tipo === 'situacional') corpo = `<div class="row">${big(k.nota + '%', (k.mini ? 'Medalha de ' + k.mn + ' · ' : '') + k.cls, cor(k.nota, 65))}${big(k.dec + '%', 'Decisões nas situações de loja', '#0a0d7c')}</div>
+    if (k.tipo === 'situacional') corpo = `<div class="row">${big(k.nota + '%', (k.mini ? 'Medalha de ' + k.mn + ' · ' : '') + k.cls, cor(k.nota, 65))}${big(k.dec + '%', 'Decisões nas situações de loja', '#2c4a9a')}</div>
       <h4>Competências</h4>${k.comp.map(x => bar(x.nome, x.p, cor(x.p, 65))).join('')}${k.mini ? '<h4>Minigames</h4>' + k.mini.map(x => bar(x.nome, x.p, cor(x.p, 65))).join('') : ''}
       ${k.graves.length ? `<h4>Escolhas inadequadas</h4><table><tbody>${k.graves.map(x => `<tr><td>${esc(x.q[2])}</td><td><b>${esc(x.q[3][x.k][0])}</b></td></tr>`).join('')}</tbody></table>` : ''}`;
-    if (k.tipo === 'fit') corpo = `<div class="row">${big(k.nota + '%', k.cls + ' · mínimo ' + FIT_MIN + '%', k.abaixo ? '#dc2626' : '#16a34a')}${big(k.lik + '%', 'Frases de valores', '#0a0d7c')}${k.temAb ? big(k.abN + '%', 'Respostas abertas', cor(k.abN, 70)) : ''}</div>
+    if (k.tipo === 'fit') corpo = `<div class="row">${big(k.nota + '%', k.cls + ' · mínimo ' + FIT_MIN + '%', k.abaixo ? '#dc2626' : '#16a34a')}${big(k.lik + '%', 'Frases de valores', '#2c4a9a')}${k.temAb ? big(k.abN + '%', 'Respostas abertas', cor(k.abN, 70)) : ''}</div>
       ${k.abaixo ? `<div class="alerta">⚠ Abaixo da nota mínima (${FIT_MIN}%). Aprofundar os valores mais frágeis na entrevista.</div>` : ''}
       <h4>Valores do Grupo R Center</h4>${k.vals.map(x => bar(x.nome, x.p, cor(x.p, 70), nivelP_(x.p))).join('')}
       ${k.temAb ? `<h4>Respostas abertas (com as palavras do candidato)</h4>${k.ab.map((x, j) => `<div class="ab"><div class="abh"><b>${j + 1}. ${esc(x.q)}</b><span style="background:${cor(x.p, 70)}">${x.p}%</span></div><blockquote>${esc(x.txt.trim() || '(em branco)')}</blockquote>${x.obs.length || x.alerta.length ? `<small>${esc(x.alerta.map(a => '⚠ ' + a + '. ').join('') + x.obs.join(' '))}</small>` : '<small>Resposta com exemplo real, detalhes e justificativa.</small>'}</div>`).join('')}` : ''}`;
@@ -2362,19 +2363,19 @@ function testePDF_(c) {
   <style>
   @page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font-family:'Segoe UI',Arial,sans-serif;color:#0b1037;margin:0;font-size:10.5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .wrap{max-width:860px;margin:0 auto;padding:18px}
-  header{display:flex;align-items:center;gap:16px;background:linear-gradient(135deg,#11159a,#0a0d7c 55%,#060852);color:#fff;border-radius:14px;padding:16px 18px;margin-bottom:14px;position:relative;overflow:hidden}
+  header{display:flex;align-items:center;gap:16px;background:linear-gradient(135deg,#3a5cb8,#2c4a9a 55%,#213a7d);color:#fff;border-radius:14px;padding:16px 18px;margin-bottom:14px;position:relative;overflow:hidden}
   header::after{content:"";position:absolute;right:-60px;top:-80px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(255,90,20,.7),transparent 65%)}
   header img{height:34px;position:relative;z-index:1}header h1{margin:0;font-size:19px}header .meta{opacity:.8;font-size:10.5px;margin-top:3px}header>div{position:relative;z-index:1}
   .cand{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.cand div{border:1px solid #e3e6f3;border-radius:8px;padding:6px 9px}.cand span{display:block;font-size:8.5px;text-transform:uppercase;letter-spacing:.06em;color:#5a6191;font-weight:700}.cand b{font-size:11.5px}
   .geral{border:1px solid #e3e6f3;border-left:5px solid var(--c);border-radius:10px;padding:10px 12px;margin-bottom:6px}.geral h2{margin:0 0 6px;font-size:14px}.geral h2 span{color:var(--c)}
   .gk{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}.gk div{background:#f5f6fc;border-radius:8px;padding:6px;text-align:center}.gk div.ruim{background:#fee2e2}.gk small{display:block;color:#5a6191;font-size:9px}.gk b{font-size:13px}
   section{page-break-before:always;padding-top:4px}section:first-of-type{page-break-before:auto}
-  .sh{display:flex;align-items:center;gap:10px;border-bottom:2px solid #ff5a14;padding-bottom:6px;margin:10px 0 10px}.sh .ic{font-size:22px}.sh h2{margin:0;font-size:15px;color:#0a0d7c}.sh small{color:#5a6191}
-  h4{margin:12px 0 5px;font-size:11px;color:#0a0d7c;text-transform:uppercase;letter-spacing:.05em}
+  .sh{display:flex;align-items:center;gap:10px;border-bottom:2px solid #ff5a14;padding-bottom:6px;margin:10px 0 10px}.sh .ic{font-size:22px}.sh h2{margin:0;font-size:15px;color:#2c4a9a}.sh small{color:#5a6191}
+  h4{margin:12px 0 5px;font-size:11px;color:#2c4a9a;text-transform:uppercase;letter-spacing:.05em}
   .row{display:flex;gap:8px;margin-bottom:6px}.big{flex:1;border:1px solid #e3e6f3;border-top:3px solid var(--c);border-radius:8px;padding:7px 10px}.big b{display:block;font-size:18px;color:var(--c);text-transform:capitalize}.big span{color:#5a6191;font-size:9.5px}
   .br{display:grid;grid-template-columns:170px 1fr 34px 70px;align-items:center;gap:8px;margin:3px 0}.br div{height:7px;background:#eceffa;border-radius:9px;overflow:hidden}.br i{display:block;height:100%;border-radius:9px}.br b{text-align:right}.br em{font-style:normal;color:#5a6191;font-size:9px}
   .cols{columns:2;column-gap:18px}.cols .br{grid-template-columns:120px 1fr 30px 0;break-inside:avoid}
-  table{width:100%;border-collapse:collapse;margin:4px 0}th{background:#0a0d7c;color:#fff;text-align:left;padding:4px 6px;font-size:9px;text-transform:uppercase}td{padding:4px 6px;border-bottom:1px solid #e3e6f3;vertical-align:top}tr{page-break-inside:avoid}
+  table{width:100%;border-collapse:collapse;margin:4px 0}th{background:#2c4a9a;color:#fff;text-align:left;padding:4px 6px;font-size:9px;text-transform:uppercase}td{padding:4px 6px;border-bottom:1px solid #e3e6f3;vertical-align:top}tr{page-break-inside:avoid}
   .pos{color:#fff;border-radius:6px;padding:1px 6px;font-weight:700}
   .lst{border-radius:8px;padding:6px 10px;margin:6px 0;background:#f5f6fc;page-break-inside:avoid}.lst.ruim{background:#fef2f2;border:1px solid #fecaca}.lst.bom{background:#f0fdf4;border:1px solid #bbf7d0}.lst ul{margin:3px 0 0;padding-left:16px}
   .alerta{background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:6px 10px;margin:6px 0;font-weight:600}
@@ -2384,7 +2385,7 @@ function testePDF_(c) {
   .par{border:1px dashed #9aa0c3;border-radius:8px;padding:8px 10px;margin-top:10px;page-break-inside:avoid}.par p{margin:4px 0}.par .vazio{border-bottom:1px solid #cdd2e8;height:16px}.par small{color:#5a6191}
   .aviso{color:#5a6191;font-size:9.5px;margin:8px 0}
   footer{margin-top:14px;color:#9aa0c3;font-size:9.5px;display:flex;justify-content:space-between}
-  .bar{position:sticky;top:0;background:#0a0d7c;color:#fff;padding:10px 18px;display:flex;gap:10px;align-items:center;justify-content:space-between;z-index:5}.bar button{background:#ff5a14;color:#fff;border:0;border-radius:99px;padding:9px 18px;font-weight:700;cursor:pointer;font-size:13px}
+  .bar{position:sticky;top:0;background:#2c4a9a;color:#fff;padding:10px 18px;display:flex;gap:10px;align-items:center;justify-content:space-between;z-index:5}.bar button{background:#ff5a14;color:#fff;border:0;border-radius:99px;padding:9px 18px;font-weight:700;cursor:pointer;font-size:13px}
   @media print{.bar{display:none}.wrap{padding:0}}
   </style></head><body>
   <div class="bar"><span>Pré-visualização · na impressão escolha <b>Salvar como PDF</b></span><button onclick="window.print()">Baixar / imprimir PDF</button></div>
@@ -2473,23 +2474,23 @@ function grcDoc_(cand, modo) {
   <style>
   @page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font-family:'Segoe UI',Arial,sans-serif;color:#0b1037;margin:0;font-size:10.5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .wrap{max-width:860px;margin:0 auto;padding:18px}
-  header{display:flex;align-items:center;gap:16px;background:linear-gradient(135deg,#11159a,#0a0d7c 55%,#060852);color:#fff;border-radius:14px;padding:14px 18px;margin-bottom:12px}
+  header{display:flex;align-items:center;gap:16px;background:linear-gradient(135deg,#3a5cb8,#2c4a9a 55%,#213a7d);color:#fff;border-radius:14px;padding:14px 18px;margin-bottom:12px}
   header img{height:30px}header h1{margin:0;font-size:18px}header .meta{opacity:.8;font-size:10px;margin-top:3px}
   .cand{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}.cand div{border:1px solid #e3e6f3;border-radius:8px;padding:6px 9px;min-height:36px}.cand span{display:block;font-size:8.5px;text-transform:uppercase;letter-spacing:.06em;color:#5a6191;font-weight:700}.cand b{font-size:11px}
   .res{display:flex;gap:10px;align-items:center;border:1px solid #e3e6f3;border-left:5px solid ${c.cor};border-radius:10px;padding:9px 12px;margin-bottom:8px}.res b.n{font-size:26px;color:${c.cor}}.res span{font-size:12px}
-  h2{font-size:13px;color:#0a0d7c;margin:14px 0 6px;border-bottom:2px solid #ff5a14;padding-bottom:4px}h3{font-size:12.5px;color:#0a0d7c;margin:4px 0 8px}h3 small{color:#5a6191;font-weight:400}
+  h2{font-size:13px;color:#2c4a9a;margin:14px 0 6px;border-bottom:2px solid #ff5a14;padding-bottom:4px}h3{font-size:12.5px;color:#2c4a9a;margin:4px 0 8px}h3 small{color:#5a6191;font-weight:400}
   .br{display:grid;grid-template-columns:200px 1fr 34px 80px;align-items:center;gap:8px;margin:3px 0}.br div{height:8px;background:#eceffa;border-radius:9px;overflow:hidden}.br i{display:block;height:100%;border-radius:9px}.br b{text-align:right}.br em{font-style:normal;font-weight:700;font-size:9.5px}
   .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kv div{background:#f5f6fc;border-radius:8px;padding:7px 9px}.kv small{display:block;color:#5a6191;font-size:9px;text-transform:uppercase;font-weight:700}
-  table{width:100%;border-collapse:collapse;margin:4px 0}th{background:#0a0d7c;color:#fff;text-align:left;padding:5px 6px;font-size:9px;text-transform:uppercase}td{padding:6px;border:1px solid #e3e6f3;vertical-align:top}tr{page-break-inside:avoid}
+  table{width:100%;border-collapse:collapse;margin:4px 0}th{background:#2c4a9a;color:#fff;text-align:left;padding:5px 6px;font-size:9px;text-transform:uppercase}td{padding:6px;border:1px solid #e3e6f3;vertical-align:top}tr{page-break-inside:avoid}
   td ul{margin:0;padding-left:14px}.c{text-align:center;width:62px}.ev{width:34%}tr.foco td{background:#fff8f3}td small{color:#ff5a14;font-weight:700}
-  .ck{display:inline-block;width:12px;height:12px;border:1.5px solid #0a0d7c;border-radius:3px;vertical-align:middle;margin:0 3px}
+  .ck{display:inline-block;width:12px;height:12px;border:1.5px solid #2c4a9a;border-radius:3px;vertical-align:middle;margin:0 3px}
   .lst{border-radius:8px;padding:6px 10px;margin:6px 0;background:#f5f6fc;page-break-inside:avoid}.lst.ruim{background:#fef2f2;border:1px solid #fecaca}.lst ul{margin:3px 0 0;padding-left:16px}
   .txt{white-space:pre-wrap;background:#fafbff;border:1px solid #eceffa;border-radius:8px;padding:8px 10px;line-height:1.45}
   .ava{page-break-before:always}.dec{margin:8px 0;font-size:11px}.lin p{border-bottom:1px solid #cdd2e8;height:18px;margin:4px 0}
   .ass{display:flex;gap:24px;margin-top:34px}.ass div{flex:1;border-top:1px solid #0b1037;text-align:center;padding-top:4px;font-size:10px}
   .resp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}.resp div{border:1px solid #e3e6f3;border-radius:8px;padding:6px 9px;min-height:34px}.resp span{display:block;font-size:8.5px;text-transform:uppercase;color:#5a6191;font-weight:700}
   .aviso{color:#5a6191;font-size:9.5px;margin:8px 0}blockquote{margin:5px 0;padding:6px 9px;border-left:3px solid #ff5a14;background:#fff8f3;white-space:pre-wrap}
-  .bar{position:sticky;top:0;background:#0a0d7c;color:#fff;padding:10px 18px;display:flex;gap:10px;align-items:center;justify-content:space-between;z-index:5}.bar button{background:#ff5a14;color:#fff;border:0;border-radius:99px;padding:9px 18px;font-weight:700;cursor:pointer;font-size:13px}
+  .bar{position:sticky;top:0;background:#2c4a9a;color:#fff;padding:10px 18px;display:flex;gap:10px;align-items:center;justify-content:space-between;z-index:5}.bar button{background:#ff5a14;color:#fff;border:0;border-radius:99px;padding:9px 18px;font-weight:700;cursor:pointer;font-size:13px}
   @media print{.bar{display:none}.wrap{padding:0}}
   </style></head><body>
   <div class="bar"><span>Pré-visualização · na impressão escolha <b>Salvar como PDF</b></span><button onclick="window.print()">Baixar / imprimir PDF</button></div>
@@ -3336,14 +3337,13 @@ function derive() {
   });
   const L = D.lojas;
   // PCD (Lei 8.213/91, art. 93): a faixa vale para a empresa toda (matriz + filiais) e é distribuída por loja
-  const totEmp = sum(L, l => l.st.empregados);
-  S.pcdPct = faixaPcd(totEmp);
-  L.forEach(l => { l.st.cotaPcd = Math.ceil(l.st.empregados * S.pcdPct); });
+  // cotas por CNPJ: quadro ao vivo + base do Bizneo HCM (ver cotasCalc_)
+  const cq = cotasCalc_(L), totEmp = cq.totEmp;
   S.tot = {};
   ['ideal', 'atual', 'vagas', 'vagasQt', 'futuras', 'aviso', 'colab', 'aprendiz', 'pcd', 'estagio', 'cipa', 'trainee', 'cotaAprendiz', 'cotaPcd', 'posicoes'].forEach(k => S.tot[k] = sum(L, l => l.st[k]));
   S.tot.ocup = pct(S.tot.atual, S.tot.ideal);
   S.tot.empregados = totEmp;
-  S.tot.cotaPcd = Math.ceil(totEmp * S.pcdPct); // obrigação da empresa (não a soma dos arredondamentos por loja)
+  S.tot.cotaPcd = cq.cotaPcd; // obrigação de cada empresa (CNPJ raiz), somada
 
   // pendências e desligados
   S.pendRows = {};
@@ -3488,6 +3488,7 @@ function updateShell() {
     ${nl.filter(isAdmLoja).map(l => navItem('/loja/' + l.key, `<span class="dot" style="background:linear-gradient(135deg,#fde68a,#f5c451 45%,#b8860b);color:#1a1204;font-size:11px">★</span>`, 'Administrativo', l.st.vagas ? `<span class="cnt">${l.st.vagas}</span>` : '')).join('')}
     ${isAdmin() && !nl.some(isAdmLoja) ? `<a class="nav" href="#" id="navAdm" title="Criar o quadro do administrativo"><span class="dot" style="background:linear-gradient(135deg,#fde68a,#f5c451 45%,#b8860b);color:#1a1204;font-size:11px">★</span><span class="lbl">Criar quadro ADM</span></a>` : ''}
     ${isAdmin() ? `<a class="nav" href="#" id="navNovaLoja" title="Criar nova loja"><span class="dot" style="background:transparent;border:1.5px dashed var(--border2);color:var(--muted)">+</span><span class="lbl">Nova loja</span></a>` : ''}
+    ${!isGestor() ? navItem('/cotas', ic('accessibility'), 'Cotas PCD e aprendiz') : ''}
     ${podeEscala() ? `<div class="sb-label">Planejamento</div>${navItem('/escalas', ic('calendar'), 'Simulador de escalas', '<span class="new">5x2</span>')}` : ''}
     <div class="sb-label">Recrutamento</div>
     ${navItem('/vagas', ic('briefcase'), 'Vagas', `<span class="cnt hot">${S.tot.vagas}</span><span class="badge-mini"></span>`)}
@@ -5012,6 +5013,7 @@ function route(keep) {
     else if (page === 'testes' && podeTestes()) pgTestes();
     else if (page === 'agenda' && podeAgenda()) pgAgenda();
     else if (page === 'aprovacoes' && isAdmin()) pgAprov();
+    else if (page === 'cotas' && !isGestor()) pgCotas();
     else if (page === 'solicitacoes') pgSolic();
     else pgDash();
     window.scrollTo(0, keep ? sy : 0);
@@ -5157,20 +5159,28 @@ function table(el, key, cols, data, onRow) {
 function pgDash() {
   setTitle('Dashboard', 'Vagas em aberto por loja');
   const L = S.data.lojas, vagas = S.all.filter(r => r.vagaAberta);
-  const fn = r => String(r.funcao || r.cargo || 'Vaga').trim();
+  const nL = l => vagas.filter(r => r.loja === l.key).length;
+  const com = L.filter(l => nL(l)).length, max = Math.max(1, ...L.map(nL));
   const card = l => {
-    const vs = vagas.filter(r => r.loja === l.key), g = {};
-    vs.forEach(r => { const k = norm(fn(r)) + '|' + norm(r.setor); (g[k] = g[k] || { f: fn(r), s: r.setor || '', n: 0, d: 0 }).n++; g[k].d = Math.max(g[k].d, r.dias || 0); });
-    const it = Object.values(g).sort((a, b) => b.n - a.n || a.f.localeCompare(b.f));
-    return `<div class="card dv-loja" style="--lc:${l.color}">
-      <a class="dv-h" href="#/loja/${l.key}">${lojaLogoTile_(l)}<div style="flex:1;min-width:0"><b>${h(l.nome)}</b><span class="muted">${h(l.sub || '')}</span></div><div class="dv-n" style="color:${vs.length ? 'var(--bad)' : 'var(--ok)'}">${vs.length}<small>${vs.length === 1 ? 'vaga' : 'vagas'}</small></div></a>
-      ${it.length ? `<div class="dv-list">${it.map(x => `<a class="dv-it" href="#/vagas"><div><b>${h(x.f)}</b><span>${h(x.s)}</span></div><div class="dv-q">${x.n > 1 ? '×' + x.n : ''}${x.d > 30 ? `<em title="Aberta há mais de 30 dias">${x.d}d</em>` : ''}</div></a>`).join('')}</div>` : `<div class="dv-ok">${ic('check')} Quadro completo</div>`}
-    </div>`;
+    const n = nL(l), velhas = vagas.filter(r => r.loja === l.key && (r.dias || 0) > 30).length;
+    return `<a class="card dv-card ${n ? '' : 'zero'}" href="#/${n ? 'vagas' : 'loja/' + l.key}" data-vl="${n ? l.key : ''}" style="--lc:${l.color}">
+      <div class="dv-ch">${lojaLogoTile_(l)}<div class="dv-cn"><b>${h(l.nome)}</b><span>${h(l.sub || '')}</span></div></div>
+      ${n ? `<div class="dv-big"><b>${n}</b><span>${n === 1 ? 'vaga em aberto' : 'vagas em aberto'}</span></div>
+        <div class="dv-meter"><i style="width:${Math.max(6, Math.round(n / max * 100))}%"></i></div>
+        <div class="dv-cf">${velhas ? `<em title="Vagas abertas há mais de 30 dias">${velhas} com +30 dias</em>` : '<span></span>'}<span class="dv-go">Ver vagas ${ic('chevr')}</span></div>`
+      : `<div class="dv-zero">${ilus('ok', 'dv-zi')}<div><b>Quadro completo</b><span>Nenhuma vaga em aberto</span></div></div>`}
+    </a>`;
   };
-  const ord = L.slice().sort((a, b) => vagas.filter(r => r.loja === b.key).length - vagas.filter(r => r.loja === a.key).length);
+  const ord = L.slice().sort((a, b) => nL(b) - nL(a) || String(a.num).localeCompare(String(b.num)));
   $('#view').innerHTML = `
-  <div class="dv-top card"><div><span class="muted">Vagas em aberto</span><b>${vagas.length}</b></div><div class="muted" style="font-size:13px">${L.filter(l => vagas.some(r => r.loja === l.key)).length} de ${L.length} lojas com vagas</div><a class="btn" href="#/vagas">${ic('briefcase')} Ver todas</a></div>
-  <div class="dv-grid mt">${ord.map(card).join('')}</div>`;
+  <div class="card dv-hero">
+    <div class="dv-hero-txt"><span class="dv-eb">Vagas em aberto</span><b class="dv-tot">${vagas.length}</b>
+      <div class="muted" style="font-size:13.5px">${com ? `${com} de ${L.length} lojas com vagas` : 'Todas as lojas estão com o quadro completo'}</div>
+      <a class="btn primary mt" href="#/vagas">${ic('briefcase')} Ver todas as vagas</a></div>
+    ${ilus('vagas', 'dv-hero-ilus')}
+  </div>
+  <div class="dv-cards mt">${ord.map(card).join('')}</div>`;
+  $$('#view [data-vl]').forEach(a => a.onclick = () => { if (a.dataset.vl) window.__grcVagaLoja = a.dataset.vl; });
 }
 function storeCard(l) {
   const s = l.st;
@@ -7490,7 +7500,7 @@ function pgContr() {
     <div class="seg" id="cvw"><button data-v="sem">${ic('calendar')}<span class="desk-only">Por semana</span></button><button data-v="tbl">${ic('table')}<span class="desk-only">Tabela</span></button></div>
     <button class="btn" id="cExp" title="Exportar Excel / PDF">${ic('download')}</button>
     ${canEdit() && !isGestor() ? `<button class="btn" id="cCruz" title="Junta duplicadas, coloca no quadro quem ainda não entrou, marca alocado quem já está e desligado quem já saiu">${ic('swap')} Cruzar com o quadro</button>` : ''}
-    ${isAdmin() ? `<button class="btn" id="cHcm" title="Compara a lista de colaboradores ativos do Bizneo HCM com o Quadro">${ic('file')} Conferir com o HCM</button>` : ''}
+    ${isAdmin() ? `<button class="btn" id="cHcm" title="Importa a lista de colaboradores ativos do Bizneo HCM: base das cotas e conferência com o Quadro">${ic('file')} Base do HCM</button>` : ''}
     ${canContr() ? `<button class="btn primary" id="cNew">${ic('plus')} Nova contratação</button>` : ''}
   </div>
   <div id="cBulk" class="bulk hidden"></div>
@@ -7574,7 +7584,7 @@ function pgContr() {
   $('#cExp').onclick = () => exportCSV('contratacoes', HX, filt().map(r => HX.map(k => r[k])));
   if ($('#cNew')) $('#cNew').onclick = () => openContr(null);
   if ($('#cCruz')) $('#cCruz').onclick = e => openCruzar(e.currentTarget);
-  if ($('#cHcm')) $('#cHcm').onclick = () => openConfHcm();
+  if ($('#cHcm')) $('#cHcm').onclick = () => openBaseHcm();
   drawPer(); drawCk(); draw();
   // gráfico semanal
   const weeks = []; for (let i = 11; i >= -2; i--) weeks.push(new Date(ws.getTime() - i * 7 * 864e5));
@@ -8765,6 +8775,265 @@ function alocSug_(c, usadas) {
   return L.length ? L[0].r : null;
 }
 // Assistente de contratações: junta duplicadas, marca quem já está no quadro / já saiu e aloca quem ainda não entrou no quadro
+/* =====================================================================
+ * BASE VIVA · Bizneo HCM + CNPJ das lojas + cotas legais (aprendiz e PCD)
+ *  - A planilha de colaboradores ativos do Bizneo HCM vira a base oficial
+ *    (fica salva nas configurações e vale para todos os usuários).
+ *  - O quadro continua "ao vivo": admissões, tags e desligamentos do sistema
+ *    atualizam as cotas na hora; o HCM completa quem é PCD / aprendiz.
+ *  - Aprendiz (CLT art. 429): 5% a 15% por estabelecimento (CNPJ de cada loja).
+ *  - PCD (Lei 8.213/91, art. 93): faixa pelo total de empregados da empresa
+ *    (CNPJ raiz = 8 primeiros dígitos, somando matriz e filiais).
+ * ===================================================================== */
+const ilus = (n, cls = '') => { const s = (window.GRC_ILUS || {})[n] || ''; return s ? `<span class="ilus-w ${cls}">${s}</span>` : ''; };
+const soDig_ = s => String(s || '').replace(/\D/g, '');
+const fmtCnpj = s => { const d = soDig_(s); return d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : (s || ''); };
+const cnpjRaiz_ = s => { const d = soDig_(s); return d.length >= 8 ? d.slice(0, 8) : ''; };
+const cnpjValido_ = s => {
+  const d = soDig_(s); if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
+  const dv = n => { let t = 0, p = n - 7; for (let i = 0; i < n; i++) { t += +d[i] * p--; if (p < 2) p = 9; } const r = t % 11; return r < 2 ? 0 : 11 - r; };
+  return dv(12) === +d[12] && dv(13) === +d[13];
+};
+const cfgObj_ = k => { const v = S.cfg && S.cfg[k]; if (!v) return null; if (typeof v === 'object') return v; try { return JSON.parse(v); } catch (e) { return null; } };
+const hcmBase_ = () => cfgObj_('hcmBase');
+const lojaCnpjs_ = () => cfgObj_('lojaCnpj') || {};
+const cnpjDe_ = k => { const c = lojaCnpjs_()[k]; return c ? soDig_(typeof c === 'object' ? c.cnpj : c) : ''; };
+const razaoDe_ = k => { const c = lojaCnpjs_()[k]; return c && typeof c === 'object' ? (c.razao || '') : ''; };
+const cotaFonte_ = () => (S.cfg && S.cfg.cotaFonte) === 'hcm' && hcmBase_() ? 'hcm' : 'quadro';
+const diasDesde_ = iso => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? Math.floor((Date.now() - d.getTime()) / 864e5) : null; };
+const nomeKey_ = s => norm(s).replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+
+// apelidos das unidades (nome que aparece no HCM → loja do quadro)
+const UNID_ALIAS_ = [[/MATRIZ|SANTA ROSA|STA\.? ROSA|PQ\.? S/, 'MATRIZ'], [/MESSEJANA/, 'MESSEJANA'], [/TORRA|ATACAD/, 'TORRA'], [/EUSEBIO/, 'EUSEBIO'], [/MONITORA/, 'MONITORAMENTO'], [/CASA|CONSTRU|MATERIA/, 'CASA_CONSTRUCAO'], [/ADMINISTR|ESCRITORIO|GRUPO R CENTER|^GRC$|\bGRC\b|SEDE|CORPORATIV/, 'GRC']];
+function lojaAuto_(txt, cnpj) {
+  const lojas = (S.data && S.data.lojas) || [];
+  const d = soDig_(cnpj);
+  if (d.length === 14) { const k = lojas.find(l => cnpjDe_(l.key) === d); if (k) return k.key; }
+  const u = norm(txt); if (!u) return '';
+  const a = UNID_ALIAS_.find(([re, k]) => re.test(u) && lojas.some(l => l.key === k)); if (a) return a[1];
+  const l = lojas.find(x => u.includes(norm(x.nome)) || u.includes(norm(x.key).replace(/_/g, ' '))); return l ? l.key : '';
+}
+
+// lê a planilha exportada do Bizneo HCM (Excel/CSV) com os nomes de coluna mais comuns
+function hcmLerBase_(linhas) {
+  const NOME = /^(NOME|NOME COMPLETO|NOME DO COLABORADOR|NOME DO FUNCIONARIO|COLABORADOR|EMPREGADO|FUNCIONARIO|TRABALHADOR|NOMBRE)$/;
+  const hi = linhas.findIndex(l => (l || []).some(c => NOME.test(norm(c))));
+  if (hi < 0) throw new Error('Não encontrei a coluna de nome. A planilha precisa ter um cabeçalho "Nome" ou "Colaborador".');
+  const H = linhas[hi].map(c => norm(c)), col = re => H.findIndex(x => re.test(x));
+  const C = {
+    nome: H.findIndex(x => NOME.test(x)), sobrenome: col(/^(SOBRENOME|APELIDOS?|ULTIMO NOME|APELLIDOS?)$/), cpf: col(/^CPF|DOCUMENTO|NIF|DNI/),
+    situacao: col(/SITUACAO|STATUS|ESTADO$|^ATIVO|ESTADO DO/), empresa: col(/EMPRESA|RAZAO SOCIAL|EMPREGADOR|ENTIDADE/), cnpj: col(/CNPJ/),
+    unidade: col(/CENTRO DE TRABALHO|LOCAL DE TRABALHO|UNIDADE|LOJA|FILIAL|ESTABELECIMENTO|SEDE|CENTRO DE CUSTO/), depto: col(/DEPARTAMENTO|SETOR|AREA/),
+    cargo: col(/CARGO|FUNCAO|POSTO|POSICAO|PUESTO/), contrato: col(/TIPO DE CONTRATO|CONTRATO|VINCULO|CATEGORIA|MODALIDADE/), pcd: col(/DEFICIEN|PCD|DISCAPACI|PNE|NECESSIDADE/),
+    admissao: col(/ADMISS|DATA DE INICIO|DATA DE ENTRADA|INCORPORA|ALTA/)
+  };
+  const v = (l, k) => C[k] >= 0 ? String(l[C[k]] == null ? '' : l[C[k]]).trim() : '';
+  const NAO = /^(|NAO|N|NO|NENHUMA?|0|FALSE|FALSO|SEM DEFICIENCIA|NAO POSSUI|NAO SE APLICA|-)$/;
+  const rows = linhas.slice(hi + 1).map(l => {
+    const nome = (v(l, 'nome') + (C.sobrenome >= 0 ? ' ' + v(l, 'sobrenome') : '')).replace(/\s+/g, ' ').trim();
+    const ct = norm(v(l, 'contrato') + ' ' + v(l, 'cargo')), cg = norm(v(l, 'cargo'));
+    const emp = v(l, 'empresa'), cnpj = soDig_(v(l, 'cnpj')) || (soDig_(emp).length === 14 ? soDig_(emp) : '');
+    return {
+      nome, cpf: soDig_(v(l, 'cpf')), st: v(l, 'situacao'), empresa: emp, cnpj, unidade: v(l, 'unidade') || v(l, 'empresa') || v(l, 'depto'), depto: v(l, 'depto'),
+      cargo: v(l, 'cargo'), loja: v(l, 'unidade') || v(l, 'empresa'),
+      aprendiz: /APRENDIZ/.test(ct), estagio: /ESTAGI/.test(ct), gerente: /GERENTE|DIRETOR/.test(cg),
+      pcd: (C.pcd >= 0 && !NAO.test(norm(v(l, 'pcd')))) || /\bPCD\b|DEFICIEN/.test(ct)
+    };
+  }).filter(x => x.nome && !/DESLIG|INATIV|BAIXA|DEMIT|RESCIS|AFASTAD.*DEFINIT/.test(norm(x.st)));
+  return { rows, cols: C };
+}
+
+// monta o resumo que fica salvo (só números e os nomes de PCD/aprendiz — leve para sincronizar com todos)
+function hcmResumo_(rows, mapa, arquivo) {
+  const lojas = {}, raiz = {}, unid = {};
+  rows.forEach(x => {
+    const uk = norm(x.unidade) || 'SEM UNIDADE', k = mapa[uk] || '';
+    unid[uk] = (unid[uk] || 0) + 1;
+    const r = cnpjRaiz_(x.cnpj); if (r) { const g = raiz[r] = raiz[r] || { ativos: 0, foraQuadro: 0, empresa: x.empresa && !/^\d/.test(x.empresa) ? x.empresa : '' }; g.ativos += x.estagio ? 0 : 1; if (!k || k === 'FORA') g.foraQuadro += x.estagio ? 0 : 1; }
+    if (!k || k === 'FORA') return;
+    const L = lojas[k] = lojas[k] || { ativos: 0, empregados: 0, base: 0, estagio: 0, aprendiz: [], pcd: [], cnpjs: {} };
+    L.ativos++; if (x.estagio) L.estagio++; else L.empregados++;
+    if (!x.aprendiz && !x.estagio && !x.gerente) L.base++;
+    if (x.aprendiz) L.aprendiz.push(x.nome);
+    if (x.pcd) L.pcd.push(x.nome);
+    if (x.cnpj) L.cnpjs[x.cnpj] = (L.cnpjs[x.cnpj] || 0) + 1;
+  });
+  Object.values(lojas).forEach(L => { const c = Object.entries(L.cnpjs).sort((a, b) => b[1] - a[1])[0]; L.cnpj = c ? c[0] : ''; delete L.cnpjs; });
+  return { v: 1, em: new Date().toISOString(), por: (S.user && S.user.nome) || '', arquivo: arquivo || '', total: rows.length, lojas, raiz, mapa, unidades: unid,
+    semLoja: rows.filter(x => !mapa[norm(x.unidade) || 'SEM UNIDADE']).length, fora: rows.filter(x => mapa[norm(x.unidade) || 'SEM UNIDADE'] === 'FORA').length };
+}
+
+// cotas: quadro ao vivo + atributos do HCM (quem é PCD / aprendiz), por CNPJ
+function cotasCalc_(L) {
+  const B = hcmBase_(), fonte = cotaFonte_(), desl = new Set(((S.data && S.data.desligados) || []).map(d => nomeKey_(d.nome)));
+  L.forEach(l => {
+    const st = l.st, hb = B && B.lojas && B.lojas[l.key];
+    const q = l.rows.filter(r => r.nome), uni = (a, b) => { const m = new Map(); a.concat(b).forEach(n => { const k = nomeKey_(n); if (k && !desl.has(k) && !m.has(k)) m.set(k, n); }); return [...m.values()]; };
+    st.aprendizNomes = uni(q.filter(r => r.aprendiz).map(r => r.nome), hb ? hb.aprendiz || [] : []);
+    st.pcdNomes = uni(q.filter(r => r.pcd).map(r => r.nome), hb ? hb.pcd || [] : []);
+    st.aprendizQuadro = st.aprendiz; st.pcdQuadro = st.pcd;
+    st.aprendiz = st.aprendizNomes.length; st.pcd = st.pcdNomes.length;
+    st.hcm = hb ? { ativos: hb.ativos, empregados: hb.empregados, base: hb.base } : null;
+    st.empregadosQuadro = st.empregados; st.baseQuadro = st.baseAprendiz;
+    if (fonte === 'hcm' && hb) { st.empregados = hb.empregados; st.baseAprendiz = hb.base; }
+    st.cotaAprendiz = Math.ceil(st.baseAprendiz * COTA_APRENDIZ);
+    st.cotaAprendizMax = Math.floor(st.baseAprendiz * .15);
+    st.cnpj = cnpjDe_(l.key) || (hb && hb.cnpj) || '';
+    st.cnpjInformado = !!cnpjDe_(l.key);
+  });
+  // PCD por empresa (CNPJ raiz); lojas sem CNPJ ficam juntas no mesmo grupo
+  const grupos = {};
+  L.forEach(l => { const r = cnpjRaiz_(l.st.cnpj) || '-'; (grupos[r] = grupos[r] || []).push(l); });
+  S.pcdGrupos = Object.entries(grupos).map(([r, ls]) => {
+    const fora = r !== '-' && B && B.raiz && B.raiz[r] ? B.raiz[r].foraQuadro || 0 : 0;
+    const emp = sum(ls, l => l.st.empregados) + fora, p = faixaPcd(emp);
+    ls.forEach(l => { l.st.cotaPcd = Math.ceil(l.st.empregados * p); l.st.pcdPct = p; });
+    const razao = ls.map(l => razaoDe_(l.key)).find(Boolean) || (B && B.raiz && B.raiz[r] && B.raiz[r].empresa) || '';
+    return { raiz: r === '-' ? '' : r, razao, lojas: ls.map(l => l.key), emp, fora, pct: p, cota: Math.ceil(emp * p), pcd: sum(ls, l => l.st.pcd) };
+  }).sort((a, b) => b.emp - a.emp);
+  const totEmp = sum(S.pcdGrupos, g => g.emp);
+  S.pcdPct = (S.pcdGrupos[0] || {}).pct || 0;
+  return { totEmp, cotaPcd: sum(S.pcdGrupos, g => g.cota) };
+}
+
+/* ---------------- importar a base do Bizneo HCM ---------------- */
+function openBaseHcm() {
+  const B0 = hcmBase_(), mapa0 = (B0 && B0.mapa) || {};
+  const lojas = S.data.lojas;
+  modal({
+    title: 'Base do Bizneo HCM', icon: 'users', wide: true,
+    body: `<div class="hb-intro">${ilus('base', 'sm')}<div><p style="margin:0 0 6px"><b>Exporte no Bizneo HCM a lista de colaboradores ativos</b> (Excel ou CSV) e envie aqui.</p>
+      <p class="muted" style="margin:0;font-size:12.5px;line-height:1.55">O sistema separa por loja / CNPJ, guarda quem é <b>PCD</b> e <b>aprendiz</b> e passa a usar esses dados nas cotas de todas as lojas. Inclua na exportação, se possível, as colunas <b>Empresa/CNPJ</b>, <b>Centro de trabalho</b>, <b>Cargo</b>, <b>Tipo de contrato</b> e <b>Deficiência</b>.</p>
+      ${B0 ? `<div class="badge b-info mt" style="white-space:normal">${ic('clock')} Base atual: ${h(B0.total)} ativos · importada em ${new Date(B0.em).toLocaleString('pt-BR')}${B0.por ? ' por ' + h(B0.por) : ''}</div>` : ''}</div></div>
+      <label class="btn primary mt">${ic('file')} Escolher planilha do HCM<input type="file" id="hbF" accept=".xlsx,.xls,.csv" hidden></label>
+      <div id="hbR" class="mt"></div>`,
+    foot: `<button class="btn" data-close>Fechar</button><button class="btn primary hidden" id="hbOk">${ic('check')} Salvar como base oficial</button>`,
+    onMount: m => {
+      let lido = null, arq = '';
+      const R = $('#hbR', m.el), ok = $('#hbOk', m.el);
+      const mapaAtual = () => { const mp = {}; $$('[data-un]', m.el).forEach(s => { mp[s.dataset.un] = s.value; }); return mp; };
+      const prever = () => {
+        const res = hcmResumo_(lido.rows, mapaAtual(), arq), box = $('#hbPrev', m.el); if (!box) return res;
+        box.innerHTML = `<div class="hb-prev">${lojas.map(l => { const x = res.lojas[l.key]; return `<div class="hb-pl" style="--lc:${l.color}"><b>${h(l.nome)}</b>${x ? `<span><i>${x.ativos}</i> ativos</span><span><i>${x.aprendiz.length}</i> aprendizes</span><span><i>${x.pcd.length}</i> PCD</span>${x.cnpj ? `<small>${fmtCnpj(x.cnpj)}</small>` : ''}` : '<span class="muted">sem ninguém</span>'}</div>`; }).join('')}</div>
+          ${res.semLoja ? `<div class="badge b-warn mt" style="white-space:normal">${ic('alert')} ${res.semLoja} colaborador(es) em unidades sem loja definida. Escolha a loja acima ou marque "Fora do quadro".</div>` : ''}`;
+        return res;
+      };
+      $('#hbF', m.el).onchange = async e => {
+        const fl = e.target.files[0]; if (!fl) return;
+        R.innerHTML = '<div class="spin"></div>'; ok.classList.add('hidden');
+        try {
+          await xlsxCarregar_();
+          const wb = /\.csv$/i.test(fl.name) ? window.XLSX.read(await fl.text(), { type: 'string' }) : window.XLSX.read(await fl.arrayBuffer(), { type: 'array' });
+          lido = hcmLerBase_(window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' })); arq = fl.name;
+          if (!lido.rows.length) throw new Error('Não encontrei colaboradores ativos na planilha.');
+          const C = lido.cols, tem = k => C[k] >= 0;
+          const chips = [['nome', 'Nome'], ['cpf', 'CPF'], ['empresa', 'Empresa'], ['cnpj', 'CNPJ'], ['unidade', 'Centro de trabalho / loja'], ['cargo', 'Cargo'], ['contrato', 'Tipo de contrato'], ['pcd', 'Deficiência (PCD)']]
+            .map(([k, t]) => `<span class="badge ${tem(k) ? 'b-ok' : ''}">${tem(k) ? ic('check') : '–'} ${t}</span>`).join(' ');
+          const un = {}; lido.rows.forEach(x => { const k = norm(x.unidade) || 'SEM UNIDADE'; (un[k] = un[k] || { n: 0, t: x.unidade || 'Sem unidade', cnpj: x.cnpj }).n++; });
+          const opc = (k, sel) => `<option value="">— escolher —</option>${lojas.map(l => `<option value="${l.key}" ${sel === l.key ? 'selected' : ''}>${h(l.nome)}</option>`).join('')}<option value="FORA" ${sel === 'FORA' ? 'selected' : ''}>Fora do quadro</option>`;
+          const cmp = hcmComparar_(lido.rows);
+          R.innerHTML = `<div class="card" style="background:var(--surface2)"><b style="font-size:18px">${lido.rows.length}</b> colaboradores ativos encontrados em <b>${h(fl.name)}</b><div class="mt" style="display:flex;gap:6px;flex-wrap:wrap">${chips}</div>
+            ${!tem('pcd') ? `<div class="muted mt" style="font-size:12.5px">${ic('alert')} Sem coluna de deficiência: os PCDs continuam vindo da tag PCD do quadro (e de "PCD" no tipo de contrato, se houver).</div>` : ''}
+            ${!tem('cnpj') && !tem('empresa') ? `<div class="muted" style="font-size:12.5px">${ic('alert')} Sem Empresa/CNPJ: informe o CNPJ de cada loja em <b>CNPJs das lojas</b> para a cota PCD separar por empresa.</div>` : ''}</div>
+            <h3 style="margin:16px 0 6px">Unidades do HCM → lojas do quadro</h3>
+            <div class="hb-map">${Object.entries(un).sort((a, b) => b[1].n - a[1].n).map(([k, x]) => `<label class="hb-un"><div><b>${h(x.t)}</b><span>${x.n} colaborador(es)${x.cnpj ? ' · ' + fmtCnpj(x.cnpj) : ''}</span></div><select class="input" data-un="${h(k)}">${opc(k, mapa0[k] || lojaAuto_(x.t, x.cnpj))}</select></label>`).join('')}</div>
+            <h3 style="margin:16px 0 6px">Prévia por loja</h3><div id="hbPrev"></div>
+            <details class="mt"><summary style="cursor:pointer;font-weight:700">Conferência por nome · ${cmp.ok} de ${cmp.total} batem com o quadro</summary>
+              <div class="muted" style="font-size:12.5px;margin:6px 0">No HCM e fora do quadro: <b>${cmp.soHcm.length}</b> · No quadro e fora do HCM: <b>${cmp.soQuadro.length}</b></div>
+              <button class="btn sm" id="hbCsv">${ic('download')} Baixar conferência (CSV)</button></details>`;
+          $$('[data-un]', m.el).forEach(s => s.onchange = prever);
+          $('#hbCsv', m.el).onclick = () => exportCSV('conferencia_hcm', ['SITUAÇÃO', 'NOME', 'LOJA / UNIDADE', 'CARGO / FUNÇÃO'], cmp.soHcm.map(x => ['No HCM, fora do Quadro', x.nome, x.loja, x.cargo]).concat(cmp.soQuadro.map(x => ['No Quadro, fora do HCM', x.nome, x.loja, x.funcao])));
+          prever(); ok.classList.remove('hidden');
+        } catch (er) { R.innerHTML = `<div class="card" style="color:var(--bad)">${h(er.message)}</div>`; }
+        e.target.value = '';
+      };
+      ok.onclick = e => run(e.currentTarget, async () => {
+        const res = hcmResumo_(lido.rows, mapaAtual(), arq);
+        const data = { hcmBase: res };
+        // CNPJ de cada loja: completa com o que veio do HCM (sem apagar o que já foi informado)
+        const cj = Object.assign({}, lojaCnpjs_()); let novos = 0;
+        Object.entries(res.lojas).forEach(([k, x]) => { if (x.cnpj && !cnpjDe_(k)) { cj[k] = { cnpj: x.cnpj, razao: razaoDe_(k) }; novos++; } });
+        if (novos) data.lojaCnpj = cj;
+        const j = await api('saveConfig', { data });
+        if (j && j.cfg) S.cfg = j.cfg;
+        if (!cfgObj_('hcmBase')) throw new Error('O servidor não guardou a base (configuração "hcmBase" não voltou). Avise o administrador do Apps Script.');
+        saveCfgLocal(); derive(); updateShell(); route(true); m.close();
+        toast(`Base do HCM salva: ${res.total} ativos${novos ? ` · ${novos} CNPJ(s) preenchido(s)` : ''}. As cotas já estão atualizadas.`);
+      });
+    }
+  });
+}
+
+/* ---------------- CNPJ de cada loja ---------------- */
+function openCnpjs() {
+  const B = hcmBase_();
+  modal({
+    title: 'CNPJs das lojas', icon: 'shield', wide: true,
+    body: `<p class="muted" style="margin-top:0;font-size:13px;line-height:1.55">Cada loja é um estabelecimento (CNPJ próprio, matriz ou filial). A <b>cota de aprendiz</b> é calculada por CNPJ e a <b>cota PCD</b> pelo total de empregados da empresa — as lojas com a mesma raiz (8 primeiros dígitos) somam juntas.</p>
+      <div class="hb-cnpj">${S.data.lojas.map(l => { const sug = B && B.lojas && B.lojas[l.key] && B.lojas[l.key].cnpj; return `<div class="hb-cr" style="--lc:${l.color}">${lojaLogoTile_(l)}<div class="hb-ci"><b>${h(l.nome)}</b>
+        <div class="row2"><input class="input" data-cj="${l.key}" inputmode="numeric" placeholder="00.000.000/0000-00" value="${h(fmtCnpj(cnpjDe_(l.key)))}"><input class="input" data-rz="${l.key}" placeholder="Razão social (opcional)" value="${h(razaoDe_(l.key))}"></div>
+        <small class="muted" data-cm="${l.key}"></small>${sug && sug !== cnpjDe_(l.key) ? `<button class="btn sm ghost" data-sug="${l.key}" data-v="${sug}">Usar o do HCM: ${fmtCnpj(sug)}</button>` : ''}</div></div>`; }).join('')}</div>`,
+    foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="cjOk">Salvar</button>`,
+    onMount: m => {
+      const val = k => { const i = $(`[data-cj="${k}"]`, m.el), d = soDig_(i.value), msg = $(`[data-cm="${k}"]`, m.el); i.value = d.length === 14 ? fmtCnpj(d) : i.value; msg.textContent = !d ? '' : d.length !== 14 ? 'CNPJ incompleto' : cnpjValido_(d) ? (d.slice(8, 12) === '0001' ? 'Matriz' : 'Filial ' + d.slice(8, 12)) + ' · raiz ' + d.slice(0, 8) : 'Dígito verificador não confere'; msg.style.color = d && !cnpjValido_(d) ? 'var(--bad)' : ''; };
+      $$('[data-cj]', m.el).forEach(i => { i.oninput = () => val(i.dataset.cj); val(i.dataset.cj); });
+      $$('[data-sug]', m.el).forEach(b => b.onclick = () => { $(`[data-cj="${b.dataset.sug}"]`, m.el).value = b.dataset.v; val(b.dataset.sug); });
+      $('#cjOk', m.el).onclick = e => run(e.currentTarget, async () => {
+        const cj = {};
+        $$('[data-cj]', m.el).forEach(i => { const d = soDig_(i.value), k = i.dataset.cj; if (d && d.length !== 14) throw new Error(`CNPJ incompleto em ${LOJA_NOMES[k] || k}`); if (d || $(`[data-rz="${k}"]`, m.el).value.trim()) cj[k] = { cnpj: d, razao: $(`[data-rz="${k}"]`, m.el).value.trim() }; });
+        const j = await api('saveConfig', { data: { lojaCnpj: cj } }); if (j && j.cfg) S.cfg = j.cfg;
+        saveCfgLocal(); derive(); updateShell(); route(true); m.close(); toast('CNPJs salvos. As cotas foram recalculadas.');
+      });
+    }
+  });
+}
+
+/* ---------------- página: cotas PCD e aprendiz ---------------- */
+function pgCotas() {
+  setTitle('Cotas PCD e aprendiz', 'Por CNPJ · quadro ao vivo + base do Bizneo HCM');
+  const L = S.data.lojas, B = hcmBase_(), dd = B ? diasDesde_(B.em) : null, fonte = cotaFonte_();
+  const semCnpj = L.filter(l => !l.st.cnpj).length;
+  const barra = (v, meta, cor) => `<div class="ct-bar"><i style="width:${meta ? Math.min(100, Math.round(v / meta * 100)) : 100}%;background:${cor}"></i></div>`;
+  const sit = (v, meta) => !meta ? `<span class="badge">sem obrigação</span>` : v >= meta ? `<span class="badge b-ok">${ic('check')} Cumprida</span>` : `<span class="badge b-bad">Faltam ${meta - v}</span>`;
+  const nomes = a => a.length ? `<details class="ct-nm"><summary>${a.length} nome(s)</summary><div>${a.map(n => `<span>${h(n)}</span>`).join('')}</div></details>` : '';
+  $('#view').innerHTML = `
+  <div class="card ct-hero">
+    <div class="ct-hero-txt">
+      <span class="muted" style="font-size:12px;font-weight:700;letter-spacing:.04em">BASE DE CÁLCULO</span>
+      <h2 style="margin:4px 0 6px">${fonte === 'hcm' ? 'Bizneo HCM (oficial)' : 'Quadro das lojas (ao vivo)'}</h2>
+      <p class="muted" style="margin:0;font-size:13px;line-height:1.55">${B ? `Base do HCM: <b>${B.total}</b> ativos, importada ${dd === 0 ? 'hoje' : dd === 1 ? 'ontem' : `há ${dd} dias`}${B.por ? ' por ' + h(B.por) : ''}. ` : 'Nenhuma base do HCM importada ainda. '}Admissões, tags e desligamentos feitos no sistema atualizam as cotas na hora; o HCM completa quem é PCD e aprendiz.</p>
+      ${B && dd > 15 ? `<div class="badge b-warn mt" style="white-space:normal">${ic('alert')} A base do HCM tem mais de 15 dias. Importe de novo para manter as cotas exatas.</div>` : ''}
+      ${semCnpj ? `<div class="badge b-warn mt" style="white-space:normal">${ic('alert')} ${semCnpj} loja(s) sem CNPJ informado — a cota PCD trata essas lojas como uma única empresa.</div>` : ''}
+      <div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">
+        ${isAdmin() ? `<button class="btn primary" id="ctImp">${ic('file')} ${B ? 'Atualizar base do HCM' : 'Importar base do HCM'}</button><button class="btn" id="ctCnpj">${ic('shield')} CNPJs das lojas</button>` : ''}
+        ${isAdmin() && B ? `<div class="seg" id="ctFonte"><button class="${fonte === 'quadro' ? 'on' : ''}" data-f="quadro">Quadro</button><button class="${fonte === 'hcm' ? 'on' : ''}" data-f="hcm">HCM</button></div>` : ''}
+      </div>
+    </div>
+    ${ilus('cotas', 'ct-ilus')}
+  </div>
+
+  <h3 class="ct-h">${ic('accessibility')} PCD · por empresa (CNPJ raiz)</h3>
+  <p class="muted ct-sub">Lei 8.213/91, art. 93: 100 a 200 empregados → 2% · 201 a 500 → 3% · 501 a 1.000 → 4% · acima de 1.000 → 5%.</p>
+  <div class="ct-grid">${S.pcdGrupos.map(g => `<div class="card ct-card">
+    <div class="ct-top"><div><b>${h(g.razao || (g.raiz ? 'Empresa ' + g.raiz.replace(/^(\d{2})(\d{3})(\d{3})$/, '$1.$2.$3') : 'Lojas sem CNPJ'))}</b><span class="muted">${g.raiz ? 'Raiz ' + g.raiz.replace(/^(\d{2})(\d{3})(\d{3})$/, '$1.$2.$3') + ' · ' : ''}${g.lojas.map(k => h(LOJA_NOMES[k] || k)).join(', ')}</span></div>${sit(g.pcd, g.cota)}</div>
+    <div class="ct-nums"><div><b>${g.emp}</b><span>empregados${g.fora ? ` <em title="Ativos no HCM em unidades fora do quadro">(+${g.fora} fora do quadro)</em>` : ''}</span></div><div><b>${Math.round(g.pct * 100)}%</b><span>faixa</span></div><div><b>${g.pcd}<small>/${g.cota}</small></b><span>PCD / cota</span></div></div>
+    ${barra(g.pcd, g.cota, '#f472b6')}
+  </div>`).join('')}</div>
+
+  <h3 class="ct-h">${ic('grad')} Aprendiz · por estabelecimento (CNPJ de cada loja)</h3>
+  <p class="muted ct-sub">CLT art. 429: mínimo de 5% e máximo de 15% das funções que exigem formação profissional (fora da base: aprendizes, estagiários, gerentes e diretoria).</p>
+  <div class="ct-grid">${L.map(l => { const s = l.st; return `<div class="card ct-card" style="--lc:${l.color}">
+    <div class="ct-top">${lojaLogoTile_(l)}<div style="flex:1;min-width:0"><b>${h(l.nome)}</b><span class="muted">${s.cnpj ? fmtCnpj(s.cnpj) + (s.cnpjInformado ? '' : ' (do HCM)') : 'CNPJ não informado'}</span></div>${sit(s.aprendiz, s.cotaAprendiz)}</div>
+    <div class="ct-nums"><div><b>${s.baseAprendiz}</b><span>base</span></div><div><b>${s.cotaAprendiz}<small>–${s.cotaAprendizMax}</small></b><span>mín.–máx.</span></div><div><b>${s.aprendiz}</b><span>aprendizes</span></div><div><b>${s.pcd}<small>/${s.cotaPcd}</small></b><span>PCD</span></div></div>
+    ${barra(s.aprendiz, s.cotaAprendiz, '#a78bfa')}
+    <div class="ct-foot">${s.hcm ? `<span title="Colaboradores (sem estagiários) no quadro × ativos no HCM">Quadro ${s.empregadosQuadro} · HCM ${s.hcm.empregados}${Math.abs(s.empregadosQuadro - s.hcm.empregados) > Math.max(3, s.hcm.empregados * .1) ? ` <b style="color:var(--warn)">diferença ${s.empregadosQuadro - s.hcm.empregados > 0 ? '+' : ''}${s.empregadosQuadro - s.hcm.empregados}</b>` : ''}</span>` : `<span>Quadro ${s.empregadosQuadro} empregados</span>`}${s.aprendizVagas ? `<span class="badge b-violet">${s.aprendizVagas} vaga(s) de aprendiz abertas</span>` : ''}</div>
+    ${nomes(s.aprendizNomes.map(n => n + ' · aprendiz').concat(s.pcdNomes.map(n => n + ' · PCD')))}
+  </div>`; }).join('')}</div>`;
+  const bi = $('#ctImp'); if (bi) bi.onclick = openBaseHcm;
+  const bc = $('#ctCnpj'); if (bc) bc.onclick = openCnpjs;
+  $$('#ctFonte [data-f]').forEach(b => b.onclick = e => run(e.currentTarget, async () => { const j = await api('saveConfig', { data: { cotaFonte: b.dataset.f } }); if (j && j.cfg) S.cfg = j.cfg; saveCfgLocal(); derive(); updateShell(); route(true); }));
+}
+
 /* ---------------- Conferência Quadro × Bizneo HCM (planilha exportada) ---------------- */
 let xlsxLib_ = null;
 const xlsxCarregar_ = () => xlsxLib_ || (xlsxLib_ = new Promise((ok, erro) => { if (window.XLSX) return ok(); const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = () => ok(); sc.onerror = () => { xlsxLib_ = null; erro(new Error('Não foi possível ler a planilha. Verifique a internet.')); }; document.head.appendChild(sc); }));

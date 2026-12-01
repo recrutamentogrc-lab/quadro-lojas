@@ -22,6 +22,7 @@
   };
   const ic = (n, c) => `<svg class="hs-i ${c || ''}" viewBox="0 0 24 24">${P[n] || ''}</svg>`;
   const im = (f, alt, cls) => `<img src="${IMG}${f}" alt="${esc(alt)}" class="${cls || ''}" loading="lazy" onerror="this.classList.add('hs-sem')">`;
+  const ILUS = window.GRC_ILUS || {};
 
   const SLIDES = ['loja-santa-rosa.webp', 'loja-messejana.webp', 'loja-eusebio.jpg', 'banners/institucional-desktop.jpg'];
   const MARCAS = [['grupo/r-center-supermercados-branco.png', 'R Center Supermercados'], ['grupo/torra-atacadista-branco.png', 'Torra Atacadista'], ['grupo/super-fraldas-branco.png', 'Super Fraldas'], ['grupo/r-center-casa-construcao-branco.png', 'R Center Casa & Construção'], ['grupo/vita-park-branco.webp', 'Vita Park Mall']];
@@ -132,6 +133,7 @@
         <h2>Do primeiro contato ao crescimento na carreira.</h2>
         <p>Processos organizados e acompanhados em tempo real pelo Quadro de Lojas, o sistema interno de gestão de pessoas do grupo.</p>
         <button class="hs-btn hs-btn-pri hs-lg" data-hs="entrar" style="margin-top:22px">${btnEntrar} no sistema ${ic('seta')}</button>
+        ${ILUS.sistema ? `<div class="hs-ilus hs-ilus-rh">${ILUS.sistema}</div>` : ''}
       </div>
       <div class="hs-acc">
         ${RH.map((r, i) => `<div class="hs-acc-item hs-rev ${i === 0 ? 'open' : ''}"><button class="hs-acc-h">${ic(r[0], 'hs-acc-ic')}<b>${r[1]}</b>${ic('mais', 'hs-acc-x')}</button><div class="hs-acc-b"><p>${r[2]}</p></div></div>`).join('')}
@@ -156,6 +158,7 @@
 
   <section class="hs-sec hs-alt hs-area">
     <div class="hs-w hs-area-in hs-rev">
+      ${ILUS.equipe ? `<div class="hs-ilus hs-ilus-area">${ILUS.equipe}</div>` : ''}
       <div><span class="hs-eyebrow dark">Área restrita</span><h2>Líderes, coordenadores e equipe de RH</h2><p>Acesse o Quadro de Lojas para acompanhar o quadro de pessoal, solicitar vagas e acompanhar contratações. Novos acessos são criados pelo link de convite enviado pelo RH.</p></div>
       <button class="hs-btn hs-btn-pri hs-lg" data-hs="entrar">${ic('entrar')} ${btnEntrar}</button>
     </div>

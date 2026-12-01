@@ -24,7 +24,7 @@
 <link rel="icon" href="favicon.ico?v=rh" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=rh">
 <link rel="manifest" href="manifest.webmanifest?v=rh">
-<meta name="theme-color" content="#0b1122">
+<meta name="theme-color" content="#2c4a9a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -32,9 +32,9 @@
 <script>/* link do restaurante: o atalho na tela inicial (iPhone/Android) abre direto no almoço, com o link completo */
 try{if(/[?&]alm(oco|fin)=/.test(location.search)){var m=document.querySelector('link[rel=manifest]');if(m)m.remove();document.querySelector('meta[name=apple-mobile-web-app-title]').setAttribute('content','Almoço GRC');}}catch(e){}</script>
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=rh">
-<link rel="stylesheet" href="styles.css?v=20261130dash">
-<link rel="stylesheet" href="site.css?v=20261201nav">
-<link rel="stylesheet" href="home.css?v=20261201home2">
+<link rel="stylesheet" href="styles.css?v=20261201base">
+<link rel="stylesheet" href="site.css?v=20261201base">
+<link rel="stylesheet" href="home.css?v=20261201base">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('grc_theme')||'dark'}catch(e){}</script>
 </head>
 <body>
@@ -45,10 +45,11 @@ try{if(/[?&]alm(oco|fin)=/.test(location.search)){var m=document.querySelector('
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="ilus.js?v=20261201b"></script>
 <script src="config.js?v=20261014b"></script>
 <script src="mock.js?v=20261130dash"></script>
-<script src="app.js?v=20261201rh2"></script>
+<script src="app.js?v=20261201base"></script>
 <script src="site.js?v=20261201nav"></script>
-<script src="home.js?v=20261201home"></script>
+<script src="home.js?v=20261201base"></script>
 </body>
 </html>

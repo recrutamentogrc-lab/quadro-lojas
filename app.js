@@ -3532,6 +3532,7 @@ function updateShell() {
     ${nl.filter(isAdmLoja).map(l => navItem('/loja/' + l.key, `<span class="dot" style="background:linear-gradient(135deg,#fde68a,#f5c451 45%,#b8860b);color:#1a1204;font-size:11px">★</span>`, 'Administrativo', l.st.vagas ? `<span class="cnt">${l.st.vagas}</span>` : '')).join('')}
     ${isAdmin() && !nl.some(isAdmLoja) ? `<a class="nav" href="#" id="navAdm" title="Criar o quadro do administrativo"><span class="dot" style="background:linear-gradient(135deg,#fde68a,#f5c451 45%,#b8860b);color:#1a1204;font-size:11px">★</span><span class="lbl">Criar quadro ADM</span></a>` : ''}
     ${isAdmin() ? `<a class="nav" href="#" id="navNovaLoja" title="Criar nova loja"><span class="dot" style="background:transparent;border:1.5px dashed var(--border2);color:var(--muted)">+</span><span class="lbl">Nova loja</span></a>` : ''}
+    ${!isGestor() ? navItem('/real', ic('users'), 'Quadro real (Bizneo)', '<span class="new">novo</span>') : ''}
     ${!isGestor() ? navItem('/cotas', ic('accessibility'), 'Cotas PCD e aprendiz') : ''}
     ${podeEscala() ? `<div class="sb-label">Planejamento</div>${navItem('/escalas', ic('calendar'), 'Simulador de escalas', '<span class="new">5x2</span>')}` : ''}
     <div class="sb-label">Recrutamento</div>
@@ -5058,6 +5059,7 @@ function route(keep) {
     else if (page === 'agenda' && podeAgenda()) pgAgenda();
     else if (page === 'aprovacoes' && isAdmin()) pgAprov();
     else if (page === 'cotas' && !isGestor()) pgCotas();
+    else if (page === 'real' && !isGestor()) pgReal();
     else if (page === 'solicitacoes') pgSolic();
     else pgDash();
     window.scrollTo(0, keep ? sy : 0);
@@ -9064,6 +9066,116 @@ function openHcmApi() {
         await api('saveConfig', { data: { hcmBase: Object.assign({}, B, { mapa }) } }); await sync();
       });
     }
+  });
+}
+
+/* =====================================================================
+ * QUADRO REAL · Bizneo HCM (documento de integração do DP)
+ *  - Ativos por lotação + setor + cargo vindos do Bizneo (só contagens).
+ *  - Tabela de equivalência: setor do Bizneo → setor(es) do quadro.
+ *  - Compara ideal × quadro × real e lista os desligamentos dos últimos 90 dias.
+ * ===================================================================== */
+const semAc_ = s => norm(s).replace(/[^A-Z0-9 &/.-]/g, ' ').replace(/\s+/g, ' ').trim();
+const REAL_SIN_ = [
+  [/^FRIGORIFICO$/, ['ACOUGUE', 'ACOUGUE/GALETERIA']], [/^GALETERIA$/, ['ACOUGUE/GALETERIA', 'ACOUGUE']], [/^VENDAS ONLINE$/, ['APLICATIVO']],
+  [/^PREVENCAO( DE PERDAS)?$/, ['PREVENCAO', 'PREVENCAO DE PERDAS']], [/^LOGISTICA$/, ['LOGISTICA - MOTORISTAS']], [/^GERENCIA$/, ['GERENCIA']],
+  [/^ADMINISTRATIVO - (RH|DP)$/, ['GENTE & GESTAO']], [/^ADMINISTRATIVO - TI$/, ['T.I']], [/^ADMINISTRATIVO - PROCESSOS$/, ['PROCESSOS']],
+  [/^ADMINISTRATIVO - CONTROLADORIA$/, ['CONTROLADORIA']], [/^ADMINISTRATIVO - (CONTAS A PAGAR|CONTAS A RECEBER|TESOURARIA|FISCAL)$/, ['FINANCEIRO']],
+  [/^COMERCIAL - MARKETING$/, ['MARKETING']], [/^COMERCIAL/, ['COMERCIAL']], [/^MANUTENCAO$/, ['MANUTENCAO']],
+  [/^(VENDAS|CAIXA)$/, ['FRENTE DE LOJA']], [/^MONITORAMENTO/, ['CENTRAL DE MONITORAMENTO']]
+];
+const realLojaDe_ = (lot, set, B) => {
+  const s = semAc_(set);
+  if (/^(ADMINISTRATIVO|COMERCIAL|DIRETORIA)/.test(s) || (/^MANUTENCAO$/.test(s) && lojaBy('GRC'))) return lojaBy('GRC') ? 'GRC' : '';
+  if (/MONITORA/.test(s) && lojaBy('MONITORAMENTO')) return 'MONITORAMENTO';
+  const m = (B.mapa || {})[lot]; return m && m !== 'FORA' ? m : (lojaBy(lot) ? lot : '');
+};
+// sugestão automática: setor do Bizneo → setores do quadro (mesma loja)
+function realSugestao_(bk, B) {
+  const [lot, set] = bk.split('||'), lk = realLojaDe_(lot, set, B), l = lk && lojaBy(lk); if (!l) return [];
+  const s = semAc_(set).replace(/^TORRA - /, ''), qs = (l.setores || []).map(x => ({ n: x.nome, s: semAc_(x.nome) }));
+  let hit = qs.filter(q => q.s === s);
+  if (!hit.length) hit = qs.filter(q => q.s.startsWith(s + ' ') || q.s.startsWith(s + ' -'));
+  if (!hit.length) { const sy = REAL_SIN_.find(([re]) => re.test(s)); if (sy) hit = qs.filter(q => sy[1].some(t => q.s === t || q.s.startsWith(t + ' -'))); }
+  if (!hit.length && s.length > 3) hit = qs.filter(q => q.s.startsWith(s) || s.startsWith(q.s));
+  return hit.map(q => lk + '|' + q.n);
+}
+const realMapa_ = B => { const salvo = cfgObj_('hcmSetorMapa') || {}, M = {}; Object.keys(B.real || {}).forEach(k => { M[k] = k in salvo ? salvo[k] : realSugestao_(k, B); }); return { M, salvo }; };
+// grupos de comparação: liga setores do Bizneo aos do quadro (componentes conectados)
+function realGrupos_(B) {
+  const { M } = realMapa_(B), pai = {}, f = x => pai[x] === x ? x : (pai[x] = f(pai[x])), u = (a, b) => { pai[a] = pai[a] || a; pai[b] = pai[b] || b; pai[f(a)] = f(b); };
+  Object.keys(B.real || {}).forEach(bk => { pai['B:' + bk] = pai['B:' + bk] || 'B:' + bk; (M[bk] || []).forEach(q => u('B:' + bk, 'Q:' + q)); });
+  S.data.lojas.forEach(l => (l.setores || []).forEach(s => { const q = 'Q:' + l.key + '|' + s.nome; pai[q] = pai[q] || q; }));
+  const G = {};
+  Object.keys(pai).forEach(x => { const r = f(x), g = G[r] = G[r] || { bz: [], qs: [] }; if (x[0] === 'B') g.bz.push(x.slice(2)); else g.qs.push(x.slice(2)); });
+  return Object.values(G).map(g => {
+    const lk = g.qs.length ? g.qs[0].split('|')[0] : realLojaDe_(g.bz[0].split('||')[0], g.bz[0].split('||')[1], B) || '';
+    const secs = g.qs.map(q => { const [k, n] = [q.slice(0, q.indexOf('|')), q.slice(q.indexOf('|') + 1)]; const l = lojaBy(k); return l && (l.setores || []).find(s => s.nome === n); }).filter(Boolean);
+    const real = sum(g.bz, k => (B.real[k] || {}).n || 0), cargos = {};
+    g.bz.forEach(k => Object.entries((B.real[k] || {}).cargos || {}).forEach(([c, n]) => { cargos[c] = (cargos[c] || 0) + n; }));
+    const desl = (B.desl || []).filter(d => g.bz.includes(d.k));
+    return { loja: lk, qs: g.qs.map(q => q.slice(q.indexOf('|') + 1)), bz: g.bz.map(k => k.split('||')[1]), bzK: g.bz, ideal: Math.round(sum(secs, s => s.pad || 0) * 100) / 100, quadro: sum(secs, s => s.linhas.filter(r => r.nome).length), vagas: sum(secs, s => s.nVagas || 0), real, cargos, desl,
+      apr: sum(g.bz, k => (B.real[k] || {}).apr || 0), pcd: sum(g.bz, k => (B.real[k] || {}).pcd || 0) };
+  }).filter(g => g.qs.length || g.real);
+}
+
+function pgReal() {
+  setTitle('Quadro real', 'Bizneo HCM × quadro das lojas · por loja, setor e cargo');
+  const B = hcmBase_(), v = $('#view');
+  if (!B || !B.real) { v.innerHTML = `<div class="card ct-hero"><div class="ct-hero-txt"><h2 style="margin:0 0 6px">Quadro real ainda não sincronizado</h2><p class="muted">Faça a sincronização com o Bizneo HCM em <b>Cotas PCD e aprendiz → Ligação com o HCM</b>. Depois disso esta página mostra quantas pessoas estão ativas em cada loja, setor e cargo.</p>${isAdmin() ? `<button class="btn primary mt" id="rlApi">${ic('link')} Ligação com o HCM</button>` : ''}</div>${ilus('base', 'ct-ilus')}</div>`; const b = $('#rlApi'); if (b) b.onclick = openHcmApi; return; }
+  const f = getF('real'), G = realGrupos_(B), semEq = G.filter(g => !g.qs.length), semReal = G.filter(g => g.qs.length && !g.bzK.length && g.quadro);
+  const totReal = sum(G, g => g.real), totQ = sum(G.filter(g => g.qs.length), g => g.quadro), totI = sum(G, g => g.ideal), dd = diasDesde_(B.em);
+  const lojas = S.data.lojas.filter(l => G.some(g => g.loja === l.key));
+  const dif = g => g.real - g.quadro, cor = d => !d ? 'var(--ok)' : Math.abs(d) <= 1 ? 'var(--warn)' : 'var(--bad)';
+  const linha = g => `<tr class="rl-row" data-g="${h(g.loja + '|' + g.qs.concat(g.bz).join(','))}">
+      <td><b>${g.qs.length ? g.qs.map(h).join(' + ') : '<span style="color:var(--warn)">Sem equivalente no quadro</span>'}</b><div class="muted" style="font-size:11.5px">Bizneo: ${g.bz.length ? g.bz.map(h).join(' + ') : '—'}</div></td>
+      <td class="num">${g.qs.length ? fmt(g.ideal) : '—'}</td><td class="num">${g.qs.length ? g.quadro : '—'}</td><td class="num"><b>${g.bzK.length ? g.real : '—'}</b></td>
+      <td class="num">${g.qs.length && g.bzK.length ? `<b style="color:${cor(dif(g))}">${dif(g) > 0 ? '+' : ''}${dif(g)}</b>` : '—'}</td>
+      <td class="num">${g.vagas ? `<span class="badge b-bad">${g.vagas}</span>` : '<span class="faint">0</span>'}</td>
+      <td class="num">${g.desl.length ? `<span class="badge b-warn">${g.desl.length}</span>` : '<span class="faint">0</span>'}</td></tr>
+    <tr class="rl-det hidden"><td colspan="7"><div class="rl-cargos">${Object.entries(g.cargos).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<span>${h(c)} <b>${n}</b></span>`).join('') || '<span class="faint">Sem pessoas ativas no Bizneo</span>'}</div>
+      ${g.apr || g.pcd ? `<div class="muted" style="font-size:12px;margin-top:6px">${g.apr ? g.apr + ' aprendiz(es)' : ''}${g.apr && g.pcd ? ' · ' : ''}${g.pcd ? g.pcd + ' PCD' : ''}</div>` : ''}
+      ${g.desl.length ? `<div class="muted" style="font-size:12px;margin-top:6px">Desligamentos (90 dias): ${g.desl.map(d => `${h(d.cargo || '—')} em ${d.data.split('-').reverse().join('/')}`).join(' · ')}</div>` : ''}</td></tr>`;
+  v.innerHTML = `
+  <div class="card ct-hero">
+    <div class="ct-hero-txt">
+      <span class="muted" style="font-size:12px;font-weight:700;letter-spacing:.04em">BIZNEO HCM · ${dd === 0 ? 'ATUALIZADO HOJE' : 'ATUALIZADO HÁ ' + dd + ' DIA(S)'}</span>
+      <div class="rl-kpis"><div><b>${totReal}</b><span>ativos no Bizneo</span></div><div><b>${totQ}</b><span>no quadro do sistema</span></div><div><b>${fmt(totI)}</b><span>quadro ideal</span></div><div><b style="color:${cor(totReal - totQ)}">${totReal - totQ > 0 ? '+' : ''}${totReal - totQ}</b><span>diferença real × quadro</span></div></div>
+      <p class="muted" style="margin:10px 0 0;font-size:12.5px">Somente números (LGPD). Prestadores de serviço não entram. Clique numa linha para ver os cargos.</p>
+      ${semEq.length ? `<div class="badge b-warn mt" style="white-space:normal">${ic('alert')} ${semEq.length} setor(es) do Bizneo sem equivalente no quadro (${sum(semEq, g => g.real)} pessoas). Ajuste em <b>Equivalências</b>.</div>` : ''}
+      <div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">${isAdmin() ? `<button class="btn primary" id="rlEq">${ic('swap')} Equivalências de setores</button><button class="btn" id="rlSync">${ic('refresh')} Sincronizar agora</button>` : ''}<button class="btn" id="rlCsv">${ic('download')} Exportar</button></div>
+    </div>${ilus('base', 'ct-ilus')}
+  </div>
+  <div class="chips mt" id="rlLj"><span class="chip ${!f.loja ? 'on' : ''}" data-l="">Todas</span>${lojas.map(l => `<span class="chip ${f.loja === l.key ? 'on' : ''}" data-l="${l.key}">${h(l.nome)}</span>`).join('')}</div>
+  ${lojas.filter(l => !f.loja || f.loja === l.key).map(l => { const gs = G.filter(g => g.loja === l.key).sort((a, b) => Math.abs(dif(b)) - Math.abs(dif(a))); const r = sum(gs, g => g.real), q = sum(gs.filter(g => g.qs.length), g => g.quadro);
+    return `<div class="card rl-loja mt" style="--lc:${l.color}"><div class="rl-lh">${lojaLogoTile_(l)}<div style="flex:1"><b>${h(l.nome)}</b><span class="muted">${r} no Bizneo · ${q} no quadro · ideal ${fmt(l.st.ideal)}</span></div><b style="font-size:20px;color:${cor(r - q)}">${r - q > 0 ? '+' : ''}${r - q}</b></div>
+      <div class="tbl-wrap"><table class="tbl rl-tbl"><thead><tr><th>Setor</th><th class="num">Ideal</th><th class="num">Quadro</th><th class="num">Real (Bizneo)</th><th class="num">Real − quadro</th><th class="num">Vagas abertas</th><th class="num">Deslig. 90d</th></tr></thead><tbody>${gs.map(linha).join('')}</tbody></table></div></div>`; }).join('')}
+  ${G.some(g => !g.loja) ? `<div class="card mt"><b>Sem loja definida</b><div class="tbl-wrap"><table class="tbl rl-tbl"><tbody>${G.filter(g => !g.loja).map(linha).join('')}</tbody></table></div></div>` : ''}
+  ${(B.desl || []).length ? `<div class="card mt"><div class="card-h"><h3>${ic('door')} Desligamentos no Bizneo · últimos 90 dias</h3><span class="badge b-warn">${B.desl.length}</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th>Lotação · setor</th><th>Cargo</th><th>Tipo</th></tr></thead><tbody>${B.desl.slice(0, 200).map(d => `<tr><td>${d.data.split('-').reverse().join('/')}</td><td>${h(d.k.replace('||', ' · '))}</td><td>${h(d.cargo || '—')}</td><td>${h(d.tipo || '')}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
+  $$('#rlLj .chip').forEach(c => c.onclick = () => { f.loja = c.dataset.l; saveF(); pgReal(); });
+  $$('.rl-row').forEach(tr => tr.onclick = () => tr.nextElementSibling.classList.toggle('hidden'));
+  const be = $('#rlEq'); if (be) be.onclick = () => openRealEq(B);
+  const bs = $('#rlSync'); if (bs) bs.onclick = e => run(e.currentTarget, async () => { const j = await api('hcmSync', {}); if (j && j.cfg) S.cfg = j.cfg; saveCfgLocal(); derive(); route(true); toast(`Sincronizado: ${j.total} ativos`); });
+  $('#rlCsv').onclick = () => exportCSV('quadro_real', ['LOJA', 'SETOR (QUADRO)', 'SETOR (BIZNEO)', 'IDEAL', 'QUADRO', 'REAL BIZNEO', 'REAL - QUADRO', 'VAGAS ABERTAS', 'DESLIGAMENTOS 90D'], G.map(g => [LOJA_NOMES[g.loja] || g.loja || '', g.qs.join(' + '), g.bz.join(' + '), g.ideal, g.quadro, g.real, g.real - g.quadro, g.vagas, g.desl.length]));
+}
+
+function openRealEq(B) {
+  const { M } = realMapa_(B), keys = Object.keys(B.real).sort();
+  const opcoes = S.data.lojas.flatMap(l => (l.setores || []).map(s => ({ v: l.key + '|' + s.nome, t: (l.nome) + ' · ' + s.nome })));
+  modal({
+    title: 'Equivalências: setor do Bizneo → setor do quadro', icon: 'swap', wide: true,
+    body: `<p class="muted" style="margin-top:0;font-size:13px;line-height:1.55">Cada setor do Bizneo (lotação · setor) aponta para um ou mais setores do quadro. O sistema já sugere; confira com o DP e ajuste o que não bater. Deixe vazio o que não tem equivalente.</p>
+      <div class="hb-map" style="max-height:58vh">${keys.map(k => { const [lot, set] = k.split('||'); return `<div class="hb-un" style="align-items:flex-start"><div style="min-width:180px"><b>${h(set)}</b><span>${h(lot)} · ${B.real[k].n} pessoa(s)</span></div>
+        <select class="input" multiple size="${Math.min(4, Math.max(2, (M[k] || []).length + 1))}" data-bk="${h(k)}" style="max-width:340px;min-width:220px">${opcoes.map(o => `<option value="${h(o.v)}" ${(M[k] || []).includes(o.v) ? 'selected' : ''}>${h(o.t)}</option>`).join('')}</select></div>`; }).join('')}</div>
+      <p class="faint" style="font-size:12px">Segure Ctrl (ou Cmd) para marcar mais de um setor.</p>`,
+    foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="reOk">${ic('check')} Salvar equivalências</button>`,
+    onMount: m => { $('#reOk', m.el).onclick = e => run(e.currentTarget, async () => {
+      const mp = {}; $$('[data-bk]', m.el).forEach(s => { mp[s.dataset.bk] = [...s.selectedOptions].map(o => o.value); });
+      const j = await api('saveConfig', { data: { hcmSetorMapa: mp } }); if (j && j.cfg) S.cfg = j.cfg;
+      if (!cfgObj_('hcmSetorMapa')) throw new Error('O servidor não guardou as equivalências.');
+      saveCfgLocal(); m.close(); route(true); toast('Equivalências salvas');
+    }); }
   });
 }
 

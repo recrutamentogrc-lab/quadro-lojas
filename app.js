@@ -3234,6 +3234,24 @@ async function meRefresh() {
     afterBoot();
   } catch (e) { if (S.token) console.warn('me', e.message); }
 }
+// Fase 2 (documento do DP): admissão concluída = CPF da ficha do candidato com contrato ativo no Bizneo
+// (o CPF vai só para a conferência no servidor; nada é gravado nem exibido)
+let admBzT_ = 0;
+async function admBizneoCarregar_(forcar) {
+  if (!S.user || isGestor() || DEMO || !hcmBase_() || (!forcar && Date.now() - admBzT_ < 30 * 60e3)) return;
+  admBzT_ = Date.now();
+  try {
+    if (podeFichas() && !fichasCache_()) { try { fichasSet_(await api('fichasList', {}, { silent: true })); } catch (e) {} }
+    const fc = fichasCache_(); if (!fc || !(fc.fichas || []).length) return;
+    const porNome = {}; fc.fichas.forEach(x => { if (x.cpf) porNome[nomeKey_(x.nome)] = String(x.cpf).replace(/\D/g, ''); });
+    const K = S.ck, rows = (S.data.contratacoes.rows || []).filter(r => r[K.colab] && (!r._data || daysTo(r._data) > -150));
+    const alvo = rows.map(r => ({ r, cpf: porNome[nomeKey_(r[K.colab])] })).filter(x => x.cpf && x.cpf.length === 11);
+    if (!alvo.length) return;
+    const j = await api('hcmAdm', { cpfs: uniq(alvo.map(x => x.cpf)) }, { silent: true }), R = (j && j.res) || {};
+    S.admBz = {}; alvo.forEach(x => { const v = R[x.cpf]; if (v) S.admBz[x.r.row] = v; });
+    if (/^#\/contratacoes/.test(location.hash) && !$('.overlay')) route(true);
+  } catch (e) { console.warn('hcmAdm', e); }
+}
 // experiências do Bizneo HCM: buscadas na hora no servidor (não ficam gravadas — LGPD); só para RH, DP e diretoria
 let hcmExpP_ = null;
 function hcmExpCarregar_(forcar) {
@@ -7611,7 +7629,7 @@ function pgContr() {
   const cols = [
     { t: '', k: '', nosort: true, w: '30px', th: canEdit() ? '<input type="checkbox" class="cSelAll">' : '', r: r => canEdit(r._loja) && !r._deslig ? `<input type="checkbox" data-stop data-sel="${r.row}" ${sel.has(r.row) ? 'checked' : ''}>` : '' },
     { t: 'Admissão / Loja', k: K.data, w: '118px', sort: r => r._data ? +r._data : null, r: r => `<div class="ct-dl"><b>${h(r[K.data] || '—')}</b>${lojaPill(r._loja)}</div>` },
-    { t: 'Colaborador', k: K.colab, r: r => `<div class="cell-person">${avatar(r[K.colab], '', 'sm soft')}<div class="ct-pes"><b>${h(r[K.colab])}</b><span class="ct-fs">${h(r[K.funcao] || '')}${r[K.setor] ? ' · ' + h(r[K.setor]) : ''}</span>${r._consta ? '<div><span class="badge b-bad">consta como desligado</span></div>' : r._pend && r._noQuadro ? '<div><span class="badge b-ok">já está no quadro</span></div>' : r._pend && r._data && daysTo(r._data) < -30 ? `<div><span class="badge b-warn">pendente há ${-daysTo(r._data)} dias</span></div>` : ''}</div></div>` },
+    { t: 'Colaborador', k: K.colab, r: r => `<div class="cell-person">${avatar(r[K.colab], '', 'sm soft')}<div class="ct-pes"><b>${h(r[K.colab])}</b><span class="ct-fs">${h(r[K.funcao] || '')}${r[K.setor] ? ' · ' + h(r[K.setor]) : ''}</span>${S.admBz && S.admBz[r.row] ? (S.admBz[r.row].ativo ? `<div><span class="badge b-ok" title="CPF da ficha com contrato ativo no Bizneo">${ic('check')} Admissão concluída no Bizneo${S.admBz[r.row].desde ? ' · ' + S.admBz[r.row].desde.split('-').reverse().join('/') : ''}</span></div>` : '<div><span class="badge b-warn">No Bizneo, sem contrato ativo</span></div>') : ''}${r._consta ? '<div><span class="badge b-bad">consta como desligado</span></div>' : r._pend && r._noQuadro ? '<div><span class="badge b-ok">já está no quadro</span></div>' : r._pend && r._data && daysTo(r._data) < -30 ? `<div><span class="badge b-warn">pendente há ${-daysTo(r._data)} dias</span></div>` : ''}</div></div>` },
     { t: 'Contrato', k: K.contrato, w: '110px', r: r => qEdit(r, 'contrato', r[K.contrato] ? h(r[K.contrato]) : '<span class="faint">—</span>') },
     { t: 'Checklist', k: '_chkOk', sort: r => r._deslig ? -1 : r._chkOk, r: r => chkCell(r) },
     { t: '', k: '', nosort: true, r: r => { const env = podeEnviarDP(r) ? `<button class="btn sm ok" data-edp="${r.row}" title="Enviar a admissão ao sistema do DP">${ic('share')}<span class="ct-lbl"> Enviar ao DP</span></button>` : ''; const al = r._pend && canEdit(r._loja) && lojaBy(r._loja) ? `<button class="btn sm primary" data-aloc="${r.row}" title="Alocar no quadro">${ic('swap')}<span class="ct-lbl"> Alocar</span></button><button class="btn sm" data-dsl="${r.row}" title="Já saiu da empresa">${ic('door')}</button>` : ''; return env || al ? `<div class="ct-acts" data-stop>${env}${al}</div>` : ''; } }
@@ -7649,7 +7667,7 @@ function pgContr() {
   if ($('#cNew')) $('#cNew').onclick = () => openContr(null);
   if ($('#cCruz')) $('#cCruz').onclick = e => openCruzar(e.currentTarget);
   if ($('#cHcm')) $('#cHcm').onclick = () => openBaseHcm();
-  drawPer(); drawCk(); draw();
+  drawPer(); drawCk(); draw(); admBizneoCarregar_();
   // gráfico semanal
   const weeks = []; for (let i = 11; i >= -2; i--) weeks.push(new Date(ws.getTime() - i * 7 * 864e5));
   $('#ctGrafH').onclick = () => { setV('contrGraf', getV('contrGraf', 'off') === 'on' ? 'off' : 'on'); route(true); };
@@ -9126,21 +9144,26 @@ function pgReal() {
   const f = getF('real'), G = realGrupos_(B), semEq = G.filter(g => !g.qs.length), semReal = G.filter(g => g.qs.length && !g.bzK.length && g.quadro);
   const totReal = sum(G, g => g.real), totQ = sum(G.filter(g => g.qs.length), g => g.quadro), totI = sum(G, g => g.ideal), dd = diasDesde_(B.em);
   const lojas = S.data.lojas.filter(l => G.some(g => g.loja === l.key));
+  // vagas a abrir: o que falta para o ideal pelo real do Bizneo, descontando as vagas já abertas
+  const abrir = g => g.qs.length && g.bzK.length ? Math.max(0, Math.floor(g.ideal) - g.real - g.vagas) : 0;
+  const turn = (desl, ativos) => ativos ? Math.round(desl / 3 / ativos * 1000) / 10 : 0; // turnover mensal médio (90 dias)
+  const totDesl = (B.desl || []).length, totAbrir = sum(G, abrir);
   const dif = g => g.real - g.quadro, cor = d => !d ? 'var(--ok)' : Math.abs(d) <= 1 ? 'var(--warn)' : 'var(--bad)';
   const linha = g => `<tr class="rl-row" data-g="${h(g.loja + '|' + g.qs.concat(g.bz).join(','))}">
       <td><b>${g.qs.length ? g.qs.map(h).join(' + ') : '<span style="color:var(--warn)">Sem equivalente no quadro</span>'}</b><div class="muted" style="font-size:11.5px">Bizneo: ${g.bz.length ? g.bz.map(h).join(' + ') : '—'}</div></td>
       <td class="num">${g.qs.length ? fmt(g.ideal) : '—'}</td><td class="num">${g.qs.length ? g.quadro : '—'}</td><td class="num"><b>${g.bzK.length ? g.real : '—'}</b></td>
       <td class="num">${g.qs.length && g.bzK.length ? `<b style="color:${cor(dif(g))}">${dif(g) > 0 ? '+' : ''}${dif(g)}</b>` : '—'}</td>
       <td class="num">${g.vagas ? `<span class="badge b-bad">${g.vagas}</span>` : '<span class="faint">0</span>'}</td>
-      <td class="num">${g.desl.length ? `<span class="badge b-warn">${g.desl.length}</span>` : '<span class="faint">0</span>'}</td></tr>
-    <tr class="rl-det hidden"><td colspan="7"><div class="rl-cargos">${Object.entries(g.cargos).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<span>${h(c)} <b>${n}</b></span>`).join('') || '<span class="faint">Sem pessoas ativas no Bizneo</span>'}</div>
+      <td class="num">${g.desl.length ? `<span class="badge b-warn">${g.desl.length}</span>` : '<span class="faint">0</span>'}</td>
+      <td class="num">${abrir(g) > 0 ? `<a class="badge b-bad" href="#/loja/${h(g.loja)}" title="Ideal ${fmt(g.ideal)} − ativos no Bizneo ${g.real} − vagas já abertas ${g.vagas}">+${abrir(g)}</a>` : '<span class="faint">—</span>'}</td></tr>
+    <tr class="rl-det hidden"><td colspan="8"><div class="rl-cargos">${Object.entries(g.cargos).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<span>${h(c)} <b>${n}</b></span>`).join('') || '<span class="faint">Sem pessoas ativas no Bizneo</span>'}</div>
       ${g.apr || g.pcd ? `<div class="muted" style="font-size:12px;margin-top:6px">${g.apr ? g.apr + ' aprendiz(es)' : ''}${g.apr && g.pcd ? ' · ' : ''}${g.pcd ? g.pcd + ' PCD' : ''}</div>` : ''}
       ${g.desl.length ? `<div class="muted" style="font-size:12px;margin-top:6px">Desligamentos (90 dias): ${g.desl.map(d => `${h(d.cargo || '—')} em ${d.data.split('-').reverse().join('/')}`).join(' · ')}</div>` : ''}</td></tr>`;
   v.innerHTML = `
   <div class="card ct-hero">
     <div class="ct-hero-txt">
       <span class="muted" style="font-size:12px;font-weight:700;letter-spacing:.04em">BIZNEO HCM · ${dd === 0 ? 'ATUALIZADO HOJE' : 'ATUALIZADO HÁ ' + dd + ' DIA(S)'}</span>
-      <div class="rl-kpis"><div><b>${totReal}</b><span>ativos no Bizneo</span></div><div><b>${totQ}</b><span>no quadro do sistema</span></div><div><b>${fmt(totI)}</b><span>quadro ideal</span></div><div><b style="color:${cor(totReal - totQ)}">${totReal - totQ > 0 ? '+' : ''}${totReal - totQ}</b><span>diferença real × quadro</span></div></div>
+      <div class="rl-kpis"><div><b>${totReal}</b><span>ativos no Bizneo</span></div><div><b>${totQ}</b><span>no quadro do sistema</span></div><div><b>${fmt(totI)}</b><span>quadro ideal</span></div><div><b style="color:${cor(totReal - totQ)}">${totReal - totQ > 0 ? '+' : ''}${totReal - totQ}</b><span>diferença real × quadro</span></div><div><b>${fmt(turn(totDesl, totReal), 1)}%</b><span>turnover mensal (90 dias · ${totDesl} saídas)</span></div><div><b style="color:${totAbrir ? 'var(--bad)' : 'var(--ok)'}">${totAbrir}</b><span>vagas a abrir pelo Bizneo</span></div></div>
       <p class="muted" style="margin:10px 0 0;font-size:12.5px">Somente números (LGPD). Prestadores de serviço não entram. Clique numa linha para ver os cargos.</p>
       ${semEq.length ? `<div class="badge b-warn mt" style="white-space:normal">${ic('alert')} ${semEq.length} setor(es) do Bizneo sem equivalente no quadro (${sum(semEq, g => g.real)} pessoas). Ajuste em <b>Equivalências</b>.</div>` : ''}
       <div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">${isAdmin() ? `<button class="btn primary" id="rlEq">${ic('swap')} Equivalências de setores</button><button class="btn" id="rlSync">${ic('refresh')} Sincronizar agora</button>` : ''}<button class="btn" id="rlCsv">${ic('download')} Exportar</button></div>
@@ -9148,8 +9171,8 @@ function pgReal() {
   </div>
   <div class="chips mt" id="rlLj"><span class="chip ${!f.loja ? 'on' : ''}" data-l="">Todas</span>${lojas.map(l => `<span class="chip ${f.loja === l.key ? 'on' : ''}" data-l="${l.key}">${h(l.nome)}</span>`).join('')}</div>
   ${lojas.filter(l => !f.loja || f.loja === l.key).map(l => { const gs = G.filter(g => g.loja === l.key).sort((a, b) => Math.abs(dif(b)) - Math.abs(dif(a))); const r = sum(gs, g => g.real), q = sum(gs.filter(g => g.qs.length), g => g.quadro);
-    return `<div class="card rl-loja mt" style="--lc:${l.color}"><div class="rl-lh">${lojaLogoTile_(l)}<div style="flex:1"><b>${h(l.nome)}</b><span class="muted">${r} no Bizneo · ${q} no quadro · ideal ${fmt(l.st.ideal)}</span></div><b style="font-size:20px;color:${cor(r - q)}">${r - q > 0 ? '+' : ''}${r - q}</b></div>
-      <div class="tbl-wrap"><table class="tbl rl-tbl"><thead><tr><th>Setor</th><th class="num">Ideal</th><th class="num">Quadro</th><th class="num">Real (Bizneo)</th><th class="num">Real − quadro</th><th class="num">Vagas abertas</th><th class="num">Deslig. 90d</th></tr></thead><tbody>${gs.map(linha).join('')}</tbody></table></div></div>`; }).join('')}
+    return `<div class="card rl-loja mt" style="--lc:${l.color}"><div class="rl-lh">${lojaLogoTile_(l)}<div style="flex:1"><b>${h(l.nome)}</b><span class="muted">${r} no Bizneo · ${q} no quadro · ideal ${fmt(l.st.ideal)} · turnover ${fmt(turn(sum(gs, g => g.desl.length), r), 1)}%/mês${sum(gs, abrir) ? ` · <b style="color:var(--bad)">${sum(gs, abrir)} vaga(s) a abrir</b>` : ''}</span></div><b style="font-size:20px;color:${cor(r - q)}">${r - q > 0 ? '+' : ''}${r - q}</b></div>
+      <div class="tbl-wrap"><table class="tbl rl-tbl"><thead><tr><th>Setor</th><th class="num">Ideal</th><th class="num">Quadro</th><th class="num">Real (Bizneo)</th><th class="num">Real − quadro</th><th class="num">Vagas abertas</th><th class="num">Deslig. 90d</th><th class="num">Vagas a abrir</th></tr></thead><tbody>${gs.map(linha).join('')}</tbody></table></div></div>`; }).join('')}
   ${G.some(g => !g.loja) ? `<div class="card mt"><b>Sem loja definida</b><div class="tbl-wrap"><table class="tbl rl-tbl"><tbody>${G.filter(g => !g.loja).map(linha).join('')}</tbody></table></div></div>` : ''}
   ${(B.desl || []).length ? `<div class="card mt"><div class="card-h"><h3>${ic('door')} Desligamentos no Bizneo · últimos 90 dias</h3><span class="badge b-warn">${B.desl.length}</span></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th>Lotação · setor</th><th>Cargo</th><th>Tipo</th></tr></thead><tbody>${B.desl.slice(0, 200).map(d => `<tr><td>${d.data.split('-').reverse().join('/')}</td><td>${h(d.k.replace('||', ' · '))}</td><td>${h(d.cargo || '—')}</td><td>${h(d.tipo || '')}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
@@ -9157,7 +9180,7 @@ function pgReal() {
   $$('.rl-row').forEach(tr => tr.onclick = () => tr.nextElementSibling.classList.toggle('hidden'));
   const be = $('#rlEq'); if (be) be.onclick = () => openRealEq(B);
   const bs = $('#rlSync'); if (bs) bs.onclick = e => run(e.currentTarget, async () => { const j = await api('hcmSync', {}); if (j && j.cfg) S.cfg = j.cfg; saveCfgLocal(); derive(); route(true); toast(`Sincronizado: ${j.total} ativos`); });
-  $('#rlCsv').onclick = () => exportCSV('quadro_real', ['LOJA', 'SETOR (QUADRO)', 'SETOR (BIZNEO)', 'IDEAL', 'QUADRO', 'REAL BIZNEO', 'REAL - QUADRO', 'VAGAS ABERTAS', 'DESLIGAMENTOS 90D'], G.map(g => [LOJA_NOMES[g.loja] || g.loja || '', g.qs.join(' + '), g.bz.join(' + '), g.ideal, g.quadro, g.real, g.real - g.quadro, g.vagas, g.desl.length]));
+  $('#rlCsv').onclick = () => exportCSV('quadro_real', ['LOJA', 'SETOR (QUADRO)', 'SETOR (BIZNEO)', 'IDEAL', 'QUADRO', 'REAL BIZNEO', 'REAL - QUADRO', 'VAGAS ABERTAS', 'DESLIGAMENTOS 90D', 'VAGAS A ABRIR'], G.map(g => [LOJA_NOMES[g.loja] || g.loja || '', g.qs.join(' + '), g.bz.join(' + '), g.ideal, g.quadro, g.real, g.real - g.quadro, g.vagas, g.desl.length, abrir(g)]));
 }
 
 function openRealEq(B) {

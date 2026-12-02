@@ -3409,9 +3409,9 @@ function derive() {
       const soma = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
       const hoje = new Date().toLocaleDateString('sv-SE'), dd = iso => Math.round((new Date(iso + 'T12:00:00') - new Date(hoje + 'T12:00:00')) / 864e5);
       const st = iso => { const n = dd(iso); return n < 0 ? 'Concluído' : n === 0 ? 'Vence hoje' : 'Faltam ' + n + ' dias'; };
-      const H = hx.map(x => { const v30 = soma(x.adm, 29), v90 = soma(x.adm, 89), dias = -dd(x.adm); return { loja: x.loja || x.lotacao, nome: x.nome, cargo: x.cargo, admissao: iso2br(x.adm), venc30: iso2br(v30), st30: st(v30), venc90: iso2br(v90), st90: st(v90), tempo: dias + (dias === 1 ? ' dia' : ' dias'), _fonte: 'HCM' }; });
-      const ks = new Set(H.map(x => nomeKey_(x.nome)));
-      D.experiencias = H.concat((D.experiencias || []).filter(e => { if (ks.has(nomeKey_(e.nome))) return false; const v = parseBR(e.venc90); return !v || v < new Date(hoje + 'T00:00:00'); /* em experiência vale só o HCM (quem está ativo lá) */ }).map(e => Object.assign(e, { _fonte: e._fonte || 'Planilha' })));
+      const H = hx.map(x => { const v30 = soma(x.adm, 29), v90 = soma(x.adm, 89), dias = -dd(x.adm); return { _id: x.id, loja: x.loja || x.lotacao, nome: x.nome, cargo: x.cargo, admissao: iso2br(x.adm), venc30: iso2br(v30), st30: st(v30), venc90: iso2br(v90), st90: st(v90), tempo: dias + (dias === 1 ? ' dia' : ' dias'), _fonte: 'HCM' }; });
+      // sem cruzar por nome (documento do DP): em experiência = Bizneo (pelo ID); planilha antiga = só histórico já concluído
+      D.experiencias = H.concat((D.experiencias || []).filter(e => { const v = parseBR(e.venc90); return !!v && v < new Date(hoje + 'T00:00:00'); }).map(e => Object.assign(e, { _fonte: e._fonte || 'Planilha' })));
       D._expHcm = hb.em;
     }
   }

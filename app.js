@@ -7583,7 +7583,7 @@ const SGG_EMP = [
   { c: '201', n: 'Torra Atacadista', cnpj: '04.103.217/0005-01', re: null },
   { c: '202', n: 'Torra Atacadista', cnpj: '04.103.217/0006-92', re: null }
 ];
-const SGG_CLI = [{ k: 'CENTRO', n: 'Clínica Centro (Fortaleza)' }, { k: 'SESMT', n: 'Clínica SESMT (Messejana)' }];
+const SGG_CLI = [{ k: 'CENTRO', n: 'Clínica Centro (Fortaleza)', e: 'R. Sen. Pompeu, 1535 - Centro, Fortaleza - CE' }, { k: 'SESMT', n: 'Clínica SESMT (Messejana)', e: 'Rua Conrado Malta, 264 - Messejana, Fortaleza - CE' }];
 const asoPerecivel_ = f => /ACOUG|FRIOS|FLV|HORTI|COZINH|FRUTI|PADEIR|CONFEIT|SALGAD/.test(norm(f));
 function openMarcarAso(r) {
   const K = S.ck, lj = norm(r[K.loja] || ''), nm = String(r[K.colab] || '');
@@ -7601,13 +7601,13 @@ function openMarcarAso(r) {
       <label class="fl">Empresa / CNPJ no SGG<select class="input" id="asEmp">${SGG_EMP.map(e => `<option value="${e.c}" ${e.c === emp0 ? 'selected' : ''}>${e.c} · ${h(e.n)} · ${e.cnpj}</option>`).join('')}</select></label>
       <label class="fl">Clínica<select class="input" id="asCli">${SGG_CLI.map(c => `<option value="${c.k}" ${c.k === cli0 ? 'selected' : ''}>${h(c.n)}</option>`).join('')}</select></label>
       <div style="display:flex;gap:8px"><div class="field" style="flex:1"><label>Data do ASO</label><input type="date" class="input" id="asDt"></div><div class="field" style="flex:1"><label>Horário</label><input type="time" class="input" id="asHr" value="07:00"></div></div>
-      <div class="field"><label>Endereço da clínica (fica salvo)</label><input class="input" id="asEnd" placeholder="Rua, número, bairro"></div>
+      <div class="field"><label>Endereço da clínica</label><input class="input" id="asEnd" placeholder="Rua, número, bairro"></div>
       ${per ? `<div class="badge b-info" style="white-space:normal;padding:10px 12px;display:block;margin:6px 0">${ic('alert')} Cargo de <b>perecíveis</b>: o SGG já inclui os complementares (sangue, urina, fezes e eletro) pelo cargo.</div>` : ''}
       <p class="muted" style="font-size:12.5px;margin-bottom:0"><b>1.</b> Copie o pedido e cole pro Claude (no Chrome) — ele cadastra em Empresas → Funcionário e depois faz a Solicitação de exame, e você confere antes de enviar. <b>2.</b> Mande a mensagem ao candidato. <b>3.</b> Marque o ASO como MARCADO.</p>`,
     foot: `<button class="btn" id="asSt">Só alterar status</button><button class="btn" id="asCp">${ic('copy')} Copiar pedido</button><button class="btn" id="asWa">${ic('share')} Mensagem</button><button class="btn primary" id="asOk">${ic('check')} Marcado</button>`,
     onMount: m => {
       const v = id => $(id, m.el).value, cli = () => SGG_CLI.find(c => c.k === v('#asCli')), emp = () => SGG_EMP.find(e => e.c === v('#asEmp'));
-      const putEnd = () => { $('#asEnd', m.el).value = end[v('#asCli')] || ''; }; putEnd();
+      const putEnd = () => { $('#asEnd', m.el).value = end[v('#asCli')] || (SGG_CLI.find(c => c.k === v('#asCli')) || {}).e || ''; }; putEnd();
       $('#asCli', m.el).onchange = putEnd;
       $('#asEnd', m.el).onchange = () => { end[v('#asCli')] = v('#asEnd'); ls.set('grc_sgg_end', end); };
       const quando = () => v('#asDt') ? dataBR(v('#asDt')) + (v('#asHr') ? ' às ' + v('#asHr') : '') : '(data a definir)';

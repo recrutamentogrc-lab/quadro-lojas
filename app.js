@@ -7569,10 +7569,57 @@ function contrSet(r, k, v) {
 function chkClick(anchor, r, f) {
   const K = S.ck; if (!r) return;
   if (f === 'aloc') return openAlocar(r);
-  if (f === 'aso') return openQuickEdit(anchor, r, 'aso');
+  if (f === 'aso') return ASO_OK(r[K.aso]) ? openQuickEdit(anchor, r, 'aso') : openMarcarAso(r);
   if (f === 'dp' && podeEnviarDP(r)) return openEnviarDP(r);
   const v = SIM(r[K[f]]) ? 'NÃO' : 'SIM';
   contrSet(r, K[f], v).then(j => { if (j && !j.pendente) toast(`${String(r[K.colab] || '').split(' ')[0]}: ${f === 'dp' ? 'admissão no DP' : 'exportação ao HCM'} ${v === 'SIM' ? 'marcada' : 'desmarcada'}`); }).catch(() => {});
+}
+/* ---------- marcar ASO no SGG-SST (cadastro do funcionário + solicitação de exame) ---------- */
+const SGG_EMP = [
+  { c: '54', n: 'R Center Supermercado (Matriz)', cnpj: '04.103.217/0001-88', re: /MATRIZ|CANINDE|SANTA ROSA/ },
+  { c: '55', n: 'Comercial Varejista (Messejana)', cnpj: '04.103.217/0003-40', re: /MESSEJANA/ },
+  { c: '646', n: 'Comercial Varejista (Eusébio)', cnpj: '04.103.217/0007-73', re: /EUSEBIO/ },
+  { c: '90', n: 'Líder Gestão (auxiliar / Torra)', cnpj: '30.776.679/0001-76', re: /TORRA/ },
+  { c: '201', n: 'Torra Atacadista', cnpj: '04.103.217/0005-01', re: null },
+  { c: '202', n: 'Torra Atacadista', cnpj: '04.103.217/0006-92', re: null }
+];
+const SGG_CLI = [{ k: 'CENTRO', n: 'Clínica Centro (Fortaleza)' }, { k: 'SESMT', n: 'Clínica SESMT (Messejana)' }];
+const asoPerecivel_ = f => /ACOUG|FRIOS|FLV|HORTI|COZINH|FRUTI|PADEIR|CONFEIT|SALGAD/.test(norm(f));
+function openMarcarAso(r) {
+  const K = S.ck, lj = norm(r[K.loja] || ''), nm = String(r[K.colab] || '');
+  const fc = (fichasCache_() || {}).fichas || [], fi = fc.find(x => nomeKey_(x.nome) === nomeKey_(nm)) || {};
+  const rac = (S.data.contratacoes.header || []).find(x => /RACIAL/.test(norm(x)));
+  const emp0 = (SGG_EMP.find(e => e.re && e.re.test(lj)) || SGG_EMP[0]).c;
+  const cli0 = /MATRIZ|CANINDE|SANTA ROSA/.test(lj) ? 'CENTRO' : 'SESMT';
+  const per = asoPerecivel_(r[K.funcao]), end = ls.get('grc_sgg_end', {});
+  const falta = [!fi.cpf && 'CPF', !fi.mae && 'nome da mãe', !fi.nasc && 'data de nascimento', !r[K.data] && 'data de admissão'].filter(Boolean);
+  modal({
+    title: 'Marcar ASO admissional (SGG)', icon: 'file',
+    body: `<div class="alist" style="margin-bottom:12px"><div class="aitem">${avatar(nm, '', 'sm soft')}<div><b>${h(nm)}</b><span>${h(r[K.funcao] || '')} · ${h(r[K.loja] || '')} · admissão ${h(r[K.data] || '—')}</span>
+      <span style="display:block;margin-top:2px">CPF ${h(fi.cpf ? cpfFmt(fi.cpf) : '—')} · mãe ${h(fi.mae || '—')} · nasc. ${h(fi.nasc ? dataBR(fi.nasc) : '—')}${rac ? ' · raça ' + h(r[rac] || '—') : ''}</span></div></div></div>
+      ${falta.length ? `<div class="badge b-warn" style="white-space:normal;padding:10px 12px;display:block;margin-bottom:10px">${ic('alert')} Falta: <b>${falta.join(', ')}</b> (vem da ficha do candidato).</div>` : ''}
+      <label class="fl">Empresa / CNPJ no SGG<select class="input" id="asEmp">${SGG_EMP.map(e => `<option value="${e.c}" ${e.c === emp0 ? 'selected' : ''}>${e.c} · ${h(e.n)} · ${e.cnpj}</option>`).join('')}</select></label>
+      <label class="fl">Clínica<select class="input" id="asCli">${SGG_CLI.map(c => `<option value="${c.k}" ${c.k === cli0 ? 'selected' : ''}>${h(c.n)}</option>`).join('')}</select></label>
+      <div style="display:flex;gap:8px"><div class="field" style="flex:1"><label>Data do ASO</label><input type="date" class="input" id="asDt"></div><div class="field" style="flex:1"><label>Horário</label><input type="time" class="input" id="asHr" value="07:00"></div></div>
+      <div class="field"><label>Endereço da clínica (fica salvo)</label><input class="input" id="asEnd" placeholder="Rua, número, bairro"></div>
+      ${per ? `<div class="badge b-info" style="white-space:normal;padding:10px 12px;display:block;margin:6px 0">${ic('alert')} Cargo de <b>perecíveis</b>: o SGG já inclui os complementares (sangue, urina, fezes e eletro) pelo cargo.</div>` : ''}
+      <p class="muted" style="font-size:12.5px;margin-bottom:0"><b>1.</b> Copie o pedido e cole pro Claude (no Chrome) — ele cadastra em Empresas → Funcionário e depois faz a Solicitação de exame, e você confere antes de enviar. <b>2.</b> Mande a mensagem ao candidato. <b>3.</b> Marque o ASO como MARCADO.</p>`,
+    foot: `<button class="btn" id="asSt">Só alterar status</button><button class="btn" id="asCp">${ic('copy')} Copiar pedido</button><button class="btn" id="asWa">${ic('share')} Mensagem</button><button class="btn primary" id="asOk">${ic('check')} Marcado</button>`,
+    onMount: m => {
+      const v = id => $(id, m.el).value, cli = () => SGG_CLI.find(c => c.k === v('#asCli')), emp = () => SGG_EMP.find(e => e.c === v('#asEmp'));
+      const putEnd = () => { $('#asEnd', m.el).value = end[v('#asCli')] || ''; }; putEnd();
+      $('#asCli', m.el).onchange = putEnd;
+      $('#asEnd', m.el).onchange = () => { end[v('#asCli')] = v('#asEnd'); ls.set('grc_sgg_end', end); };
+      const quando = () => v('#asDt') ? dataBR(v('#asDt')) + (v('#asHr') ? ' às ' + v('#asHr') : '') : '(data a definir)';
+      $('#asCp', m.el).onclick = () => copiar_(`Marcar ASO admissional no SGG:\n1) Empresas → Funcionário → Cadastrar\nEmpresa: ${emp().c} · ${emp().n} · ${emp().cnpj}\nNome: ${nm}\nSetor: ${r[K.setor] || ''}\nCargo: ${r[K.funcao] || ''}\nPrincipais → CPF: ${fi.cpf ? cpfFmt(fi.cpf) : ''} · Mãe: ${fi.mae || ''} · Nascimento: ${fi.nasc ? dataBR(fi.nasc) : ''} · Raça/etnia: ${rac ? r[rac] || '' : ''}\nProfissional → Data de admissão: ${r[K.data] || ''}\n→ Enviar Cadastro\n2) Medicina → Solicitação de exames: Admissional · data ${quando()} · local ${cli().n}${per ? ' · cargo de perecíveis (complementares)' : ''}\n→ conferir comigo antes de Enviar Cadastro`, 'Pedido copiado — cole pro Claude no Chrome');
+      $('#asWa', m.el).onclick = () => {
+        const t = `Olá, ${nm.split(' ')[0]}! Seu exame admissional (ASO) está marcado para *${quando()}* na *${cli().n}*${v('#asEnd') ? ' — ' + v('#asEnd') : ''}.\nLeve documento com foto e chegue com 15 minutos de antecedência.` + (per ? `\nComo seu cargo exige exames complementares (sangue, urina e fezes), vá em *jejum de 8 horas* e leve as amostras de urina e fezes em potes próprios (vendidos em farmácia).` : '') + `\nQualquer dúvida, fale com a gente. ${cfgv('empresa', CFG.EMPRESA || 'Grupo R Center')}`;
+        window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
+      };
+      $('#asSt', m.el).onclick = e => { m.close(); openQuickEdit(e.currentTarget, r, 'aso'); };
+      $('#asOk', m.el).onclick = e => run(e.currentTarget, async () => { const j = await contrSet(r, K.aso, 'MARCADO'); m.close(); if (j && !j.pendente) toast(`ASO de ${nm.split(' ')[0]} marcado`); });
+    }
+  });
 }
 /* ---------- envio da admissão ao sistema do DP (Central de Movimentações de Pessoal) ---------- */
 const envioDP = r => S.ck.envio ? norm(r[S.ck.envio]) : '';

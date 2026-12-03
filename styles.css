@@ -1716,3 +1716,11 @@ body:has(.app)::after{content:"";position:fixed;inset:-10%;pointer-events:none;z
 .rl-tbl td.num,.rl-tbl th.num{text-align:center;white-space:nowrap}
 .rl-row{cursor:pointer}.rl-row:hover td{background:var(--surface2)}
 .rl-cargos{display:flex;flex-wrap:wrap;gap:6px}.rl-cargos span{font-size:12px;padding:4px 9px;border-radius:99px;background:var(--surface2)}
+/* aniversariantes */
+.nv-card{padding:16px 18px}
+.nv-h{display:flex;align-items:center;gap:12px}.nv-h b{display:block;font-size:15px}.nv-h span.muted{font-size:12.5px}
+.nv-ic{font-size:26px;line-height:1;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,#f472b6 16%,transparent)}
+.nv-hoje,.nv-sem{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.nv-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:99px;background:var(--surface2);font-size:12.5px}
+.nv-chip small{color:var(--muted)}.nv-chip em{font-style:normal;font-weight:800;color:var(--accent)}
+.nv-chip.hoje{background:color-mix(in srgb,#f472b6 18%,transparent);font-size:13.5px}

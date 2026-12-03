@@ -3562,13 +3562,15 @@ function updateShell() {
     ${temMob() ? navItem('/mobilidade', ic('car'), 'Mobilidade') : ''}
     ${navItem('/experiencias', ic('clock'), 'Experiências', nE ? `<span class="cnt hot">${nE}</span>` : '')}
     ${navItem('/desligamentos', ic('door'), 'Desligamentos')}
+    ${!isAdmin() && isRhTime() ? `<a class="nav" href="#" id="navNiver" title="Relatório de aniversariantes">${ic('calendar')}<span class="lbl">Aniversariantes (relatório)</span></a>` : ''}
     ${podeAlmoco() ? navItem('/almoco', ic('food'), 'Controle de almoço', '<span class="new">novo</span>') : ''}
     ${!isAdmin() && S.user.podeConvidar ? `<a class="nav" href="#" id="navConv" title="Links de convite">${ic('link')}<span class="lbl">Links de convite</span></a>` : ''}
     ${podePesq() ? `<div class="sb-label">Cargos e salários</div>${navItem('/tabela', ic('table'), 'Tabela salarial', '<span class="new">novo</span>')}${navItem('/pesquisa', ic('trend'), 'Pesquisa salarial')}` : ''}
-    ${isAdmin() ? `<div class="sb-label">Administração</div>${navItem('/aprovacoes', ic('check'), 'Aprovações', S.notif.pendentes ? `<span class="cnt hot">${S.notif.pendentes}</span><span class="badge-mini"></span>` : '')}${navItem('/admin', ic('shield'), 'Acessos e configurações')}${navItem('/historico', ic('history'), 'Histórico')}` : `<div class="sb-label">Solicitações</div>${navItem('/solicitacoes', ic('file'), 'Minhas solicitações', (S.data.pendentes || []).length ? `<span class="cnt">${S.data.pendentes.length}</span>` : '')}`}
+    ${isAdmin() ? `<div class="sb-label">Administração</div><a class="nav" href="#" id="navNiver" title="Relatório de aniversariantes">${ic('calendar')}<span class="lbl">Aniversariantes (relatório)</span></a>${navItem('/aprovacoes', ic('check'), 'Aprovações', S.notif.pendentes ? `<span class="cnt hot">${S.notif.pendentes}</span><span class="badge-mini"></span>` : '')}${navItem('/admin', ic('shield'), 'Acessos e configurações')}${navItem('/historico', ic('history'), 'Histórico')}` : `<div class="sb-label">Solicitações</div>${navItem('/solicitacoes', ic('file'), 'Minhas solicitações', (S.data.pendentes || []).length ? `<span class="cnt">${S.data.pendentes.length}</span>` : '')}`}
   `;
   sbGrupos_();
   const sb = $('#sbBrand'); if (sb) sb.innerHTML = `${brandHTML()}<div class="brand-txt">${h(cfgv('sistema', 'Quadro de Lojas'))}<small>${h(cfgv('empresa', 'Grupo R Center'))}</small></div>`;
+  const nvB = $('#navNiver'); if (nvB) nvB.onclick = e => { e.preventDefault(); openNiverRel(); };
   const nlB = $('#navNovaLoja'); if (nlB) nlB.onclick = e => { e.preventDefault(); openNovaLoja(); };
   const ncB = $('#navConv'); if (ncB) ncB.onclick = e => { e.preventDefault(); openConvites(); };
   const naB = $('#navAdm'); if (naB) naB.onclick = async e => {
@@ -5220,6 +5222,56 @@ function table(el, key, cols, data, onRow) {
 /* =====================================================================
  * DASHBOARD
  * ===================================================================== */
+/* =====================================================================
+ * ANIVERSARIANTES (Bizneo HCM) — só para o time do RH
+ * ===================================================================== */
+const isRhTime = () => !!(S.user && (isAdmin() || (S.user.perfil !== 'LEITOR' && /\bALEFF\b|\bGUSTAVO\b|\bJULIANA\b|\bGUILHERME\b/.test(norm(S.user.nome)))));
+let niverP_ = null, niverT_ = 0;
+function niverCarregar_(forcar) {
+  if (!isRhTime() || DEMO || !hcmBase_()) return Promise.resolve(null);
+  if (niverP_ && !forcar && Date.now() - niverT_ < 30 * 60e3) return niverP_;
+  niverT_ = Date.now();
+  niverP_ = api('hcmNiver', {}, { silent: true }).then(j => { S.niver = (j && j.lista) || []; return S.niver; }).catch(e => { console.warn('niver', e); niverP_ = null; return null; });
+  return niverP_;
+}
+const MESES_ = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function niverProximos_(L, dias) {
+  const out = [], hoje = new Date(); hoje.setHours(12, 0, 0, 0);
+  for (let i = 0; i <= dias; i++) { const d = new Date(hoje.getTime() + i * 864e5), dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0'); L.filter(x => x.d === dd && x.m === mm).forEach(x => out.push(Object.assign({ em: i }, x))); }
+  return out;
+}
+function niverDash_() {
+  const box = $('#dvNiver'); if (!box || !isRhTime()) return;
+  niverCarregar_().then(L => {
+    const el = $('#dvNiver'); if (!el || !L) return;
+    const P = niverProximos_(L, 7), hoje = P.filter(x => !x.em), semana = P.filter(x => x.em);
+    const nm = x => h(x.nome.split(' ')[0] + ' ' + (x.nome.split(' ').slice(-1)[0] || ''));
+    el.innerHTML = `<div class="card nv-card"><div class="nv-h"><span class="nv-ic">🎂</span><div><b>Aniversariantes</b><span class="muted">${hoje.length ? `${hoje.length} hoje` : 'Ninguém faz aniversário hoje'} · ${semana.length} nos próximos 7 dias</span></div></div>
+      ${hoje.length ? `<div class="nv-hoje">${hoje.map(x => `<span class="nv-chip hoje">🎉 <b>${nm(x)}</b> <small>${h(LOJA_NOMES[x.loja] || x.lotacao || '')}${x.setor ? ' · ' + h(x.setor) : ''}</small></span>`).join('')}</div>` : ''}
+      ${semana.length ? `<div class="nv-sem">${semana.map(x => `<span class="nv-chip"><em>${x.d}/${x.m}</em> ${nm(x)} <small>${h(LOJA_NOMES[x.loja] || x.lotacao || '')}</small></span>`).join('')}</div>` : ''}</div>`;
+  });
+}
+function openNiverRel() {
+  const hoje = new Date(), prox = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1);
+  let mes = prox.getMonth() + 1;
+  modal({
+    title: 'Aniversariantes do mês', icon: 'calendar', wide: true,
+    body: `<div class="toolbar" style="margin-top:0"><select class="input" id="nvM">${MESES_.map((n, i) => `<option value="${i + 1}" ${i + 1 === mes ? 'selected' : ''}>${n[0].toUpperCase() + n.slice(1)}${i + 1 === prox.getMonth() + 1 ? ' (próximo mês)' : ''}</option>`).join('')}</select><select class="input" id="nvL"><option value="">Todas as lojas</option>${S.data.lojas.map(l => `<option value="${l.key}">${h(l.nome)}</option>`).join('')}</select><span class="spacer"></span><button class="btn" id="nvX">${ic('download')} Excel</button><button class="btn primary" id="nvP">${ic('file')} PDF</button></div>
+      <div id="nvB"><div class="spin"></div></div><p class="faint" style="font-size:12px">Dados do Bizneo HCM, buscados na hora (não ficam gravados no sistema). Visível só para o time do RH.</p>`,
+    foot: `<button class="btn" data-close>Fechar</button>`,
+    onMount: m => {
+      let L = [];
+      const lista = () => { const mm = String(mes).padStart(2, '0'), lj = $('#nvL', m.el).value; return L.filter(x => x.m === mm && (!lj || x.loja === lj)); };
+      const draw = () => { const R = lista(); $('#nvB', m.el).innerHTML = R.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Dia</th><th>Colaborador</th><th>Loja</th><th>Setor</th><th>Cargo</th></tr></thead><tbody>${R.map(x => `<tr><td><b>${x.d}/${x.m}</b></td><td>${h(x.nome)}</td><td>${h(LOJA_NOMES[x.loja] || x.lotacao || '')}</td><td>${h(x.setor)}</td><td>${h(x.cargo)}</td></tr>`).join('')}</tbody></table></div><div class="muted mt" style="font-size:12.5px">${R.length} aniversariante(s)</div>` : '<div class="card muted">Nenhum aniversariante neste mês.</div>'; };
+      $('#nvM', m.el).onchange = e => { mes = +e.target.value; draw(); }; $('#nvL', m.el).onchange = draw;
+      $('#nvX', m.el).onclick = () => exportCSV('aniversariantes_' + MESES_[mes - 1], ['DIA', 'COLABORADOR', 'LOJA', 'SETOR', 'CARGO'], lista().map(x => [x.d + '/' + x.m, x.nome, LOJA_NOMES[x.loja] || x.lotacao || '', x.setor, x.cargo]));
+      $('#nvP', m.el).onclick = () => { const R = lista(), w = window.open('', '_blank'); if (!w) return toast('Libere as janelas pop-up para gerar o PDF', true);
+        w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Aniversariantes de ${MESES_[mes - 1]}</title><style>body{font-family:system-ui,sans-serif;margin:32px;color:#16213e}h1{margin:0 0 4px;font-size:22px}p{margin:0 0 18px;color:#5a6191}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 10px;border-bottom:1px solid #e3e7f3;text-align:left}th{background:#eef2fb;color:#2c4a9a;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}td:first-child{font-weight:700;color:#ff5a14}</style></head><body><h1>🎂 Aniversariantes de ${MESES_[mes - 1]}</h1><p>${h(cfgv('empresa', 'Grupo R Center'))} · ${R.length} colaborador(es) · gerado em ${new Date().toLocaleDateString('pt-BR')}</p><table><thead><tr><th>Dia</th><th>Colaborador</th><th>Loja</th><th>Setor</th><th>Cargo</th></tr></thead><tbody>${R.map(x => `<tr><td>${x.d}/${x.m}</td><td>${h(x.nome)}</td><td>${h(LOJA_NOMES[x.loja] || x.lotacao || '')}</td><td>${h(x.setor)}</td><td>${h(x.cargo)}</td></tr>`).join('')}</tbody></table><script>setTimeout(()=>print(),300)<\/script></body></html>`); w.document.close(); };
+      niverCarregar_().then(r => { L = r || []; if (!r) $('#nvB', m.el).innerHTML = '<div class="card" style="color:var(--bad)">Não foi possível buscar os aniversariantes no Bizneo.</div>'; else draw(); });
+    }
+  });
+}
+
 function pgDash() {
   setTitle('Dashboard', 'Vagas em aberto por loja');
   const L = S.data.lojas, vagas = S.all.filter(r => r.vagaAberta);
@@ -5246,7 +5298,9 @@ function pgDash() {
       <a class="btn primary mt" href="#/vagas">${ic('briefcase')} Ver todas as vagas</a></div>
     ${ilus('vagas', 'dv-hero-ilus')}
   </div>
+  <div id="dvNiver" class="mt"></div>
   <div class="dv-cards mt">${ord.map(card).join('')}</div>`;
+  niverDash_();
   $$('#view [data-vl]').forEach(a => a.onclick = () => { if (a.dataset.vl) window.__grcVagaLoja = a.dataset.vl; });
 }
 function storeCard(l) {
@@ -6527,7 +6581,7 @@ async function forgotPassword(login) {
 /* =====================================================================
  * NOTIFICAÇÕES
  * ===================================================================== */
-const NOTIF_IC = { APROVACAO: ['check', 'c-amber'], REQUISICAO: ['plus', 'c-violet'], DECISAO: ['shield', 'c-green'], QUADRO: ['edit', 'c-cyan'], ACESSO: ['key', 'c-slate'] };
+const NOTIF_IC = { ANIVERSARIO: ['calendar', 'c-pink'], APROVACAO: ['check', 'c-amber'], REQUISICAO: ['plus', 'c-violet'], DECISAO: ['shield', 'c-green'], QUADRO: ['edit', 'c-cyan'], ACESSO: ['key', 'c-slate'] };
 function setupBell() {
   const btn = $('#btnBell'), panel = $('#bellPanel');
   btn.onclick = e => { e.stopPropagation(); panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden')) renderBellPanel(); };

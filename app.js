@@ -9122,7 +9122,7 @@ function realSugestao_(bk, B) {
   if (!hit.length && s.length > 3) hit = qs.filter(q => q.s.startsWith(s) || s.startsWith(q.s));
   return hit.map(q => lk + '|' + q.n);
 }
-const realMapa_ = B => { const salvo = cfgObj_('hcmSetorMapa') || {}, M = {}; Object.keys(B.real || {}).forEach(k => { M[k] = k in salvo ? salvo[k] : realSugestao_(k, B); }); return { M, salvo }; };
+const realMapa_ = B => { const salvo = cfgObj_('hcmSetorMapa') || {}, M = {}; Object.keys(B.real || {}).forEach(k => { M[k] = salvo[k] && salvo[k].length ? salvo[k] : realSugestao_(k, B); /* vazio salvo = sem decisão: usa a sugestão */ }); return { M, salvo }; };
 // grupos de comparação: liga setores do Bizneo aos do quadro (componentes conectados)
 function realGrupos_(B) {
   const { M } = realMapa_(B), pai = {}, f = x => pai[x] === x ? x : (pai[x] = f(pai[x])), u = (a, b) => { pai[a] = pai[a] || a; pai[b] = pai[b] || b; pai[f(a)] = f(b); };

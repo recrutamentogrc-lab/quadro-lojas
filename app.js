@@ -7585,19 +7585,26 @@ const SGG_EMP = [
 ];
 const SGG_CLI = [{ k: 'CENTRO', n: 'Clínica Centro (Fortaleza)', e: 'R. Sen. Pompeu, 1535 - Centro, Fortaleza - CE' }, { k: 'SESMT', n: 'Clínica SESMT (Messejana)', e: 'Rua Conrado Malta, 264 - Messejana, Fortaleza - CE' }];
 const asoPerecivel_ = f => /ACOUG|FRIOS|FLV|HORTI|COZINH|FRUTI|PADEIR|CONFEIT|SALGAD/.test(norm(f));
-function openMarcarAso(r) {
+const asoFichaAcha_ = (fc, nm) => {
+  const a = nomeKey_(nm).split(' ').filter(Boolean); if (!a.length) return null;
+  return fc.find(x => nomeKey_(x.nome) === a.join(' ')) || fc.find(x => { const b = nomeKey_(x.nome).split(' '); return b[0] === a[0] && a.every(t => b.includes(t)); }) || fc.find(x => { const b = nomeKey_(x.nome).split(' '); return b[0] === a[0] && b.every(t => a.includes(t)) && b.length > 1; }) || null;
+};
+async function openMarcarAso(r) {
+  if (podeFichas()) { try { fichasSet_(await api('fichasList', {}, { silent: true })); } catch (e) {} }
   const K = S.ck, lj = norm(r[K.loja] || ''), nm = String(r[K.colab] || '');
-  const fc = (fichasCache_() || {}).fichas || [], fi = fc.find(x => nomeKey_(x.nome) === nomeKey_(nm)) || {};
+  const fc = (fichasCache_() || {}).fichas || [], fi = asoFichaAcha_(fc, nm) || {};
   const rac = (S.data.contratacoes.header || []).find(x => /RACIAL/.test(norm(x)));
   const emp0 = (SGG_EMP.find(e => e.re && e.re.test(lj)) || SGG_EMP[0]).c;
   const cli0 = /MATRIZ|CANINDE|SANTA ROSA/.test(lj) ? 'CENTRO' : 'SESMT';
   const per = asoPerecivel_(r[K.funcao]), end = ls.get('grc_sgg_end', {});
-  const falta = [!fi.cpf && 'CPF', !fi.mae && 'nome da mãe', !fi.nasc && 'data de nascimento', !r[K.data] && 'data de admissão'].filter(Boolean);
   modal({
     title: 'Marcar ASO admissional (SGG)', icon: 'file',
     body: `<div class="alist" style="margin-bottom:12px"><div class="aitem">${avatar(nm, '', 'sm soft')}<div><b>${h(nm)}</b><span>${h(r[K.funcao] || '')} · ${h(r[K.loja] || '')} · admissão ${h(r[K.data] || '—')}</span>
-      <span style="display:block;margin-top:2px">CPF ${h(fi.cpf ? cpfFmt(fi.cpf) : '—')} · mãe ${h(fi.mae || '—')} · nasc. ${h(fi.nasc ? dataBR(fi.nasc) : '—')}${rac ? ' · raça ' + h(r[rac] || '—') : ''}</span></div></div></div>
-      ${falta.length ? `<div class="badge b-warn" style="white-space:normal;padding:10px 12px;display:block;margin-bottom:10px">${ic('alert')} Falta: <b>${falta.join(', ')}</b> (vem da ficha do candidato).</div>` : ''}
+${rac ? `<span style="display:block;margin-top:2px">Raça/etnia: ${h(r[rac] || '—')}</span>` : ''}</div></div></div>
+      ${fi.cpf ? `<p class="muted" style="font-size:12.5px;margin:0 0 8px">${ic('check')} Dados puxados da ficha <b>${h(fi.nome)}</b>.</p>` : `<div class="badge b-warn" style="white-space:normal;padding:10px 12px;display:block;margin-bottom:10px">${ic('alert')} Não achei a ficha pelo nome. Escolha a ficha abaixo ou digite os dados.</div>`}
+      <div class="field"><label>Puxar da ficha</label><select class="input" id="asFi"><option value="">— escolher ficha —</option>${fc.slice().sort((x, y) => String(x.nome).localeCompare(String(y.nome))).map((x, n) => `<option value="${fc.indexOf(x)}" ${x === fi ? 'selected' : ''}>${h(x.nome)}</option>`).join('')}</select></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:140px"><label>CPF</label><input class="input" id="asCpf" value="${h(fi.cpf ? cpfFmt(fi.cpf) : '')}"></div><div class="field" style="flex:1;min-width:140px"><label>Nascimento</label><input class="input" type="date" id="asNasc" value="${h(fi.nasc ? (brToISO(dataBR(fi.nasc)) || '') : '')}"></div></div>
+      <div class="field"><label>Nome da mãe</label><input class="input" id="asMae" value="${h(fi.mae || '')}"></div>
       <label class="fl">Empresa / CNPJ no SGG<select class="input" id="asEmp">${SGG_EMP.map(e => `<option value="${e.c}" ${e.c === emp0 ? 'selected' : ''}>${e.c} · ${h(e.n)} · ${e.cnpj}</option>`).join('')}</select></label>
       <label class="fl">Clínica<select class="input" id="asCli">${SGG_CLI.map(c => `<option value="${c.k}" ${c.k === cli0 ? 'selected' : ''}>${h(c.n)}</option>`).join('')}</select></label>
       <div style="display:flex;gap:8px"><div class="field" style="flex:1"><label>Data do ASO</label><input type="date" class="input" id="asDt"></div><div class="field" style="flex:1"><label>Horário</label><input type="time" class="input" id="asHr" value="07:00"></div></div>
@@ -7607,11 +7614,12 @@ function openMarcarAso(r) {
     foot: `<button class="btn" id="asSt">Só alterar status</button><button class="btn" id="asCp">${ic('copy')} Copiar pedido</button><button class="btn" id="asWa">${ic('share')} Mensagem</button><button class="btn primary" id="asOk">${ic('check')} Marcado</button>`,
     onMount: m => {
       const v = id => $(id, m.el).value, cli = () => SGG_CLI.find(c => c.k === v('#asCli')), emp = () => SGG_EMP.find(e => e.c === v('#asEmp'));
+      $('#asFi', m.el).onchange = () => { const x = fc[+v('#asFi')]; if (!x) return; $('#asCpf', m.el).value = x.cpf ? cpfFmt(x.cpf) : ''; $('#asMae', m.el).value = x.mae || ''; $('#asNasc', m.el).value = x.nasc ? (brToISO(dataBR(x.nasc)) || '') : ''; };
       const putEnd = () => { $('#asEnd', m.el).value = end[v('#asCli')] || (SGG_CLI.find(c => c.k === v('#asCli')) || {}).e || ''; }; putEnd();
       $('#asCli', m.el).onchange = putEnd;
       $('#asEnd', m.el).onchange = () => { end[v('#asCli')] = v('#asEnd'); ls.set('grc_sgg_end', end); };
       const quando = () => v('#asDt') ? dataBR(v('#asDt')) + (v('#asHr') ? ' às ' + v('#asHr') : '') : '(data a definir)';
-      $('#asCp', m.el).onclick = () => copiar_(`Marcar ASO admissional no SGG:\n1) Empresas → Funcionário → Cadastrar\nEmpresa: ${emp().c} · ${emp().n} · ${emp().cnpj}\nNome: ${nm}\nSetor: ${r[K.setor] || ''}\nCargo: ${r[K.funcao] || ''}\nPrincipais → CPF: ${fi.cpf ? cpfFmt(fi.cpf) : ''} · Mãe: ${fi.mae || ''} · Nascimento: ${fi.nasc ? dataBR(fi.nasc) : ''} · Raça/etnia: ${rac ? r[rac] || '' : ''}\nProfissional → Data de admissão: ${r[K.data] || ''}\n→ Enviar Cadastro\n2) Medicina → Solicitação de exames: Admissional · data ${quando()} · local ${cli().n}${per ? ' · cargo de perecíveis (complementares)' : ''}\n→ conferir comigo antes de Enviar Cadastro`, 'Pedido copiado — cole pro Claude no Chrome');
+      $('#asCp', m.el).onclick = () => copiar_(`Marcar ASO admissional no SGG:\n1) Empresas → Funcionário → Cadastrar\nEmpresa: ${emp().c} · ${emp().n} · ${emp().cnpj}\nNome: ${nm}\nSetor: ${r[K.setor] || ''}\nCargo: ${r[K.funcao] || ''}\nPrincipais → CPF: ${v('#asCpf')} · Mãe: ${v('#asMae')} · Nascimento: ${v('#asNasc') ? dataBR(v('#asNasc')) : ''} · Raça/etnia: ${rac ? r[rac] || '' : ''}\nProfissional → Data de admissão: ${r[K.data] || ''}\n→ Enviar Cadastro\n2) Medicina → Solicitação de exames: Admissional · data ${quando()} · local ${cli().n}${per ? ' · cargo de perecíveis (complementares)' : ''}\n→ conferir comigo antes de Enviar Cadastro`, 'Pedido copiado — cole pro Claude no Chrome');
       $('#asWa', m.el).onclick = () => {
         const t = `Olá, ${nm.split(' ')[0]}! Seu exame admissional (ASO) está marcado para *${quando()}* na *${cli().n}*${v('#asEnd') ? ' — ' + v('#asEnd') : ''}.\nLeve documento com foto e chegue com 15 minutos de antecedência.` + (per ? `\nComo seu cargo exige exames complementares (sangue, urina e fezes), vá em *jejum de 8 horas* e leve as amostras de urina e fezes em potes próprios (vendidos em farmácia).` : '') + `\nQualquer dúvida, fale com a gente. ${cfgv('empresa', CFG.EMPRESA || 'Grupo R Center')}`;
         window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');

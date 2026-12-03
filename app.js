@@ -5234,21 +5234,31 @@ function niverCarregar_(forcar) {
   niverP_ = api('hcmNiver', {}, { silent: true }).then(j => { S.niver = (j && j.lista) || []; return S.niver; }).catch(e => { console.warn('niver', e); niverP_ = null; return null; });
   return niverP_;
 }
+const anosCasa_ = adm => { if (!adm) return ''; const a = new Date(adm + 'T12:00:00'), h0 = new Date(); let m = (h0.getFullYear() - a.getFullYear()) * 12 + h0.getMonth() - a.getMonth() - (h0.getDate() < a.getDate() ? 1 : 0); if (m < 0) return ''; const y = Math.floor(m / 12); m %= 12; return y ? y + (y > 1 ? ' anos' : ' ano') + (m ? ' e ' + m + (m > 1 ? ' meses' : ' mês') : '') : m + (m === 1 ? ' mês' : ' meses'); };
+const completa_ = adm => { const y = adm ? new Date().getFullYear() - Number(adm.slice(0, 4)) : 0; return y > 0 ? y : 0; };
 const MESES_ = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 function niverProximos_(L, dias) {
   const out = [], hoje = new Date(); hoje.setHours(12, 0, 0, 0);
   for (let i = 0; i <= dias; i++) { const d = new Date(hoje.getTime() + i * 864e5), dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0'); L.filter(x => x.d === dd && x.m === mm).forEach(x => out.push(Object.assign({ em: i }, x))); }
   return out;
 }
+// tempo de empresa: quem completa ano(s) de casa nos próximos dias
+function casaProximos_(L, dias) {
+  const out = [], hoje = new Date(); hoje.setHours(12, 0, 0, 0);
+  for (let i = 0; i <= dias; i++) { const d = new Date(hoje.getTime() + i * 864e5), dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0'); L.filter(x => x.adm && x.adm.slice(8, 10) === dd && x.adm.slice(5, 7) === mm && completa_(x.adm) > 0).forEach(x => out.push(Object.assign({ em: i }, x))); }
+  return out;
+}
 function niverDash_() {
   const box = $('#dvNiver'); if (!box || !isRhTime()) return;
   niverCarregar_().then(L => {
     const el = $('#dvNiver'); if (!el || !L) return;
-    const P = niverProximos_(L, 7), hoje = P.filter(x => !x.em), semana = P.filter(x => x.em);
+    const P = niverProximos_(L, 7), hoje = P.filter(x => !x.em), semana = P.filter(x => x.em), C = casaProximos_(L, 7);
     const nm = x => h(x.nome.split(' ')[0] + ' ' + (x.nome.split(' ').slice(-1)[0] || ''));
     el.innerHTML = `<div class="card nv-card"><div class="nv-h"><span class="nv-ic">🎂</span><div><b>Aniversariantes</b><span class="muted">${hoje.length ? `${hoje.length} hoje` : 'Ninguém faz aniversário hoje'} · ${semana.length} nos próximos 7 dias</span></div></div>
-      ${hoje.length ? `<div class="nv-hoje">${hoje.map(x => `<span class="nv-chip hoje">🎉 <b>${nm(x)}</b> <small>${h(LOJA_NOMES[x.loja] || x.lotacao || '')}${x.setor ? ' · ' + h(x.setor) : ''}</small></span>`).join('')}</div>` : ''}
-      ${semana.length ? `<div class="nv-sem">${semana.map(x => `<span class="nv-chip"><em>${x.d}/${x.m}</em> ${nm(x)} <small>${h(LOJA_NOMES[x.loja] || x.lotacao || '')}</small></span>`).join('')}</div>` : ''}</div>`;
+      ${hoje.length ? `<div class="nv-hoje">${hoje.map(x => `<span class="nv-chip hoje">🎉 <b>${nm(x)}</b> <small>${h(LOJA_NOMES[x.loja] || x.lotacao || '')}${x.setor ? ' · ' + h(x.setor) : ''}${x.adm ? ' · ' + anosCasa_(x.adm) + ' de casa' : ''}</small></span>`).join('')}</div>` : ''}
+      ${semana.length ? `<div class="nv-sem">${semana.map(x => `<span class="nv-chip"><em>${x.d}/${x.m}</em> ${nm(x)} <small>${h(LOJA_NOMES[x.loja] || x.lotacao || '')}${x.adm ? ' · ' + anosCasa_(x.adm) + ' de casa' : ''}</small></span>`).join('')}</div>` : ''}
+      ${C.length ? `<div class="nv-h mt"><span class="nv-ic" style="background:color-mix(in srgb,#5b7fd6 16%,transparent)">🏢</span><div><b>Tempo de empresa</b><span class="muted">${C.filter(x => !x.em).length} completam ano de casa hoje · ${C.filter(x => x.em).length} nos próximos 7 dias</span></div></div>
+      <div class="nv-sem">${C.map(x => `<span class="nv-chip ${x.em ? '' : 'hoje'}"><em>${x.em ? x.adm.slice(8, 10) + '/' + x.adm.slice(5, 7) : 'Hoje'}</em> ${nm(x)} <small>completa <b>${completa_(x.adm)} ano${completa_(x.adm) > 1 ? 's' : ''}</b> · ${h(LOJA_NOMES[x.loja] || x.lotacao || '')}</small></span>`).join('')}</div>` : ''}</div>`;
   });
 }
 function openNiverRel() {
@@ -5256,17 +5266,19 @@ function openNiverRel() {
   let mes = prox.getMonth() + 1;
   modal({
     title: 'Aniversariantes do mês', icon: 'calendar', wide: true,
-    body: `<div class="toolbar" style="margin-top:0"><select class="input" id="nvM">${MESES_.map((n, i) => `<option value="${i + 1}" ${i + 1 === mes ? 'selected' : ''}>${n[0].toUpperCase() + n.slice(1)}${i + 1 === prox.getMonth() + 1 ? ' (próximo mês)' : ''}</option>`).join('')}</select><select class="input" id="nvL"><option value="">Todas as lojas</option>${S.data.lojas.map(l => `<option value="${l.key}">${h(l.nome)}</option>`).join('')}</select><span class="spacer"></span><button class="btn" id="nvX">${ic('download')} Excel</button><button class="btn primary" id="nvP">${ic('file')} PDF</button></div>
+    body: `<div class="toolbar" style="margin-top:0"><select class="input" id="nvM">${MESES_.map((n, i) => `<option value="${i + 1}" ${i + 1 === mes ? 'selected' : ''}>${n[0].toUpperCase() + n.slice(1)}${i + 1 === prox.getMonth() + 1 ? ' (próximo mês)' : ''}</option>`).join('')}</select><select class="input" id="nvT"><option value="niver">Aniversário</option><option value="casa">Tempo de empresa (completa ano de casa)</option></select><select class="input" id="nvL"><option value="">Todas as lojas</option>${S.data.lojas.map(l => `<option value="${l.key}">${h(l.nome)}</option>`).join('')}</select><span class="spacer"></span><button class="btn" id="nvX">${ic('download')} Excel</button><button class="btn primary" id="nvP">${ic('file')} PDF</button></div>
       <div id="nvB"><div class="spin"></div></div><p class="faint" style="font-size:12px">Dados do Bizneo HCM, buscados na hora (não ficam gravados no sistema). Visível só para o time do RH.</p>`,
     foot: `<button class="btn" data-close>Fechar</button>`,
     onMount: m => {
       let L = [];
-      const lista = () => { const mm = String(mes).padStart(2, '0'), lj = $('#nvL', m.el).value; return L.filter(x => x.m === mm && (!lj || x.loja === lj)); };
-      const draw = () => { const R = lista(); $('#nvB', m.el).innerHTML = R.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Dia</th><th>Colaborador</th><th>Loja</th><th>Setor</th><th>Cargo</th></tr></thead><tbody>${R.map(x => `<tr><td><b>${x.d}/${x.m}</b></td><td>${h(x.nome)}</td><td>${h(LOJA_NOMES[x.loja] || x.lotacao || '')}</td><td>${h(x.setor)}</td><td>${h(x.cargo)}</td></tr>`).join('')}</tbody></table></div><div class="muted mt" style="font-size:12.5px">${R.length} aniversariante(s)</div>` : '<div class="card muted">Nenhum aniversariante neste mês.</div>'; };
-      $('#nvM', m.el).onchange = e => { mes = +e.target.value; draw(); }; $('#nvL', m.el).onchange = draw;
-      $('#nvX', m.el).onclick = () => exportCSV('aniversariantes_' + MESES_[mes - 1], ['DIA', 'COLABORADOR', 'LOJA', 'SETOR', 'CARGO'], lista().map(x => [x.d + '/' + x.m, x.nome, LOJA_NOMES[x.loja] || x.lotacao || '', x.setor, x.cargo]));
+      const casa = () => $('#nvT', m.el).value === 'casa';
+      const lista = () => { const mm = String(mes).padStart(2, '0'), lj = $('#nvL', m.el).value; return casa() ? L.filter(x => x.adm && x.adm.slice(5, 7) === mm && completa_(x.adm) > 0 && (!lj || x.loja === lj)).map(x => Object.assign({}, x, { d: x.adm.slice(8, 10), m: mm })).sort((a, b) => a.d.localeCompare(b.d)) : L.filter(x => x.m === mm && (!lj || x.loja === lj)); };
+      const tc = x => casa() ? 'completa ' + completa_(x.adm) + ' ano' + (completa_(x.adm) > 1 ? 's' : '') : anosCasa_(x.adm);
+      const draw = () => { const R = lista(); $('#nvB', m.el).innerHTML = R.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Dia</th><th>Colaborador</th><th>Loja</th><th>Setor</th><th>Cargo</th><th>Tempo de empresa</th></tr></thead><tbody>${R.map(x => `<tr><td><b>${x.d}/${x.m}</b></td><td>${h(x.nome)}</td><td>${h(LOJA_NOMES[x.loja] || x.lotacao || '')}</td><td>${h(x.setor)}</td><td>${h(x.cargo)}</td><td>${h(tc(x))}</td></tr>`).join('')}</tbody></table></div><div class="muted mt" style="font-size:12.5px">${R.length} ${casa() ? 'colaborador(es) completam ano de casa' : 'aniversariante(s)'}</div>` : '<div class="card muted">Ninguém neste mês.</div>'; };
+      $('#nvM', m.el).onchange = e => { mes = +e.target.value; draw(); }; $('#nvL', m.el).onchange = draw; $('#nvT', m.el).onchange = draw;
+      $('#nvX', m.el).onclick = () => exportCSV('aniversariantes_' + MESES_[mes - 1], ['DIA', 'COLABORADOR', 'LOJA', 'SETOR', 'CARGO', 'TEMPO DE EMPRESA'], lista().map(x => [x.d + '/' + x.m, x.nome, LOJA_NOMES[x.loja] || x.lotacao || '', x.setor, x.cargo, tc(x)]));
       $('#nvP', m.el).onclick = () => { const R = lista(), w = window.open('', '_blank'); if (!w) return toast('Libere as janelas pop-up para gerar o PDF', true);
-        w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Aniversariantes de ${MESES_[mes - 1]}</title><style>body{font-family:system-ui,sans-serif;margin:32px;color:#16213e}h1{margin:0 0 4px;font-size:22px}p{margin:0 0 18px;color:#5a6191}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 10px;border-bottom:1px solid #e3e7f3;text-align:left}th{background:#eef2fb;color:#2c4a9a;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}td:first-child{font-weight:700;color:#ff5a14}</style></head><body><h1>🎂 Aniversariantes de ${MESES_[mes - 1]}</h1><p>${h(cfgv('empresa', 'Grupo R Center'))} · ${R.length} colaborador(es) · gerado em ${new Date().toLocaleDateString('pt-BR')}</p><table><thead><tr><th>Dia</th><th>Colaborador</th><th>Loja</th><th>Setor</th><th>Cargo</th></tr></thead><tbody>${R.map(x => `<tr><td>${x.d}/${x.m}</td><td>${h(x.nome)}</td><td>${h(LOJA_NOMES[x.loja] || x.lotacao || '')}</td><td>${h(x.setor)}</td><td>${h(x.cargo)}</td></tr>`).join('')}</tbody></table><script>setTimeout(()=>print(),300)<\/script></body></html>`); w.document.close(); };
+        w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${casa() ? 'Tempo de empresa' : 'Aniversariantes'} de ${MESES_[mes - 1]}</title><style>body{font-family:system-ui,sans-serif;margin:32px;color:#16213e}h1{margin:0 0 4px;font-size:22px}p{margin:0 0 18px;color:#5a6191}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 10px;border-bottom:1px solid #e3e7f3;text-align:left}th{background:#eef2fb;color:#2c4a9a;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}td:first-child{font-weight:700;color:#ff5a14}</style></head><body><h1>${casa() ? '🏢 Tempo de empresa' : '🎂 Aniversariantes'} de ${MESES_[mes - 1]}</h1><p>${h(cfgv('empresa', 'Grupo R Center'))} · ${R.length} colaborador(es) · gerado em ${new Date().toLocaleDateString('pt-BR')}</p><table><thead><tr><th>Dia</th><th>Colaborador</th><th>Loja</th><th>Setor</th><th>Cargo</th><th>Tempo de empresa</th></tr></thead><tbody>${R.map(x => `<tr><td>${x.d}/${x.m}</td><td>${h(x.nome)}</td><td>${h(LOJA_NOMES[x.loja] || x.lotacao || '')}</td><td>${h(x.setor)}</td><td>${h(x.cargo)}</td><td>${h(tc(x))}</td></tr>`).join('')}</tbody></table><script>setTimeout(()=>print(),300)<\/script></body></html>`); w.document.close(); };
       niverCarregar_().then(r => { L = r || []; if (!r) $('#nvB', m.el).innerHTML = '<div class="card" style="color:var(--bad)">Não foi possível buscar os aniversariantes no Bizneo.</div>'; else draw(); });
     }
   });

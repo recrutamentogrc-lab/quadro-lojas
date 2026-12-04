@@ -3728,8 +3728,14 @@ function escJornada(escala, L, cct) {
 }
 // horas em que o setor funciona no dia (aceita virada da noite)
 function escHorasDia(abre, fecha) { const a = escHora(abre), f = escHora(fecha); if (a == null || f == null) return 0; let d = f - a; if (d <= 0) d += 24; return d; }
-// turnos necessários para cobrir o horário: cada turno fica no local jornada + 1h de intervalo
-function escTurnosDia(horas, jornada) { return horas > 0 ? Math.ceil(horas / (jornada + 1) - 1e-9) : 0; }
+// turnos necessários para cobrir o horário: cada turno fica no local jornada + intervalo (1h ou 2h)
+function escTurnosDia(horas, jornada, iv) { return horas > 0 ? Math.ceil(horas / (jornada + (iv || 1)) - 1e-9) : 0; }
+// horário do dia: entrada, saída para o intervalo (metade da jornada, arredondada à meia hora), volta e saída
+function escHorario(entrada, j, iv) {
+  const e = escHora(entrada); if (e == null) return null;
+  const m1 = Math.min(j, Math.max(2, Math.round(j / 2 * 2) / 2)), s1 = e + m1, v = s1 + (iv || 1), s2 = v + (j - m1);
+  return { e: escHHMM(e), s1: escHHMM(s1), v: escHHMM(v), s2: escHHMM(s2), txt: escHHMM(e) + ' às ' + escHHMM(s1) + ' e ' + escHHMM(v) + ' às ' + escHHMM(s2) };
+}
 
 /* dias do mês, completados até semanas cheias (segunda a domingo) */
 function escDiasMes(ano, mes) {
@@ -4095,7 +4101,7 @@ function escParDef(l, setor) {
   const s = norm(setor + ' ' + l.key);
   const atual = /MONITORAMENTO|VIGIA|PORTARIA/.test(s) ? '12x36' : isAdmLoja(l) ? '5x2' : '6x1';
   return {
-    modo: 'auto', atual, alvo: atual === '12x36' ? '12x36' : '5x2', domN: 3, abre: [1, 1, 1, 1, 1, 1, 1], folgas: 'espacadas', cct: false, reserva: 9, aprendiz: false, parcial: .5, base: 'padrao', fora: [],
+    modo: 'auto', atual, alvo: atual === '12x36' ? '12x36' : '5x2', domN: 3, abre: [1, 1, 1, 1, 1, 1, 1], folgas: 'espacadas', cct: false, intervalo: 1, entrada: '08:00', reserva: 9, aprendiz: false, parcial: .5, base: 'padrao', fora: [],
     h: { sem: { a: '07:00', f: '22:00' }, sab: { a: '07:00', f: '22:00' }, dom: { a: '07:00', f: '13:00' } },
     p: { sem: 2, sab: 3, dom: 2 },
     p24: 1, p12: 0, h12: 12
@@ -4176,7 +4182,7 @@ function escCalc(l, sec, par, etKey) {
   // 5x2
   const esc = etKey === 'hoje' ? '6x1' : '5x2';
   const j = escJornada(esc, L, par.cct);
-  res.jornada = j; res.esc = esc;
+  res.jornada = j; res.esc = esc; res.intervalo = +par.intervalo || 1;
   let postos = null; // [{H:[7], n:[7]}]
   if (manual) {
     const tipo = d => d < 5 ? 'sem' : d === 5 ? 'sab' : 'dom';
@@ -4189,10 +4195,11 @@ function escCalc(l, sec, par, etKey) {
     res.notas.push(`Conversão do 12x36 atual (${pp.p24 ? pp.p24 + ' posto(s) 24h' : ''}${pp.p24 && pp.p12 ? ' + ' : ''}${pp.p12 ? pp.p12 + ' posto(s) 12h' : ''}) para turnos de ${escDur(j)}. Turno noturno tem hora reduzida e adicional (CLT, art. 73).`);
   }
   if (postos) {
-    const G = Math.max(0, ...postos.flatMap(p => p.H.map(H => escTurnosDia(H, j))));
+    const iv = +par.intervalo || 1;
+    const G = Math.max(0, ...postos.flatMap(p => p.H.map(H => escTurnosDia(H, j, iv))));
     for (let g = 0; g < G; g++) {
-      const dem = [0, 1, 2, 3, 4, 5, 6].map(d => sum(postos, p => g < escTurnosDia(p.H[d], j) ? p.n[d] : 0));
-      const t = postos[0], T0 = escTurnosDia(t.H[0], j), span = j + 1;
+      const dem = [0, 1, 2, 3, 4, 5, 6].map(d => sum(postos, p => g < escTurnosDia(p.H[d], j, iv) ? p.n[d] : 0));
+      const t = postos[0], T0 = escTurnosDia(t.H[0], j, iv), span = j + iv;
       let ini = t.ini[0] != null ? t.ini[0] : 7;
       if (T0 > 1) ini = ini + g * (t.H[0] - span) / (T0 - 1); else ini = ini + g * span;
       res.grupos.push({ cod: G > 1 ? String.fromCharCode(65 + g) : 'T', dem, ini: escHHMM(ini), fim: escHHMM(ini + span) });
@@ -4273,7 +4280,7 @@ function escGrade(res, par, ano, mes, vis, R) {
     dias.forEach((d, i) => { dem[i] += g.dem[i % 7]; cov[i] += grid.filter(rw => rw[i]).length; });
   });
   excedentes = pess;
-  const leg = []; res.grupos.forEach(g => leg.push([g.cod, g.cod === 'T' ? 'Trabalha' : 'Turno ' + g.cod + (g.ini ? ' (' + g.ini + '–' + g.fim + ', ' + escDur(res.jornada) + ' + 1h intervalo)' : '')]));
+  const leg = []; res.grupos.forEach(g => leg.push([g.cod, g.cod === 'T' ? 'Trabalha' : 'Turno ' + g.cod + (g.ini ? ' (' + g.ini + '–' + g.fim + ', ' + escDur(res.jornada) + ' + ' + (res.intervalo || 1) + 'h intervalo)' : '')]));
   leg.push(['F', 'Folga']);
   return { dias, ini, fim, noMes, linhas, conf, dem, cov, excedentes, legenda: leg, vis };
 }
@@ -4394,6 +4401,7 @@ function escVisaoLoja(l, f) {
   const tot = k => Math.round(sum(linhas, x => k(x)) * 100) / 100;
   const nec = tot(x => x.r.total), oc = tot(x => x.r.dad.ocupado), pad = tot(x => x.r.dad.padrao), minC = Math.ceil(tot(x => x.r.frac || 0) - 1e-9);
   const falta = linhas.filter(x => x.saldo < 0);
+  const domAb = linhas.filter(x => x.par.alvo === '5x2').some(x => !x.par.abre || x.par.abre[6] !== 0);
   body.innerHTML = `
   <div class="grid g4">
     ${kpi({ lbl: 'Quadro padrão hoje', val: fmt(pad), sub: 'soma dos setores (FTE)', icon: 'grid', c: 'c-slate' })}
@@ -4401,6 +4409,10 @@ function escVisaoLoja(l, f) {
     ${kpi({ lbl: 'Necessário · ' + ESC_ETAPAS[f.et].curto, val: fmt(nec), sub: `${nec - pad >= 0 ? '+' : ''}${fmt(nec - pad)} vs padrão · mínimo ${minC} com folguistas entre setores`, icon: 'calendar', title: 'O necessário arredonda cada setor para cima. O mínimo considera folguistas que cobrem folgas de mais de um setor.', c: 'c-violet' })}
     ${kpi({ lbl: 'Saldo do quadro atual', val: (oc - nec >= 0 ? '+' : '') + fmt(oc - nec), sub: falta.length ? `${falta.length} setor(es) sem cobertura` : 'todos os setores cobertos', icon: oc - nec >= 0 ? 'check' : 'alert', c: oc - nec >= 0 ? 'c-green' : 'c-red' })}
   </div>
+  ${linhas.some(x => x.par.alvo === '5x2') ? `<div class="card" style="margin-top:16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <div style="flex:1;min-width:220px"><b>A loja abre aos domingos?</b><div class="faint" style="font-size:12px">Vale para todos os setores de uma vez. Depois dá para ajustar setor por setor (ex.: logística e administrativo de segunda a sexta).</div></div>
+    <div class="seg" id="eDomL"><button data-v="1" class="${domAb ? 'on' : ''}">Abre</button><button data-v="0" class="${!domAb ? 'on' : ''}">Fechada</button></div>
+  </div>` : ''}
   <div class="card mt" style="margin-top:16px">
     <div class="card-h"><div><h3>${h(isAdmLoja(l) ? 'Administrativo' : l.nome)} · setores</h3><div class="sub">Toque em um setor para ver a escala montada, ajustar horários e postos</div></div></div>
     <div id="eTbl"></div>
@@ -4414,6 +4426,12 @@ function escVisaoLoja(l, f) {
     { t: 'Equivalente', k: 'fr', r: x => `<span class="muted">${fmt(x.r.frac || 0, 1)}</span>`, sort: x => x.r.frac || 0 },
     { t: 'Saldo', k: 'sal', r: x => escSaldoBadge(x.saldo), sort: x => x.saldo }
   ], linhas, x => { f.setor = x.s.nome; saveF(); route(); });
+    if ($('#eDomL')) $$('#eDomL button').forEach(b => b.onclick = () => {
+      if (!escEdita()) return toast('Só quem tem acesso para ajustar pode mudar', true);
+      const v = +b.dataset.v;
+      linhas.filter(x => x.par.alvo === '5x2').forEach(x => { const a = (x.par.abre || [1, 1, 1, 1, 1, 1, 1]).slice(); a[6] = v; if (a.some(y => y !== 0)) { x.par.abre = a; escParEnviar(escParKey(l.key, x.s.nome), x.par); } });
+      toast(v ? 'Domingo aberto em todos os setores' : 'Loja fechada no domingo: nenhum setor trabalha domingo'); route(true);
+    });
     const exp = $('#eExpL'); if (exp) exp.onclick = () => exportCSV('escala_' + l.key, ['Setor', 'Escala hoje', 'Escala alvo', 'Padrão', 'Ocupado', 'Necessário', 'Reserva', 'Saldo'], linhas.map(x => [x.s.nome, x.par.atual, x.par.alvo, fmt(x.r.dad.padrao), fmt(x.r.dad.ocupado), x.r.P, x.r.reserva, fmt(x.saldo)]));
 }
 function escSetor(l, sec, f) {
@@ -4453,9 +4471,27 @@ function escSetor(l, sec, f) {
   const vtxtF = E ? `Cada pessoa tem um padrão de folgas que se repete a cada ${E.C} semana(s), sem recalcular: quem já está na escala não muda de folga sozinho. Quem entra no quadro é encaixado sem mexer no resto da equipe: herda as folgas de quem saiu (quando servem nas regras dele) ou recebe as folgas que mais equilibram a cobertura do setor. ${diasAbaixo ? `Em ${diasAbaixo} dia(s) do mês a equipe fica abaixo do ideal calculado.` : 'Todos os dias ficam dentro do ideal calculado.'}` : montar ? `Folgas distribuídas para equilibrar a equipe que existe hoje: 2 folgas por semana ${res.folgas === 'juntas' ? 'juntas' : 'espaçadas'}, nunca mais de 2 folgas emendadas, no máximo 6 dias seguidos de trabalho e ${h(domFolga)}${res.fechado && res.fechado.size ? `; setor fechado ${[...res.fechado].sort().map(d => ESC_DIAS[d]).join('/')}` : ''}. ${diasAbaixo ? `Em ${diasAbaixo} dia(s) do mês a equipe fica abaixo do ideal calculado (linha “Trabalhando / ideal”); para ver quantas pessoas seriam necessárias, use “Simular necessário”.` : 'Todos os dias ficam dentro do ideal calculado.'}` : vtxt;
   const tipoTxt = { auto: 'Automático pelo quadro', manual: 'Horários e postos informados' };
   const hr = (k, lbl) => `<div class="esc-hr" style="margin-bottom:6px"><span style="grid-column:1/-1">${lbl}</span><small class="faint">Abre</small><small class="faint">Fecha</small><small class="faint">Postos</small><input class="input" type="time" data-h="${k}.a" value="${h(par.h[k].a)}"><input class="input" type="time" data-h="${k}.f" value="${h(par.h[k].f)}"><input class="input" type="number" min="0" data-p="${k}" value="${h(par.p[k])}" title="Pessoas trabalhando ao mesmo tempo (postos)"></div>`;
-  body.innerHTML = `
-  <details class="card esc-par" id="ePar" ${f.parOpen ? 'open' : ''}>
-    <summary>${ic('settings')} Parâmetros do setor <span class="badge b-acc" style="margin-left:6px">${h(tipoTxt[par.modo])}</span><span class="badge">${h(par.atual)} → ${h(par.alvo)}</span><span class="chev">${ic('chevron')}</span></summary>
+  const iv = +par.intervalo || 1, jQ = res.jornada || escJornada('5x2', res.L, par.cct), hor = escHorario(par.entrada || '08:00', jQ, iv);
+  const abreQ = par.abre || [1, 1, 1, 1, 1, 1, 1], diasQ = abreQ.filter(x => x !== 0).length, ehAbre = arr => arr.every((x, i) => (abreQ[i] !== 0) === !!x);
+  const quick = res.alvo === '5x2' && res.esc === '5x2' ? `
+  <div class="card esc-quick">
+    <div class="card-h"><div><h3>${ic('calendar')} Como o setor trabalha</h3><div class="sub">O essencial em 3 perguntas. Muda aqui e a escala abaixo se refaz sozinha.</div></div></div>
+    <fieldset ${escEdita() ? '' : 'disabled'} style="border:0;padding:0;margin:0;min-width:0">
+    <div class="eq-row"><div class="eq-n">1</div><div style="flex:1;min-width:0"><b>Em quais dias o setor trabalha?</b>
+      <div class="eq-pre"><button class="btn sm ${ehAbre([1, 1, 1, 1, 1, 0, 0]) ? 'primary' : ''}" data-pre="seg-sex">Segunda a sexta</button><button class="btn sm ${ehAbre([1, 1, 1, 1, 1, 1, 0]) ? 'primary' : ''}" data-pre="seg-sab">Segunda a sábado</button><button class="btn sm ${ehAbre([1, 1, 1, 1, 1, 1, 1]) ? 'primary' : ''}" data-pre="todos">Todos os dias</button></div>
+      <div class="chips" id="qAbre" style="margin-top:8px">${ESC_DIAS.map((d, i) => `<span class="chip ${abreQ[i] === 0 ? '' : 'on'}" data-d="${i}">${d}</span>`).join('')}</div>
+      <div class="faint" style="font-size:11.5px;margin-top:6px">${diasQ <= 5 ? 'Cada pessoa trabalha os dias abertos e folga os fechados (folgas fixas).' : `Cada pessoa trabalha 5 dos ${diasQ} dias e tem 2 folgas por semana${abreQ[6] === 0 ? ' (o domingo fechado já é uma delas; a outra gira de segunda a sábado)' : ''}.`} Toque nos dias para ajustar.</div></div></div>
+    <div class="eq-row"><div class="eq-n">2</div><div style="flex:1"><b>Quanto tempo de intervalo (almoço)?</b>
+      <div class="seg" id="qIv" style="margin-top:8px"><button data-v="1" class="${iv === 1 ? 'on' : ''}">1 hora</button><button data-v="2" class="${iv === 2 ? 'on' : ''}">2 horas</button></div></div></div>
+    <div class="eq-row"><div class="eq-n">3</div><div style="flex:1"><b>Que horas a equipe entra?</b>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px"><input class="input" type="time" id="qEnt" value="${h(par.entrada || '08:00')}" style="width:auto">
+      ${res.L === 42 ? `<label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="qCct" style="width:auto" ${par.cct ? 'checked' : ''}> Fazer as 42h (8h24 por dia, com acordo de compensação)</label>` : ''}</div></div></div>
+    ${hor ? `<div class="eq-res">${ic('clock')} <div><b>Horário de cada dia trabalhado: ${h(hor.txt)}</b><span>${escDur(jQ)} trabalhadas + ${iv}h de intervalo · ${escDur(jQ * 5)} por semana em 5 dias${res.L === 42 && !par.cct ? ' · sem o acordo de 8h24 a conta usa 8h por dia (40h), abaixo do limite de 42h' : ''}</span></div></div>` : ''}
+    </fieldset>
+  </div>` : res.alvo === '5x2' ? `<div class="card esc-quick"><b>${ic('calendar')} Para montar a escala nova (dias, intervalo e horário), escolha lá em cima a etapa “15/12/2026 (42h)” ou “Dez/2027 (40h)”.</b></div>` : '';
+  body.innerHTML = `${quick}
+  <details class="card esc-par" id="ePar" ${f.parOpen ? 'open' : ''} style="margin-top:16px">
+    <summary>${ic('settings')} Ajustes avançados <span class="badge b-acc" style="margin-left:6px">${h(tipoTxt[par.modo])}</span><span class="badge">${h(par.atual)} → ${h(par.alvo)}</span><span class="chev">${ic('chevron')}</span></summary>
     <fieldset ${escEdita() ? '' : 'disabled'} style="border:0;padding:0;margin:0;min-width:0">
     ${escEdita() ? '' : `<div class="badge b-info" style="margin-top:12px">${ic('eye')} Só visualização: os parâmetros são definidos por quem tem acesso para ajustar</div>`}
     <div class="esc-grid">
@@ -4481,7 +4517,7 @@ function escSetor(l, sec, f) {
     </div>` : ''}
     ${par.modo === 'manual' && par.alvo === '5x2' ? `<div style="margin-top:14px"><div style="font-weight:700;font-size:13px;margin-bottom:8px">Funcionamento do setor e pessoas ao mesmo tempo</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">${hr('sem', 'Segunda a sexta')}${hr('sab', 'Sábado')}${hr('dom', 'Domingo')}</div>
-      <div class="faint" style="font-size:11.5px">Postos = pessoas que precisam estar trabalhando ao mesmo tempo. Cada turno cobre ${escDur(res.jornada || 8)} + 1h de intervalo; o sistema calcula quantos turnos o horário pede.</div></div>` : ''}
+      <div class="faint" style="font-size:11.5px">Postos = pessoas que precisam estar trabalhando ao mesmo tempo. Cada turno cobre ${escDur(res.jornada || 8)} + ${res.intervalo || 1}h de intervalo; o sistema calcula quantos turnos o horário pede.</div></div>` : ''}
     ${par.alvo === '12x36' || (par.atual === '12x36' && par.modo === 'manual') ? `<div class="esc-grid">
       <div class="field"><label>Postos 24h (diurno + noturno)</label><input class="input" type="number" min="0" id="p24" value="${h(res.p24 != null ? res.p24 : par.p24)}" ${par.modo === 'auto' ? 'disabled title="No automático vem do quadro; mude para Manual para editar"' : ''}></div>
       <div class="field"><label>Postos 12h (só diurno)</label><input class="input" type="number" min="0" id="p12" value="${h(res.p12 != null ? res.p12 : par.p12)}" ${par.modo === 'auto' ? 'disabled' : ''}></div>
@@ -4544,6 +4580,14 @@ function escSetor(l, sec, f) {
       <li>A escala do mês deve ser publicada antes do início do mês (CLT, art. 67, parágrafo único).</li>
     </ul></div>`;
   // eventos
+  if (escEdita() && $('.esc-quick')) {
+    const PRE = { 'seg-sex': [1, 1, 1, 1, 1, 0, 0], 'seg-sab': [1, 1, 1, 1, 1, 1, 0], todos: [1, 1, 1, 1, 1, 1, 1] };
+    $$('[data-pre]', body).forEach(b => b.onclick = () => set('abre', PRE[b.dataset.pre].slice()));
+    $$('#qAbre .chip').forEach(c => c.onclick = () => { const a = (par.abre || [1, 1, 1, 1, 1, 1, 1]).slice(), d = +c.dataset.d; a[d] = a[d] === 0 ? 1 : 0; if (a.filter(x => x !== 0).length < 1) return toast('O setor precisa funcionar ao menos 1 dia', true); set('abre', a); });
+    $$('#qIv button').forEach(b => b.onclick = () => set('intervalo', +b.dataset.v));
+    $('#qEnt').onchange = e => { if (e.target.value) set('entrada', e.target.value); };
+    if ($('#qCct')) $('#qCct').onchange = e => set('cct', e.target.checked);
+  }
   $('#ePar').ontoggle = e => { f.parOpen = e.target.open; saveF(); };
   if (escEdita()) $$('#pModo button').forEach(b => b.onclick = () => set('modo', b.dataset.v));
   $('#pAtual').onchange = e => { par.atual = e.target.value; if (e.target.value === '12x36') par.alvo = '12x36'; set('atual', par.atual); };

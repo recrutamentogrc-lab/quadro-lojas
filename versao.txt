@@ -1,1 +1,1 @@
-versao: base viva HCM + cotas por CNPJ + dashboard em cards 2026-12-01
+versao: simulador de escalas - configuracao rapida do setor (dias, intervalo, entrada) e domingo da loja 2026-12-04

@@ -4093,8 +4093,9 @@ function escParEnviar(chave, par) {
   S.escPar = S.escPar || {};
   if (par == null) delete S.escPar[chave]; else S.escPar[chave] = Object.assign({}, par, { _por: S.user.nome, _em: 'agora' });
   ls.set('grc_escParSrv', S.escPar);
-  const limpo = escSemMeta(par);
-  return api('escalaSet', { chave, par: limpo }, { silent: true }).then(j => { if (j && j.par && !j.otimista) { S.escPar[chave] = j.par; ls.set('grc_escParSrv', S.escPar); } })
+  const limpo = escSemMeta(par), sq = escParEnviar.sq || (escParEnviar.sq = {}), n = sq[chave] = (sq[chave] || 0) + 1;
+  // só aceita a resposta do servidor se não houve outra alteração depois (evita voltar ao valor antigo ao mexer rápido)
+  return api('escalaSet', { chave, par: limpo }, { silent: true }).then(j => { if (j && j.par && !j.otimista && sq[chave] === n) { S.escPar[chave] = j.par; ls.set('grc_escParSrv', S.escPar); } })
     .catch(e => { toast('Não foi possível salvar os parâmetros: ' + e.message, true); escParCarregar(true); });
 }
 function escParDef(l, setor) {

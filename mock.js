@@ -477,6 +477,12 @@
           if (action === 'almAcesso') return { ok: true, ids: A.acesso };
           if (action === 'setAlmAcesso') { A.acesso = p.ids || []; return { ok: true, ids: A.acesso }; }
         }
+        case 'epiList': { const E = window.__epi || (window.__epi = { itens: [], cat: [], f: {} }); return { ok: true, itens: clone(E.itens), cat: clone(E.cat) }; }
+        case 'epiGet': { const E = window.__epi || { f: {} }; return E.f[p.id] ? { ok: true, ficha: clone(E.f[p.id]) } : { ok: false, error: 'Ficha não encontrada.' }; }
+        case 'epiSalvar': { const E = window.__epi || (window.__epi = { itens: [], cat: [], f: {} }); const f = p.ficha, id = 'e' + Date.now(); E.f[id] = Object.assign({ id, por: me.nome, em: new Date().toISOString() }, f, { nome: f.nome.toUpperCase() }); E.itens.unshift({ id, nome: f.nome.toUpperCase(), funcao: f.funcao, setor: f.setor, loja: f.loja, data: f.data, itens: f.itens.map(x => x.qtd + 'x ' + x.epi + (x.ca ? ' (CA ' + x.ca + ')' : '')).join('; '), motivo: f.motivo, por: me.nome }); f.itens.forEach(x => E.cat.unshift({ epi: x.epi, ca: x.ca })); return { ok: true, id }; }
+        case 'epiExcluir': { const E = window.__epi; E.itens = E.itens.filter(x => x.id !== p.id); return { ok: true }; }
+        case 'epiAcesso': return { ok: true, ids: [] };
+        case 'setEpiAcesso': return { ok: true, ids: p.ids || [] };
         case 'pqApagar': window.__pqh = (window.__pqh || []).filter(x => x.id !== p.id); return { ok: true, lista: clone(window.__pqh) };
         case 'criarConvite': { window.__cv = window.__cv || []; const d = p.data; window.__cv.unshift({ codigo: 'demo' + Date.now().toString(36), loja: (d.lojas || [d.loja]).join(','), setores: d.setores || [], perfil: 'LEITOR', titulo: d.titulo || '', criadoPor: me.nome, criadoEm: br(today), validade: iso(new Date(Date.now() + (d.dias || 30) * 864e5)), usos: 0, maxUsos: d.maxUsos || 0, ativo: true }); return { ok: true, convites: clone(window.__cv) }; }
         case 'listConvites': return { ok: true, convites: clone(window.__cv || []) };

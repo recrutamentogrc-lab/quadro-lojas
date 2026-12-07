@@ -3564,6 +3564,7 @@ function updateShell() {
     ${navItem('/desligamentos', ic('door'), 'Desligamentos')}
     ${!isAdmin() && isRhTime() ? `<a class="nav" href="#" id="navNiver" title="Relatório de aniversariantes">${ic('calendar')}<span class="lbl">Aniversariantes (relatório)</span></a>` : ''}
     ${podeAlmoco() ? navItem('/almoco', ic('food'), 'Controle de almoço', '<span class="new">novo</span>') : ''}
+    ${podeEpi() ? navItem('/epi', ic('shield'), 'Fichas de EPI', '<span class="new">novo</span>') : ''}
     ${!isAdmin() && S.user.podeConvidar ? `<a class="nav" href="#" id="navConv" title="Links de convite">${ic('link')}<span class="lbl">Links de convite</span></a>` : ''}
     ${podePesq() ? `<div class="sb-label">Cargos e salários</div>${navItem('/tabela', ic('table'), 'Tabela salarial', '<span class="new">novo</span>')}${navItem('/pesquisa', ic('trend'), 'Pesquisa salarial')}` : ''}
     ${isAdmin() ? `<div class="sb-label">Administração</div><a class="nav" href="#" id="navNiver" title="Relatório de aniversariantes">${ic('calendar')}<span class="lbl">Aniversariantes (relatório)</span></a>${navItem('/aprovacoes', ic('check'), 'Aprovações', S.notif.pendentes ? `<span class="cnt hot">${S.notif.pendentes}</span><span class="badge-mini"></span>` : '')}${navItem('/admin', ic('shield'), 'Acessos e configurações')}${navItem('/historico', ic('history'), 'Histórico')}` : `<div class="sb-label">Solicitações</div>${navItem('/solicitacoes', ic('file'), 'Minhas solicitações', (S.data.pendentes || []).length ? `<span class="cnt">${S.data.pendentes.length}</span>` : '')}`}
@@ -5074,6 +5075,133 @@ function almCadastro(B, C, f) {
   const salvar = (p, btn) => run(btn || null, async () => { const j = await api('almPessoa', { pessoa: p }); C.pessoas = j.pessoas || C.pessoas; desenhar(); toast('Cadastro salvo'); });
   desenhar();
 }
+/* =====================================================================
+ * FICHAS DE ENTREGA DE EPI (NR-6) — assinatura com o dedo na tela
+ * ===================================================================== */
+const podeEpi = () => !!(S.user && (isAdmin() || S.user.podeEpi));
+const EPI_COMUNS = ['BOTA DE SEGURANÇA', 'BOTA DE PVC (BORRACHA)', 'LUVA DE MALHA DE AÇO', 'LUVA NITRÍLICA', 'LUVA DE VAQUETA', 'LUVA TÉRMICA', 'AVENTAL IMPERMEÁVEL', 'JAQUETA TÉRMICA (CÂMARA FRIA)', 'CALÇA TÉRMICA', 'TOUCA TÉRMICA / BALACLAVA', 'PROTETOR AURICULAR', 'ÓCULOS DE PROTEÇÃO', 'MÁSCARA PFF2', 'CAPACETE', 'CINTO DE SEGURANÇA', 'MANGOTE'];
+const EPI_MOTIVOS = ['Primeira entrega (admissão)', 'Troca por desgaste', 'Troca por dano', 'Perda / extravio', 'Mudança de função', 'Outro'];
+const EPI_DECL = 'Declaro, para todos os efeitos legais, que recebi gratuitamente os Equipamentos de Proteção Individual (EPI) relacionados nesta ficha, em perfeito estado de conservação e funcionamento, e que fui orientado(a) sobre o seu uso correto, guarda e conservação. Comprometo-me a usá-los apenas para a finalidade a que se destinam, a responsabilizar-me pela sua guarda e conservação, a comunicar ao empregador qualquer alteração que os torne impróprios para uso e a cumprir as determinações sobre o uso adequado, nos termos da NR-6 e do art. 158 da CLT. Estou ciente de que a recusa injustificada ao uso do EPI constitui ato faltoso.';
+let EPI_ = null;
+async function pgEpi() {
+  setTitle('Fichas de EPI', 'Entrega de equipamentos de proteção individual · NR-6');
+  const v = $('#view'), f = getF('epi');
+  v.innerHTML = `<div class="toolbar" style="margin-top:0">
+    <button class="btn primary" id="epNew">${ic('plus')} Nova entrega</button>
+    <input class="input" id="epQ" placeholder="Buscar colaborador, EPI ou setor" style="max-width:280px" value="${h(f.q || '')}">
+    <span class="spacer"></span>
+    <button class="btn" id="epX" title="Baixar lista">${ic('download')}</button>
+    ${isAdmin() ? `<button class="btn" id="epAc">${ic('shield')} Acessos</button>` : ''}
+  </div><div id="epB"><div class="sk" style="height:160px"></div></div>`;
+  $('#epNew').onclick = () => openEpiNova();
+  if ($('#epAc')) $('#epAc').onclick = () => openEpiAcesso();
+  const rt = S.rt;
+  const draw = () => {
+    const q = norm(f.q || ''), L = (EPI_ && EPI_.itens || []).filter(x => !q || norm([x.nome, x.setor, x.itens, x.loja].join(' ')).includes(q));
+    $('#epB').innerHTML = L.length ? `<div class="card" style="padding:0"><div class="alist">${L.map(x => `<a class="aitem" href="#" data-ep="${h(x.id)}" style="text-decoration:none;align-items:center"><div class="ai" style="background:var(--acc-bg);color:var(--accent)">${ic('shield')}</div><div style="flex:1;min-width:0"><b>${h(x.nome)}</b><span>${h(isoToBR(x.data))}${x.setor ? ' · ' + h(x.setor) : ''}${x.loja ? ' · ' + h(x.loja) : ''}<br>${h(x.itens)}</span></div><span class="faint" style="font-size:11.5px;white-space:nowrap">${h(x.por || '')}</span></a>`).join('')}</div></div>` : `<div class="card empty">${ic('shield')}<div>${q ? 'Nada encontrado.' : 'Nenhuma ficha de EPI ainda. Toque em “Nova entrega”.'}</div></div>`;
+    $$('[data-ep]').forEach(a => a.onclick = e => { e.preventDefault(); openEpiVer(a.dataset.ep); });
+  };
+  $('#epQ').oninput = e => { f.q = e.target.value; saveF(); draw(); };
+  $('#epX').onclick = () => exportCSV('fichas_epi', ['DATA', 'COLABORADOR', 'FUNÇÃO', 'SETOR', 'LOJA', 'EPIs', 'MOTIVO', 'REGISTRADO POR'], (EPI_ && EPI_.itens || []).map(x => [isoToBR(x.data), x.nome, x.funcao, x.setor, x.loja, x.itens, x.motivo, x.por]));
+  if (EPI_) draw();
+  try { EPI_ = await api('epiList', {}, { silent: true }); if (rt !== S.rt) return; draw(); } catch (e) { if ($('#epB')) $('#epB').innerHTML = `<div class="card empty">${h(e.message)}</div>`; }
+}
+// quadro de assinatura: desenha com o dedo/caneta/mouse e devolve PNG
+function epiAssinatura_(cv) {
+  const g = cv.getContext('2d'); let des = false, tracos = 0, ult = null;
+  const ajusta = () => { const r = cv.getBoundingClientRect(), dpr = Math.max(1, window.devicePixelRatio || 1); cv.width = r.width * dpr; cv.height = r.height * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#0b1f4d'; tracos = 0; };
+  const pt = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  cv.style.touchAction = 'none';
+  cv.onpointerdown = e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); des = true; ult = pt(e); g.beginPath(); g.moveTo(ult.x, ult.y); g.lineTo(ult.x + .1, ult.y + .1); g.stroke(); tracos++; };
+  cv.onpointermove = e => { if (!des) return; const p = pt(e); g.beginPath(); g.moveTo(ult.x, ult.y); g.lineTo(p.x, p.y); g.stroke(); ult = p; };
+  cv.onpointerup = cv.onpointercancel = () => { des = false; };
+  setTimeout(ajusta, 30);
+  return { limpar: ajusta, vazio: () => tracos === 0, png: () => { const o = document.createElement('canvas'), W = 600, H = Math.round(600 * cv.height / cv.width); o.width = W; o.height = H; const q = o.getContext('2d'); q.fillStyle = '#fff'; q.fillRect(0, 0, W, H); q.drawImage(cv, 0, 0, W, H); return o.toDataURL('image/png'); } };
+}
+function openEpiNova() {
+  const pessoas = S.all.filter(r => r.nome).map(r => ({ nome: r.nome, funcao: r.funcao, setor: r.setor, loja: LOJA_NOMES[r.loja] || r.loja }));
+  const cat = uniq(((EPI_ && EPI_.cat) || []).map(c => c.epi).concat(EPI_COMUNS));
+  const caDe = epi => { const c = ((EPI_ && EPI_.cat) || []).find(x => norm(x.epi) === norm(epi)); return c ? c.ca : ''; };
+  const linha = () => `<div class="ep-it"><input class="input" data-k="epi" list="dlEpi" placeholder="EPI"><input class="input" data-k="ca" placeholder="CA" inputmode="numeric"><input class="input" data-k="qtd" type="number" min="1" value="1"><button class="btn icon ghost" data-rm title="Remover">${ic('x')}</button></div>`;
+  let ass = null;
+  modal({
+    title: 'Ficha de entrega de EPI', icon: 'shield', wide: true,
+    body: `<style>.ep-it{display:grid;grid-template-columns:1fr 110px 70px 38px;gap:8px;margin-bottom:8px}.ep-sig{width:100%;height:190px;border:2px dashed var(--border2);border-radius:14px;background:#fff;display:block}@media(max-width:600px){.ep-it{grid-template-columns:1fr 90px 56px 34px}}</style>
+      <div class="row2"><div class="field"><label>Colaborador</label><input class="input" id="epN" list="dlEpP" placeholder="Nome completo" autocomplete="off"><datalist id="dlEpP">${pessoas.map(p => `<option value="${h(p.nome)}">${h(p.funcao)} · ${h(p.loja)}</option>`).join('')}</datalist></div>
+      <div class="field"><label>Data da entrega</label><input class="input" id="epD" type="date" value="${todayISO()}"></div></div>
+      <div class="row3"><div class="field"><label>Função</label><input class="input" id="epF"></div><div class="field"><label>Setor</label><input class="input" id="epS"></div><div class="field"><label>Loja</label><input class="input" id="epL"></div></div>
+      <div class="field"><label>EPIs entregues</label><div class="faint" style="font-size:11.5px;margin-bottom:6px">EPI · CA (certificado de aprovação) · quantidade</div><div id="epIt">${linha()}</div><datalist id="dlEpi">${cat.map(x => `<option value="${h(x)}">`).join('')}</datalist><button class="btn sm" id="epAdd">${ic('plus')} Adicionar EPI</button></div>
+      <div class="row2"><div class="field"><label>Motivo</label><select class="input" id="epM">${EPI_MOTIVOS.map(x => `<option>${x}</option>`).join('')}</select></div><div class="field"><label>Observação</label><input class="input" id="epO" placeholder="Opcional"></div></div>
+      <div class="card" style="background:var(--surface2);font-size:12.5px;line-height:1.55;padding:12px 14px">${h(EPI_DECL)}</div>
+      <div class="field mt"><label style="display:flex;justify-content:space-between;align-items:center">Assinatura do colaborador <button class="btn sm ghost" id="epLimpa">${ic('eraser')} Limpar</button></label><canvas class="ep-sig" id="epSig"></canvas><div class="faint" style="font-size:11.5px;margin-top:4px">O colaborador assina com o dedo dentro do quadro.</div></div>`,
+    foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="epOk">${ic('check')} Salvar ficha</button>`,
+    onMount: m => {
+      ass = epiAssinatura_($('#epSig', m.el));
+      $('#epLimpa', m.el).onclick = () => ass.limpar();
+      const bindIt = () => $$('.ep-it', m.el).forEach(r => { $('[data-rm]', r).onclick = () => { if ($$('.ep-it', m.el).length > 1) r.remove(); }; const e = $('[data-k=epi]', r); e.onchange = () => { const ca = $('[data-k=ca]', r); if (!ca.value) ca.value = caDe(e.value); }; });
+      $('#epAdd', m.el).onclick = () => { $('#epIt', m.el).insertAdjacentHTML('beforeend', linha()); bindIt(); };
+      bindIt();
+      $('#epN', m.el).onchange = () => { const p = pessoas.find(x => norm(x.nome) === norm($('#epN', m.el).value)); if (p) { $('#epF', m.el).value = p.funcao || ''; $('#epS', m.el).value = p.setor || ''; $('#epL', m.el).value = p.loja || ''; } };
+      $('#epOk', m.el).onclick = e => run(e.currentTarget, async () => {
+        const itens = $$('.ep-it', m.el).map(r => ({ epi: $('[data-k=epi]', r).value.trim().toUpperCase(), ca: $('[data-k=ca]', r).value.trim(), qtd: +$('[data-k=qtd]', r).value || 1 })).filter(x => x.epi);
+        if (!$('#epN', m.el).value.trim()) throw new Error('Informe o colaborador');
+        if (!itens.length) throw new Error('Informe ao menos um EPI');
+        if (ass.vazio()) throw new Error('Falta a assinatura do colaborador');
+        const ficha = { nome: $('#epN', m.el).value.trim(), data: $('#epD', m.el).value, funcao: $('#epF', m.el).value.trim(), setor: $('#epS', m.el).value.trim(), loja: $('#epL', m.el).value.trim(), itens, motivo: $('#epM', m.el).value, obs: $('#epO', m.el).value.trim(), assinatura: ass.png() };
+        await api('epiSalvar', { ficha });
+        m.close(); toast('Ficha de EPI salva'); EPI_ = null; if (/^#\/epi/.test(location.hash)) route(true);
+      });
+    }
+  });
+}
+async function openEpiVer(id) {
+  let f;
+  try { f = (await api('epiGet', { id })).ficha; } catch (e) { return toast(e.message, true); }
+  modal({
+    title: 'Ficha de EPI · ' + h(String(f.nome).split(' ').slice(0, 3).join(' ')), icon: 'shield', wide: true,
+    body: `<div class="muted" style="font-size:13px;line-height:1.7">Colaborador: <b style="color:var(--text)">${h(f.nome)}</b><br>Função: ${h(f.funcao || '—')} · Setor: ${h(f.setor || '—')} · Loja: ${h(f.loja || '—')}<br>Data da entrega: <b style="color:var(--text)">${h(isoToBR(f.data))}</b> · Motivo: ${h(f.motivo || '—')}${f.obs ? '<br>Observação: ' + h(f.obs) : ''}</div>
+      <div class="tbl-wrap mt"><table class="tbl"><thead><tr><th>EPI</th><th>CA</th><th>Qtd.</th></tr></thead><tbody>${f.itens.map(x => `<tr><td>${h(x.epi)}</td><td>${h(x.ca || '—')}</td><td>${h(x.qtd)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="mt" style="text-align:center"><img src="${h(f.assinatura)}" alt="Assinatura" style="max-width:100%;width:360px;background:#fff;border-radius:10px;border:1px solid var(--border)"><div class="faint" style="font-size:12px">Assinatura de ${h(f.nome)} · registrada por ${h(f.por || '')}</div></div>`,
+    foot: `${isAdmin() ? `<button class="btn danger" id="evDel" style="margin-right:auto">${ic('trash')} Excluir</button>` : ''}<button class="btn" data-close>Fechar</button><button class="btn primary" id="evPr">${ic('file')} Imprimir / PDF</button>`,
+    onMount: m => {
+      $('#evPr', m.el).onclick = () => epiImprimir_(f);
+      if ($('#evDel', m.el)) $('#evDel', m.el).onclick = async () => { if (!await confirmBox('Excluir esta ficha de EPI da lista?', 'Excluir', true)) return; await run(null, () => api('epiExcluir', { id: f.id })); m.close(); toast('Ficha excluída'); EPI_ = null; route(true); };
+    }
+  });
+}
+function epiImprimir_(f) {
+  const w = window.open('', '_blank'); if (!w) return toast('Permita pop-ups para imprimir', true);
+  const emp = cfgv('empresa', CFG.EMPRESA || 'Grupo R Center');
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha de EPI - ${h(f.nome)}</title><style>body{font-family:Arial,sans-serif;color:#111;margin:28px;font-size:13px}h1{font-size:18px;margin:0 0 2px}h2{font-size:13px;font-weight:normal;margin:0 0 16px;color:#444}table{width:100%;border-collapse:collapse;margin:12px 0}td,th{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#eee}.g{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin-bottom:8px}.d{font-size:12px;line-height:1.5;text-align:justify;margin:14px 0}.s{text-align:center;margin-top:18px}.s img{width:320px;max-width:100%;border-bottom:1px solid #111}@media print{body{margin:14mm}}</style></head><body>
+    <h1>Ficha de Controle de Entrega de EPI</h1><h2>${h(emp)} · NR-6</h2>
+    <div class="g"><div><b>Colaborador:</b> ${h(f.nome)}</div><div><b>Data da entrega:</b> ${h(isoToBR(f.data))}</div><div><b>Função:</b> ${h(f.funcao || '')}</div><div><b>Setor:</b> ${h(f.setor || '')}</div><div><b>Loja:</b> ${h(f.loja || '')}</div><div><b>Motivo:</b> ${h(f.motivo || '')}</div></div>
+    <table><thead><tr><th>EPI</th><th>CA</th><th>Quantidade</th></tr></thead><tbody>${f.itens.map(x => `<tr><td>${h(x.epi)}</td><td>${h(x.ca || '')}</td><td>${h(x.qtd)}</td></tr>`).join('')}</tbody></table>
+    ${f.obs ? `<div><b>Observação:</b> ${h(f.obs)}</div>` : ''}
+    <div class="d">${h(EPI_DECL)}</div>
+    <div class="s"><img src="${f.assinatura}" alt="Assinatura"><div>${h(f.nome)}</div><div style="font-size:11px;color:#555">Assinatura eletrônica coletada em ${h(new Date(f.em).toLocaleString('pt-BR'))} · registrada por ${h(f.por || '')}</div></div>
+    <script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`);
+  w.document.close();
+}
+function openEpiAcesso() {
+  modal({
+    title: 'Acesso às fichas de EPI', icon: 'shield',
+    body: `<p class="muted" style="margin-top:0">Administradores sempre têm acesso. Marque quem mais pode registrar e ver as fichas (ex.: técnico de segurança, líderes).</p><div id="epAcL"><div class="sk" style="height:80px"></div></div>`,
+    foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="epAcOk">Salvar</button>`,
+    onMount: async m => {
+      const el = $('#epAcL', m.el);
+      try {
+        const us = (usersCache_() || await usersBuscar_()).filter(u => u.perfil !== 'ADMIN' && u.ativo);
+        const ids = (await api('epiAcesso', {}, { silent: true })).ids || [];
+        if (!$('#epAcL', m.el)) return;
+        el.innerHTML = us.length ? chipPicker('epac', us.map(u => u.id), ids.join(', ')) : '<span class="muted">Nenhum usuário sem perfil de administrador.</span>';
+        bindPickers(el);
+        $$('[data-picker=epac] .chip', el).forEach(c => { const u = us.find(x => x.id === c.dataset.v); c.textContent = u ? u.nome + (u.cargo ? ' · ' + u.cargo : '') : c.dataset.v; });
+      } catch (e) { el.innerHTML = `<span class="muted">${h(e.message)}</span>`; }
+      $('#epAcOk', m.el).onclick = ev => run(ev.currentTarget, async () => { await api('setEpiAcesso', { ids: splitMulti(pickVal(el, 'epac')) }); m.close(); toast('Acesso salvo. A pessoa vê o módulo ao entrar de novo ou atualizar a página.'); });
+    }
+  });
+}
+
 function openAlmAcesso() {
   modal({
     title: 'Acesso ao Controle de almoço', icon: 'shield',
@@ -5115,6 +5243,7 @@ function route(keep) {
     else if (page === 'perfil') pgPerfil();
     else if (page === 'desligamentos') pgDesl();
     else if (page === 'almoco' && podeAlmoco()) pgAlmoco(arg);
+    else if (page === 'epi' && podeEpi()) pgEpi();
     else if (page === 'mobilidade' && temMob()) pgMob();
     else if (page === 'escalas' && podeEscala()) pgEscala();
     else if (page === 'pesquisa' && podePesq()) pgPesq();

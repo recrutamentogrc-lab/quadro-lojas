@@ -1,1 +1,1 @@
-versao: ficha de EPI com CNPJ completo, razao social e data de admissao do Bizneo 2026-12-07
+versao: aba Departamento Pessoal (pedidos de desligamento, admissao, mudanca de funcao e treinamentos da Central) 2026-12-07

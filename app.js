@@ -3564,8 +3564,9 @@ function updateShell() {
     ${podeTestes() ? navItem('/testes', ic('check'), 'Testes', testesNovos() ? `<span class="cnt hot">${testesNovos()}</span>` : '<span class="new">novo</span>') : ''}
     ${temMob() ? navItem('/mobilidade', ic('car'), 'Mobilidade') : ''}
     ${!isAdmin() && S.user.podeConvidar ? `<a class="nav" href="#" id="navConv" title="Links de convite">${ic('link')}<span class="lbl">Links de convite</span></a>` : ''}
-    ${podeEscala() || podeAlmoco() || podeEpi() ? `<div class="sb-label">Rotinas</div>` : ''}
-    ${podeEscala() ? navItem('/escalas', ic('calendar'), 'Simulador de escalas', '<span class="new">5x2</span>') : ''}
+    ${podeDp() || podeEscala() || podeAlmoco() || podeEpi() ? `<div class="sb-label">Departamento Pessoal</div>` : ''}
+    ${podeDp() ? navItem('/dp/deslig', ic('door'), 'Pedidos de desligamento', '<span class="new">novo</span>') + navItem('/dp/adm', ic('userplus'), 'Pedidos de admissão') + navItem('/dp/mud', ic('swap'), 'Mudança de função') + navItem('/dp/trein', ic('grad'), 'Treinamentos') : ''}
+    ${podeEscala() ? navItem('/escalas', ic('calendar'), 'Escala 5x2', '<span class="new">5x2</span>') : ''}
     ${podeAlmoco() ? navItem('/almoco', ic('food'), 'Controle de almoço') : ''}
     ${podeEpi() ? navItem('/epi', ic('shield'), 'Fichas de EPI', '<span class="new">novo</span>') : ''}
     ${podePesq() ? `<div class="sb-label">Cargos e salários</div>${navItem('/tabela', ic('table'), 'Tabela salarial', '<span class="new">novo</span>')}${navItem('/pesquisa', ic('trend'), 'Pesquisa salarial')}` : ''}
@@ -5300,6 +5301,263 @@ function openAlmAcesso() {
   });
 }
 
+/* ================= DEPARTAMENTO PESSOAL (mesma base da Central de Movimentações de Pessoal) ================= */
+const podeDp = () => !!(S.user && (isAdmin() || isDP() || S.user.perfil === 'RECRUTADOR'));
+const podeDpExcluir = () => !!(S.user && (isAdmin() || isDP()));
+let DP_ = null, DP_EM = 0;
+const DP_LOJAS = ['Matriz', 'Messejana', 'Eusébio', 'Torra'];
+const DP_RESP = ['Aleff Palacio', 'Andreza Rocha', 'Raquel Vieira', 'Gustavo Vitor', 'Juliana Nobrega', 'Luis Guilherme', 'Guilherme Lobo'];
+const DP_CONTRATOS = ['CLT Efetivo', 'CLT Parcial', 'Estagiário', 'Jovem Aprendiz'];
+const DP_TIPOS_DESL = ['Desligamento sem justa causa', 'Desligamento com justa causa', 'Desligamento por término de contrato', 'Quebra de contrato pelo colaborador', 'Quebra de contrato pela empresa', 'Pedido de demissão'];
+const DP_SEM_ASO = ['Quebra de contrato pelo colaborador', 'Quebra de contrato pela empresa', 'Desligamento por término de contrato'];
+const DP_CAMISAS = ['Gola careca azul (Base)', 'Gola careca branca (Base)', 'Polo azul (Encarregados)', 'Polo branca (Encarregados)', 'Polo preta (Prevenção de Perdas)', 'Polo GRC (Administrativo)', 'Polo R Center (Gerência de loja)'];
+const DP_TAM_CAMISA = ['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG'], DP_TAM_CALCA = ['P', 'M', 'G', 'XG', 'XXG', 'XXXG'], DP_CALCADO = ['33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46'];
+const DP_EPIS = [['Bota bico de aço branca', DP_CALCADO], ['Bota bico de aço preta', DP_CALCADO], ['Sapato Softworks', DP_CALCADO], ['Bota PVC branca', DP_CALCADO], ['Luva de malha de aço', ['P', 'M', 'G']], ['Protetor auricular', null], ['Cinto de segurança com talabarte', null], ['Óculos de proteção', null], ['Avental térmico', null], ['Avental de vinil', null]];
+const DP_NA = 'Não se aplica';
+const DP_STEPS = {
+  deslig: [
+    { k: 'asoAgendado', l: 'Agendamento do ASO demissional', dk: 'dataAsoAgendado', dt: 'date', dp: 'Data agendada: ', hide: DP_SEM_ASO },
+    { k: 'asoFeito', l: 'Colaborador realizou o ASO demissional', hide: DP_SEM_ASO },
+    { k: 'docSolicitada', l: 'Solicitação de documentação enviada à contabilidade' },
+    { k: 'docEnviada', l: 'Contabilidade enviou os documentos' },
+    { k: 'homologacaoAgendada', l: 'Agendamento da homologação realizado', dk: 'dataHomologacao', dt: 'datetime-local', dp: 'Atendimento: ' },
+    { k: 'valeAlimentacao', l: 'Vale alimentação', vk: 'valorValeAlimentacao' },
+    { k: 'comprasUze', l: 'Compras Uze', vk: 'valorComprasUze' },
+    { k: 'vales', l: 'Vales', vk: 'valorVales' },
+    { k: 'desligamentoInstituicao', l: 'Desligamento na instituição', only: ['Estagiário', 'Jovem Aprendiz'] }],
+  adm: [
+    { k: 'asoAdmissional', l: 'ASO admissional e complementares (se houver)' }, { k: 'documentacaoLink', l: 'Documentação link OK' }, { k: 'cadastroBizneo', l: 'Cadastro Bizneo' },
+    { k: 'cadastroConsinco', l: 'Cadastro Consinco' }, { k: 'somapay', l: 'Somapay' }, { k: 'flash', l: 'Flash' }, { k: 'fortesConecta', l: 'Fortes Conecta' },
+    { k: 'envioNibo', l: 'Envio de informações Nibo' }, { k: 'painelRH', l: 'Painel RH' }, { k: 'escalas', l: 'Escalas' },
+    { k: 'matriculaESocialSGG', l: 'Após chegar documentação da contabilidade, colocar matrícula do e-Social no SGG' }, { k: 'documentacaoAssinada', l: 'Documentação assinada pelo colaborador' }],
+  mud: [
+    { k: 'comunicadoColaborador', l: 'Colaborador comunicado sobre a mudança de função' }, { k: 'ajusteSistemas', l: 'Ajuste de cargo/salário nos sistemas (Consinco/Bizneo/Folha)' },
+    { k: 'acompanhamentoPeriodo', l: 'Acompanhamento do período de experiência realizado' }, { k: 'avaliacaoFinal', l: 'Avaliação de desempenho ao final dos 90 dias registrada' },
+    { k: 'definicaoFinal', l: 'Definição final comunicada (efetivado no novo cargo ou retorno ao cargo anterior)' }],
+  trein: []
+};
+const DP_ABAS = { deslig: ['Desligamentos', 'door'], adm: ['Admissões', 'userplus'], mud: ['Mudança de função', 'swap'], trein: ['Treinamentos', 'grad'] };
+const dpIso = d => d ? isoD(d) : '';
+const dpAdd = (iso, n) => { const d = parseISO(String(iso || '').slice(0, 10)); if (!d) return ''; d.setDate(d.getDate() + n); return isoD(d); };
+const dpBR = s => { const t = String(s || ''); if (!t) return '—'; const d = parseISO(t.slice(0, 10)); return d ? d.toLocaleDateString('pt-BR') + (t.length > 10 && /T\d\d:\d\d/.test(t) ? ' às ' + t.slice(11, 16) : '') : t; };
+const dpMoeda = v => { const n = Number(String(v || '').replace(/\./g, '').replace(',', '.')); return v === '' || v == null || isNaN(n) ? '' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
+const dpLojaNome = k => { const n = LOJA_NOMES[k] || k || ''; return /TORRA/.test(norm(n)) ? 'Torra' : /EUSEBIO/.test(norm(n)) ? 'Eusébio' : n; };
+const dpEfetiva = r => (r.houveAviso && r.dataUltimoAviso) ? r.dataUltimoAviso : r.dataDesligamento;
+const dpPrazo = r => r.prazoPagamento || dpAdd(dpEfetiva(r), 10);
+function dpSteps(tipo, r) { return (DP_STEPS[tipo] || []).filter(s => !(s.hide && s.hide.includes(r.tipo)) && !(s.only && !s.only.includes(r.contrato))); }
+function dpStatus(tipo, r) {
+  if (tipo === 'trein') return r.status === 'encerrado' ? 'concluido' : 'andamento';
+  const st = dpSteps(tipo, r), ck = r.checklist || {}, n = st.filter(s => ck[s.k]).length;
+  return { n, tot: st.length, st: !n ? 'pendente' : n >= st.length ? 'concluido' : 'andamento' };
+}
+const DP_ST_LBL = { pendente: ['Pendente', 'b-bad'], andamento: ['Em andamento', 'b-warn'], concluido: ['Concluído', 'b-ok'] };
+const dpDataRef = (tipo, r) => tipo === 'deslig' ? r.dataDesligamento : tipo === 'adm' ? r.dataAdmissao : tipo === 'mud' ? r.dataInicio : r.data;
+async function dpCarregar(forcar) {
+  if (!forcar && DP_ && Date.now() - DP_EM < 120000) return DP_;
+  DP_ = await api('dpListar', {}, { silent: true }); DP_EM = Date.now(); return DP_;
+}
+// admissão da Central ligada a uma contratação do Quadro (enviada pelo botão "Enviar ao DP")
+const dpAdmDaContr = row => DP_ && DP_.dados ? DP_.dados.adm.find(a => String(a.quadroRow || '') === String(row)) : null;
+
+async function pgDp(aba) {
+  if (!DP_ABAS[aba]) aba = 'deslig';
+  const f = getF('dp_' + aba); f.st = f.st || ''; f.loja = f.loja || ''; f.q = f.q || ''; f.mes = f.mes || '';
+  setTitle('Departamento Pessoal', 'Pedidos de admissão, desligamento, mudança de função e treinamentos · mesma base da Central do DP');
+  const v = $('#view'), rt = S.rt;
+  v.innerHTML = `<div class="chips" id="dpAbas" style="margin-bottom:12px">${Object.entries(DP_ABAS).map(([k, x]) => `<a class="chip ${k === aba ? 'on' : ''}" href="#/dp/${k}">${ic(x[1])} ${x[0]}</a>`).join('')}</div>
+    <div id="dpB"><div class="sk" style="height:220px"></div></div>`;
+  let D;
+  try { D = await dpCarregar(); } catch (e) { if (rt === S.rt) $('#dpB').innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
+  if (rt !== S.rt) return;
+  const todos = (D.dados[aba] || []).slice().sort((a, b) => String(dpDataRef(aba, b) || b.criadoEm || '').localeCompare(String(dpDataRef(aba, a) || a.criadoEm || '')));
+  const meses = uniq(todos.map(r => String(dpDataRef(aba, r) || '').slice(0, 7)).filter(Boolean)).sort().reverse();
+  const hoje = todayISO();
+  const draw = () => {
+    const q = norm(f.q);
+    const L = todos.filter(r => {
+      const s = aba === 'trein' ? dpStatus(aba, r) : dpStatus(aba, r).st;
+      if (f.st && s !== f.st) return false;
+      if (f.loja && r.loja !== f.loja) return false;
+      if (f.mes && String(dpDataRef(aba, r) || '').slice(0, 7) !== f.mes) return false;
+      if (q && !norm([r.nome, r.cargo, r.setor, r.loja, r.tipo, r.contrato, r.tema, r.instrutor, r.cargoAtual, r.cargoTeste, r.responsavel].join(' ')).includes(q)) return false;
+      return true;
+    });
+    const cnt = { pendente: 0, andamento: 0, concluido: 0 }; todos.forEach(r => { const s = aba === 'trein' ? dpStatus(aba, r) : dpStatus(aba, r).st; cnt[s] = (cnt[s] || 0) + 1; });
+    const vencendo = aba === 'deslig' ? todos.filter(r => dpStatus(aba, r).st !== 'concluido' && dpPrazo(r) && dpPrazo(r) <= dpAdd(hoje, 3)).length : 0;
+    $('#dpB').innerHTML = `
+      <div class="toolbar" style="margin-top:0">
+        <button class="btn primary" id="dpNovo">${ic('plus')} ${aba === 'deslig' ? 'Registrar desligamento' : aba === 'adm' ? 'Registrar admissão' : aba === 'mud' ? 'Registrar mudança de função' : 'Novo treinamento'}</button>
+        <input class="input" id="dpQ" placeholder="Buscar nome, cargo, loja…" value="${h(f.q)}" style="max-width:240px">
+        <select class="input" id="dpLoja" style="max-width:150px"><option value="">Todas as lojas</option>${DP_LOJAS.map(l => `<option ${f.loja === l ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <select class="input" id="dpMes" style="max-width:170px"><option value="">Todos os meses</option>${meses.map(m => `<option value="${m}" ${f.mes === m ? 'selected' : ''}>${['', 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][+m.slice(5)]}/${m.slice(0, 4)}</option>`).join('')}</select>
+        <span class="spacer"></span>
+        <button class="btn" id="dpAt" title="Atualizar">${ic('refresh')}</button><button class="btn" id="dpX" title="Exportar">${ic('download')}</button>
+      </div>
+      ${aba === 'trein' ? '' : `<div class="chips" id="dpSt" style="margin:10px 0"><span class="chip ${!f.st ? 'on' : ''}" data-s="">Todos <span class="n">${todos.length}</span></span>${Object.entries(DP_ST_LBL).map(([k, x]) => `<span class="chip ${f.st === k ? 'on' : ''}" data-s="${k}">${x[0]} <span class="n">${cnt[k] || 0}</span></span>`).join('')}${vencendo ? `<span class="badge b-bad" style="margin-left:6px">${ic('alert')} ${vencendo} com prazo de pagamento em até 3 dias</span>` : ''}</div>`}
+      <div class="dp-list">${L.length ? L.map(r => dpCard(aba, r)).join('') : `<div class="card empty">Nenhum registro${f.st || f.loja || f.mes || f.q ? ' com esses filtros' : ''}.</div>`}</div>`;
+    $('#dpNovo').onclick = () => dpForm(aba, null);
+    $('#dpQ').oninput = e => { f.q = e.target.value; saveF(); const p = e.target.selectionStart; draw(); const i = $('#dpQ'); i.focus(); i.setSelectionRange(p, p); };
+    $('#dpLoja').onchange = e => { f.loja = e.target.value; saveF(); draw(); };
+    $('#dpMes').onchange = e => { f.mes = e.target.value; saveF(); draw(); };
+    $$('#dpSt .chip').forEach(c => c.onclick = () => { f.st = c.dataset.s; saveF(); draw(); });
+    $('#dpAt').onclick = e => run(e.currentTarget, async () => { await dpCarregar(true); route(true); });
+    $('#dpX').onclick = () => dpExport(aba, L);
+    $$('.dp-card [data-tg]').forEach(b => b.onclick = () => b.closest('.dp-card').classList.toggle('aberto'));
+    $$('.dp-card [data-ed]').forEach(b => b.onclick = () => dpForm(aba, todos.find(r => r._key === b.dataset.ed)));
+    $$('.dp-card [data-del]').forEach(b => b.onclick = () => dpExcluir(aba, todos.find(r => r._key === b.dataset.del)));
+    $$('.dp-card [data-pres]').forEach(b => b.onclick = () => dpPresencas(todos.find(r => r._key === b.dataset.pres)));
+    $$('.dp-card [data-copia]').forEach(b => b.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(b.dataset.copia); toast('Link de presença copiado'); });
+    $$('.dp-card input[data-ck]').forEach(i => i.onchange = () => dpMarca(aba, todos.find(r => r._key === i.closest('.dp-card').dataset.k), i));
+    $$('.dp-card input[data-campo]').forEach(i => i.onchange = () => dpCampo(aba, todos.find(r => r._key === i.closest('.dp-card').dataset.k), i));
+  };
+  draw();
+}
+function dpCard(aba, r) {
+  const k = h(r._key);
+  if (aba === 'trein') {
+    const link = DP_ && DP_.centralUrl ? DP_.centralUrl + '?t=' + encodeURIComponent(r.id) : '';
+    return `<div class="card dp-card" data-k="${k}"><div class="dp-h" data-tg><div class="ai" style="background:var(--acc-bg);color:var(--accent)">${ic('grad')}</div><div style="flex:1;min-width:0"><b>${h(r.tema || 'Treinamento')}</b><span class="muted">${dpBR(r.data)}${r.horario ? ' · ' + h(r.horario) : ''} · ${h(r.loja || '')}${r.instrutor ? ' · ' + h(r.instrutor) : ''}</span></div><span class="badge ${r.status === 'encerrado' ? 'b-ok' : 'b-warn'}">${r.status === 'encerrado' ? 'Encerrado' : 'Aberto'}</span><span class="badge">${r._presencas || 0} presença(s)</span></div>
+      <div class="dp-d"><div style="display:flex;gap:8px;flex-wrap:wrap">${link ? `<a class="btn sm" href="${h(link)}" target="_blank" rel="noopener">${ic('link')} Abrir registro de presença</a><button class="btn sm" data-copia="${h(link)}">${ic('copy')} Copiar link</button>` : ''}<button class="btn sm" data-pres="${k}">${ic('users')} Ver presenças</button><button class="btn sm" data-ed="${k}">${ic('edit')} Editar</button>${podeDpExcluir() ? `<button class="btn sm danger" data-del="${k}">${ic('trash')} Excluir</button>` : ''}</div></div></div>`;
+  }
+  const s = dpStatus(aba, r), lb = DP_ST_LBL[s.st], ck = r.checklist || {}, pc = s.tot ? Math.round(s.n / s.tot * 100) : 0;
+  const sub = aba === 'deslig' ? [r.cargo, r.setor, r.loja].filter(Boolean).join(' · ') : aba === 'adm' ? [r.cargo, r.loja, r.contrato].filter(Boolean).join(' · ') : [r.cargoAtual + ' → ' + r.cargoTeste, r.setor, r.loja].filter(Boolean).join(' · ');
+  const linha2 = aba === 'deslig' ? `${h(r.tipo || '')} · ${dpBR(r.dataDesligamento)}${r.houveAviso ? ' · aviso até ' + dpBR(r.dataUltimoAviso) : ''}` : aba === 'adm' ? `Admissão ${dpBR(r.dataAdmissao)}${r.origem === 'Quadro de Lojas' ? ' · <span class="badge b-info" style="font-size:10.5px">veio do Quadro</span>' : ''}` : `Início ${dpBR(r.dataInicio)} · fim dos 90 dias ${dpBR(r.dataFim90 || dpAdd(r.dataInicio, 90))}`;
+  const prazo = aba === 'deslig' ? dpPrazo(r) : '';
+  const venc = prazo && s.st !== 'concluido' && prazo <= dpAdd(todayISO(), 3);
+  const steps = dpSteps(aba, r).map(st => `<label class="dp-st ${ck[st.k] ? 'ok' : ''}"><input type="checkbox" data-ck="${st.k}" ${ck[st.k] ? 'checked' : ''}><span>${h(st.l)}${st.dk && ck[st.dk] ? `<small>${h(st.dp || '')}${dpBR(ck[st.dk])}</small>` : ''}${st.vk && ck[st.vk] !== undefined && ck[st.vk] !== '' ? `<small>${dpMoeda(ck[st.vk])}</small>` : ''}</span>${st.dk ? `<input class="input" type="${st.dt}" data-campo="${st.dk}" value="${h(String(ck[st.dk] || '').slice(0, st.dt === 'date' ? 10 : 16))}" title="${h(st.dp || 'Data')}">` : ''}${st.vk ? `<input class="input" inputmode="decimal" data-campo="${st.vk}" value="${h(ck[st.vk] == null ? '' : ck[st.vk])}" placeholder="R$ valor" style="max-width:110px">` : ''}</label>`).join('');
+  const anexos = r.anexos ? Object.entries({ cartaPedido: 'Carta de pedido de demissão', cartaDispensa: 'Carta de dispensa do aviso' }).filter(([x]) => r.anexos[x] && r.anexos[x].url).map(([x, t]) => `<a class="btn sm" href="${h(r.anexos[x].url)}" target="_blank" rel="noopener">${ic('file')} ${t}</a>`).join('') : '';
+  const epis = aba === 'adm' ? [r.tipoCamisa ? `Camisa: ${h(r.tipoCamisa)} ${h(r.tamanhoCamisa || '')}` : '', r.tamanhoCalca && r.tamanhoCalca !== DP_NA ? `Calça: ${h(r.tamanhoCalca)}` : '', (Array.isArray(r.epis) ? r.epis : []).map(e => h(e.tipo + (e.tamanho ? ' ' + e.tamanho : ''))).join(', ')].filter(Boolean).join(' · ') : '';
+  return `<div class="card dp-card" data-k="${k}">
+    <div class="dp-h" data-tg>${avatar(r.nome, '', 'sm soft')}<div style="flex:1;min-width:0"><b>${h(r.nome || '')}</b><span class="muted">${h(sub)}</span><span class="muted" style="display:block;font-size:12px">${linha2}</span></div>
+      <div class="dp-r"><span class="badge ${lb[1]}">${lb[0]}</span><div class="dp-bar"><i style="width:${pc}%"></i></div><small class="muted">${s.n}/${s.tot} etapas</small>${prazo ? `<small class="${venc ? 'dp-venc' : 'muted'}">Pagamento até ${dpBR(prazo)}</small>` : ''}</div></div>
+    <div class="dp-d">
+      <div class="dp-steps">${steps}</div>
+      ${epis ? `<div class="muted" style="font-size:12.5px;margin-top:8px">${ic('shield')} ${epis}</div>` : ''}
+      ${r.observacoes ? `<div class="muted" style="font-size:12.5px;margin-top:6px;white-space:pre-wrap">${h(r.observacoes)}</div>` : ''}
+      <div class="muted" style="font-size:11.5px;margin-top:8px">Responsável: ${h(r.responsavel || '—')}${r.dataUltimoTrabalhado ? ' · último dia trabalhado ' + dpBR(r.dataUltimoTrabalhado) : ''}${r.criadoEm ? ' · registrado em ' + dpBR(String(r.criadoEm).slice(0, 10)) : ''}${r.atualizadoPorQuadro ? ' · última alteração pelo Quadro: ' + h(r.atualizadoPorQuadro) : ''}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${anexos}<button class="btn sm" data-ed="${k}">${ic('edit')} Editar</button>${podeDpExcluir() ? `<button class="btn sm danger" data-del="${k}">${ic('trash')} Excluir</button>` : ''}</div>
+    </div></div>`;
+}
+async function dpGravar(aba, rec) {
+  const j = await api('dpSalvar', { tipo: aba, rec: Object.assign({}, rec) });
+  const L = DP_.dados[aba], i = L.findIndex(x => x._key === j.rec._key);
+  if (i >= 0) L[i] = j.rec; else L.unshift(j.rec);
+  return j.rec;
+}
+async function dpMarca(aba, r, inp) {
+  if (!r) return; const ck = Object.assign({}, r.checklist || {}); ck[inp.dataset.ck] = inp.checked;
+  try { await dpGravar(aba, Object.assign({}, r, { checklist: ck })); const aberto = inp.closest('.dp-card').dataset.k; route(true); setTimeout(() => { const c = $(`.dp-card[data-k="${CSS.escape(aberto)}"]`); if (c) c.classList.add('aberto'); }, 30); }
+  catch (e) { toast(e.message, true); inp.checked = !inp.checked; }
+}
+async function dpCampo(aba, r, inp) {
+  if (!r) return; const ck = Object.assign({}, r.checklist || {}), c = inp.dataset.campo;
+  ck[c] = /^valor/.test(c) ? (inp.value.trim() === '' ? '' : Number(inp.value.replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'))) : inp.value;
+  if (/^valor/.test(c) && ck[c] !== '' && isNaN(ck[c])) { toast('Valor inválido', true); return; }
+  try { await dpGravar(aba, Object.assign({}, r, { checklist: ck })); toast('Salvo'); } catch (e) { toast(e.message, true); }
+}
+async function dpExcluir(aba, r) {
+  if (!r || !await confirmBox(`Excluir o registro de ${h(r.nome || r.tema || '')}? Ele também some da Central do DP.`, 'Excluir', true)) return;
+  await run(null, () => api('dpExcluir', { key: r._key }));
+  DP_.dados[aba] = DP_.dados[aba].filter(x => x._key !== r._key); toast('Registro excluído'); route(true);
+}
+async function dpPresencas(r) {
+  if (!r) return;
+  let L = []; try { L = (await api('dpPresencas', { id: r.id })).presencas || []; } catch (e) { return toast(e.message, true); }
+  modal({ title: 'Presenças · ' + h(r.tema || ''), icon: 'users', body: L.length ? `<div class="alist">${L.map(p => `<div class="aitem">${avatar(p.nome, '', 'sm soft')}<div><b>${h(p.nome)}</b><span>${h([p.cargo, p.setor].filter(Boolean).join(' · '))}</span></div></div>`).join('')}</div>` : '<div class="muted">Ninguém registrou presença ainda.</div>', foot: `<button class="btn" data-close>Fechar</button>${L.length ? '<button class="btn primary" id="prX">' + ic('download') + ' Exportar</button>' : ''}`, onMount: m => { const b = $('#prX', m.el); if (b) b.onclick = () => exportCSV('presencas_' + norm(r.tema).replace(/\W+/g, '_'), ['NOME', 'CARGO', 'SETOR', 'REGISTRADO EM'], L.map(p => [p.nome, p.cargo, p.setor, p.em])); } });
+}
+function dpExport(aba, L) {
+  if (aba === 'deslig') return exportCSV('desligamentos_dp', ['NOME', 'CARGO', 'SETOR', 'LOJA', 'CONTRATO', 'TIPO', 'DATA', 'AVISO', 'ÚLTIMO DIA AVISO', 'PRAZO PAGAMENTO', 'STATUS', 'ETAPAS', 'RESPONSÁVEL'], L.map(r => { const s = dpStatus(aba, r); return [r.nome, r.cargo, r.setor, r.loja, r.contrato, r.tipo, dpBR(r.dataDesligamento), r.houveAviso ? 'Sim' : 'Não', r.houveAviso ? dpBR(r.dataUltimoAviso) : '', dpBR(dpPrazo(r)), DP_ST_LBL[s.st][0], s.n + '/' + s.tot, r.responsavel]; }));
+  if (aba === 'adm') return exportCSV('admissoes_dp', ['NOME', 'CARGO', 'LOJA', 'CONTRATO', 'ADMISSÃO', 'CAMISA', 'TAM. CAMISA', 'CALÇA', 'EPIs', 'STATUS', 'ETAPAS', 'RESPONSÁVEL', 'ORIGEM'], L.map(r => { const s = dpStatus(aba, r); return [r.nome, r.cargo, r.loja, r.contrato, dpBR(r.dataAdmissao), r.tipoCamisa, r.tamanhoCamisa, r.tamanhoCalca, (r.epis || []).map(e => e.tipo + (e.tamanho ? ' ' + e.tamanho : '')).join('; '), DP_ST_LBL[s.st][0], s.n + '/' + s.tot, r.responsavel, r.origem || 'Central']; }));
+  if (aba === 'mud') return exportCSV('mudancas_funcao_dp', ['NOME', 'LOJA', 'SETOR', 'CARGO ATUAL', 'CARGO EM TESTE', 'INÍCIO', 'FIM 90 DIAS', 'STATUS', 'RESPONSÁVEL'], L.map(r => [r.nome, r.loja, r.setor, r.cargoAtual, r.cargoTeste, dpBR(r.dataInicio), dpBR(r.dataFim90), DP_ST_LBL[dpStatus(aba, r).st][0], r.responsavel]));
+  return exportCSV('treinamentos_dp', ['TEMA', 'DATA', 'HORÁRIO', 'LOJA', 'INSTRUTOR', 'STATUS', 'PRESENÇAS'], L.map(r => [r.tema, dpBR(r.data), r.horario, r.loja, r.instrutor, r.status, r._presencas || 0]));
+}
+const dpRespPadrao = () => { const n = norm(S.user && S.user.nome); return DP_RESP.find(x => x.split(' ').every(p => n.includes(norm(p)))) || DP_RESP.find(x => n.includes(norm(x.split(' ')[0]))) || ''; };
+const dpSel = (id, ops, val, ph = 'Selecione…') => `<select class="input" id="${id}"><option value="">${ph}</option>${ops.map(o => `<option ${String(val || '') === o ? 'selected' : ''}>${h(o)}</option>`).join('')}</select>`;
+function dpForm(aba, r) {
+  const ed = !!r; r = r || {};
+  const pessoas = S.all.filter(x => x.nome).map(x => ({ nome: x.nome, cargo: x.funcao, setor: x.setor, loja: dpLojaNome(x.loja) }));
+  const cargos = uniq(S.all.map(x => x.funcao).filter(Boolean)).sort();
+  const setores = uniq(S.all.map(x => x.setor).filter(Boolean)).sort();
+  const resp = r.responsavel || dpRespPadrao();
+  const dl = `<datalist id="dpDlP">${pessoas.map(p => `<option value="${h(p.nome)}">${h([p.cargo, p.setor, p.loja].join(' · '))}</option>`).join('')}</datalist><datalist id="dpDlC">${cargos.map(c => `<option value="${h(c)}">`).join('')}</datalist><datalist id="dpDlS">${setores.map(c => `<option value="${h(c)}">`).join('')}</datalist>`;
+  let body = '';
+  if (aba === 'deslig') body = `${dl}
+    <div class="row2"><div class="field"><label>Nome completo</label><input class="input" id="fNome" list="dpDlP" value="${h(r.nome || '')}" autocomplete="off"></div><div class="field"><label>Responsável pelas informações</label>${dpSel('fResp', DP_RESP, resp)}</div></div>
+    <div class="row3"><div class="field"><label>Cargo</label><input class="input" id="fCargo" list="dpDlC" value="${h(r.cargo || '')}"></div><div class="field"><label>Setor</label><input class="input" id="fSetor" list="dpDlS" value="${h(r.setor || '')}"></div><div class="field"><label>Loja</label>${dpSel('fLoja', DP_LOJAS, r.loja)}</div></div>
+    <div class="row3"><div class="field"><label>Tipo de contrato</label>${dpSel('fContr', DP_CONTRATOS, r.contrato)}</div><div class="field"><label>Tipo de desligamento</label>${dpSel('fTipo', DP_TIPOS_DESL, r.tipo)}</div><div class="field"><label>Data do desligamento / comunicação</label><input class="input" type="date" id="fData" value="${h(r.dataDesligamento || '')}"></div></div>
+    <div class="field"><label>Houve aviso prévio?</label><div class="seg" id="fAviso"><button type="button" data-v="1" class="${r.houveAviso ? 'on' : ''}">Sim</button><button type="button" data-v="0" class="${!r.houveAviso ? 'on' : ''}">Não</button></div></div>
+    <div class="row2" id="fAvB" style="${r.houveAviso ? '' : 'display:none'}"><div class="field"><label>Data do último dia de aviso</label><input class="input" type="date" id="fUltAv" value="${h(r.dataUltimoAviso || '')}"></div><div class="field"><label>Data do último dia trabalhado</label><input class="input" type="date" id="fUltTr" value="${h(r.dataUltimoTrabalhado || '')}"></div></div>
+    <div class="card" id="fPrazo" style="background:var(--surface2);font-size:13px;padding:10px 14px"></div>
+    ${r.anexos && ((r.anexos.cartaPedido && r.anexos.cartaPedido.url) || (r.anexos.cartaDispensa && r.anexos.cartaDispensa.url)) ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${[['cartaPedido', 'Carta de pedido de demissão'], ['cartaDispensa', 'Carta de dispensa do aviso']].filter(([x]) => r.anexos[x] && r.anexos[x].url).map(([x, t]) => `<a class="btn sm" href="${h(r.anexos[x].url)}" target="_blank" rel="noopener">${ic('file')} ${t}</a>`).join('')}</div>` : ''}
+    <div class="muted" id="fCpB" style="font-size:12.5px">${ic('file')} As cartas (pedido de demissão / dispensa do aviso) continuam sendo anexadas na Central do DP.</div>`;
+  else if (aba === 'adm') {
+    const ep = Array.isArray(r.epis) ? r.epis : [];
+    body = `${dl}
+    <div class="row2"><div class="field"><label>Nome completo</label><input class="input" id="fNome" value="${h(r.nome || '')}"></div><div class="field"><label>Responsável pelas informações</label>${dpSel('fResp', DP_RESP, resp)}</div></div>
+    <div class="row3"><div class="field"><label>Cargo</label><input class="input" id="fCargo" list="dpDlC" value="${h(r.cargo || '')}"></div><div class="field"><label>Loja</label>${dpSel('fLoja', DP_LOJAS, r.loja)}</div><div class="field"><label>Tipo de contrato</label>${dpSel('fContr', DP_CONTRATOS, r.contrato)}</div></div>
+    <div class="row3"><div class="field"><label>Data de admissão</label><input class="input" type="date" id="fData" value="${h(r.dataAdmissao || '')}"></div><div class="field"><label>Tipo da camisa</label>${dpSel('fCam', [DP_NA].concat(DP_CAMISAS), r.tipoCamisa)}</div><div class="field"><label>Tamanho da camisa</label>${dpSel('fTCam', [DP_NA].concat(DP_TAM_CAMISA), r.tamanhoCamisa)}</div></div>
+    <div class="row2"><div class="field"><label>Tamanho da calça</label>${dpSel('fTCal', [DP_NA].concat(DP_TAM_CALCA), r.tamanhoCalca)}</div><div class="field"></div></div>
+    <div class="field"><label>E.P.I.s</label><div id="fEpis">${DP_EPIS.map(([n, t]) => { const x = ep.find(e => e.tipo === n); return `<div class="dp-epi"><label><input type="checkbox" data-epi="${h(n)}" ${x ? 'checked' : ''}> ${h(n)}</label>${t ? `<select class="input" data-tam="${h(n)}" style="max-width:110px"><option value="">Tamanho</option>${t.map(s => `<option ${x && x.tamanho === s ? 'selected' : ''}>${s}</option>`).join('')}</select>` : ''}</div>`; }).join('')}</div></div>
+    <div class="field"><label>Observações</label><textarea class="input" id="fObs" rows="3">${h(r.observacoes || '')}</textarea></div>`;
+  } else if (aba === 'mud') body = `${dl}
+    <div class="row2"><div class="field"><label>Nome completo</label><input class="input" id="fNome" list="dpDlP" value="${h(r.nome || '')}" autocomplete="off"></div><div class="field"><label>Responsável pelas informações</label>${dpSel('fResp', DP_RESP, resp)}</div></div>
+    <div class="row3"><div class="field"><label>Loja</label>${dpSel('fLoja', DP_LOJAS, r.loja)}</div><div class="field"><label>Setor</label><input class="input" id="fSetor" list="dpDlS" value="${h(r.setor || '')}"></div><div class="field"><label>Data de início na nova função</label><input class="input" type="date" id="fData" value="${h(r.dataInicio || '')}"></div></div>
+    <div class="row2"><div class="field"><label>Cargo atual</label><input class="input" id="fCargo" list="dpDlC" value="${h(r.cargoAtual || '')}"></div><div class="field"><label>Cargo para teste de 3 meses</label><input class="input" id="fCargo2" list="dpDlC" value="${h(r.cargoTeste || '')}"></div></div>
+    <div class="muted" id="fFim" style="font-size:12.5px"></div>
+    <div class="field"><label>Observações</label><textarea class="input" id="fObs" rows="3">${h(r.observacoes || '')}</textarea></div>`;
+  else body = `<div class="field"><label>Tema do treinamento</label><input class="input" id="fNome" value="${h(r.tema || '')}"></div>
+    <div class="row3"><div class="field"><label>Data</label><input class="input" type="date" id="fData" value="${h(r.data || '')}"></div><div class="field"><label>Horário</label><input class="input" type="time" id="fHora" value="${h(r.horario || '')}"></div><div class="field"><label>Loja</label>${dpSel('fLoja', DP_LOJAS, r.loja)}</div></div>
+    <div class="row2"><div class="field"><label>Instrutor / responsável</label><input class="input" id="fInst" value="${h(r.instrutor || '')}"></div><div class="field"><label>Situação</label>${dpSel('fStat', ['aberto', 'encerrado'], r.status || 'aberto', 'Situação')}</div></div>`;
+  modal({
+    title: (ed ? 'Editar · ' : '') + { deslig: 'Registrar desligamento', adm: 'Registrar admissão', mud: 'Registrar mudança de função', trein: 'Treinamento' }[aba], icon: DP_ABAS[aba][1], wide: true,
+    body: `<div class="badge b-info" style="white-space:normal;display:block;padding:9px 12px;margin-bottom:12px">${ic('link')} Fica gravado na mesma base da Central do DP: o que você registrar aqui aparece lá também.</div>${body}`,
+    foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="fOk">${ic('check')} ${ed ? 'Salvar alterações' : 'Registrar'}</button>`,
+    onMount: m => {
+      const $m = s => $(s, m.el), val = s => ($m(s) ? $m(s).value.trim() : '');
+      let aviso = !!r.houveAviso;
+      if ($m('#fNome') && $m('#fNome').getAttribute('list') === 'dpDlP') $m('#fNome').onchange = () => { const p = pessoas.find(x => norm(x.nome) === norm(val('#fNome'))); if (!p) return; if ($m('#fCargo') && !val('#fCargo')) $m('#fCargo').value = p.cargo || ''; if ($m('#fSetor') && !val('#fSetor')) $m('#fSetor').value = p.setor || ''; if ($m('#fLoja') && !val('#fLoja') && DP_LOJAS.includes(p.loja)) $m('#fLoja').value = p.loja; };
+      const prazo = () => { const el = $m('#fPrazo'); if (!el) return; const ef = aviso && val('#fUltAv') ? val('#fUltAv') : val('#fData'); el.innerHTML = ef ? `${ic('clock')} Prazo para pagamento das verbas rescisórias: <b>${dpBR(dpAdd(ef, 10))}</b> (10 dias após ${aviso ? 'o fim do aviso' : 'a comunicação'} · CLT art. 477, §6º)` : `${ic('clock')} Informe a data para calcular o prazo de pagamento.`; };
+      if ($m('#fAviso')) $$('#fAviso button', m.el).forEach(b => b.onclick = () => { aviso = b.dataset.v === '1'; $$('#fAviso button', m.el).forEach(x => x.classList.toggle('on', x === b)); $m('#fAvB').style.display = aviso ? '' : 'none'; prazo(); });
+      ['#fData', '#fUltAv', '#fTipo'].forEach(s => { if ($m(s)) $m(s).addEventListener('change', prazo); });
+      const fim = () => { if ($m('#fFim')) $m('#fFim').innerHTML = val('#fData') ? `${ic('clock')} Fim dos 90 dias de teste: <b>${dpBR(dpAdd(val('#fData'), 90))}</b>` : ''; };
+      if ($m('#fFim')) $m('#fData').addEventListener('change', fim);
+      prazo(); fim();
+      $m('#fOk').onclick = e => run(e.currentTarget, async () => {
+        const rec = Object.assign({}, r);
+        if (aba === 'trein') {
+          if (!val('#fNome') || !val('#fData') || !val('#fLoja')) throw new Error('Preencha tema, data e loja.');
+          Object.assign(rec, { tema: val('#fNome'), data: val('#fData'), horario: val('#fHora'), loja: val('#fLoja'), instrutor: val('#fInst'), status: val('#fStat') || 'aberto' });
+        } else {
+          const nome = val('#fNome'); if (!nome) throw new Error('Informe o nome completo.'); if (!val('#fResp')) throw new Error('Escolha o responsável pelas informações.');
+          if (!val('#fLoja')) throw new Error('Escolha a loja.'); if (!val('#fData')) throw new Error('Informe a data.');
+          rec.nome = nome.toLowerCase().replace(/(^|\s)(\S)/g, (a, b, c) => b + c.toUpperCase()).replace(/\s(Da|Das|De|Do|Dos|E)\s/g, x => x.toLowerCase());
+          rec.responsavel = val('#fResp'); rec.loja = val('#fLoja');
+          if (aba === 'deslig') {
+            if (!val('#fCargo') || !val('#fSetor') || !val('#fContr') || !val('#fTipo')) throw new Error('Preencha cargo, setor, tipo de contrato e tipo de desligamento.');
+            if (aviso && (!val('#fUltAv') || !val('#fUltTr'))) throw new Error('Informe o último dia de aviso e o último dia trabalhado.');
+            Object.assign(rec, { cargo: val('#fCargo'), setor: val('#fSetor'), contrato: val('#fContr'), tipo: val('#fTipo'), dataDesligamento: val('#fData'), houveAviso: aviso, dataUltimoAviso: aviso ? val('#fUltAv') : null, dataUltimoTrabalhado: aviso ? val('#fUltTr') : null });
+            rec.prazoPagamento = dpAdd(dpEfetiva(rec), 10);
+            rec.anexos = Object.assign({ cartaPedido: null, cartaDispensa: null }, r.anexos || {});
+            rec.checklist = Object.assign({ asoAgendado: false, dataAsoAgendado: '', asoFeito: false, docSolicitada: false, docEnviada: false, homologacaoAgendada: false, dataHomologacao: '', valeAlimentacao: false, valorValeAlimentacao: '', vales: false, valorVales: '', comprasUze: false, valorComprasUze: '', desligamentoInstituicao: false }, r.checklist || {});
+          } else if (aba === 'adm') {
+            if (!val('#fCargo') || !val('#fContr')) throw new Error('Preencha cargo e tipo de contrato.');
+            const epis = $$('[data-epi]', m.el).filter(c => c.checked).map(c => { const s = $(`[data-tam="${CSS.escape(c.dataset.epi)}"]`, m.el); return { tipo: c.dataset.epi, tamanho: s ? s.value : null }; });
+            if (epis.some(x => x.tamanho === '')) throw new Error('Escolha o tamanho dos E.P.I.s marcados.');
+            Object.assign(rec, { cargo: val('#fCargo'), contrato: val('#fContr'), dataAdmissao: val('#fData'), tipoCamisa: val('#fCam') === DP_NA ? '' : val('#fCam'), tamanhoCamisa: val('#fTCam') || DP_NA, tamanhoCalca: val('#fTCal') || DP_NA, epis, observacoes: val('#fObs') });
+            const base = {}; DP_STEPS.adm.forEach(s => { base[s.k] = false; }); rec.checklist = Object.assign(base, r.checklist || {});
+          } else {
+            if (!val('#fCargo') || !val('#fCargo2') || !val('#fSetor')) throw new Error('Preencha setor, cargo atual e cargo em teste.');
+            Object.assign(rec, { setor: val('#fSetor'), cargoAtual: val('#fCargo'), cargoTeste: val('#fCargo2'), dataInicio: val('#fData'), dataFim90: dpAdd(val('#fData'), 90), observacoes: val('#fObs') });
+            const base = {}; DP_STEPS.mud.forEach(s => { base[s.k] = false; }); rec.checklist = Object.assign(base, r.checklist || {});
+          }
+        }
+        await dpGravar(aba, rec);
+        m.close(); toast(ed ? 'Alterações salvas' : 'Registrado. Já aparece também na Central do DP.'); route(true);
+      });
+    }
+  });
+}
+
 /* ---------------- router ---------------- */
 function route(keep) {
   S.rt = (S.rt || 0) + 1;
@@ -5322,6 +5580,7 @@ function route(keep) {
     else if (page === 'desligamentos') pgDesl();
     else if (page === 'almoco' && podeAlmoco()) pgAlmoco(arg);
     else if (page === 'epi' && podeEpi()) pgEpi();
+    else if (page === 'dp' && podeDp()) pgDp(arg);
     else if (page === 'mobilidade' && temMob()) pgMob();
     else if (page === 'escalas' && podeEscala()) pgEscala();
     else if (page === 'pesquisa' && podePesq()) pgPesq();
@@ -7829,7 +8088,7 @@ const ASO_OK = v => /FEITO|NAO SE APLICA|DISPENS/.test(norm(v));
 const SIM = v => /^S/.test(norm(v));
 function chkSteps(r) {
   const K = S.ck, out = [];
-  if (K.dp) out.push({ k: 'dp', lbl: 'Admissão solicitada ao DP', curto: 'DP', ok: SIM(r[K.dp]), sub: SIM(r[K.dp]) ? 'Solicitada no sistema do DP' : 'Ainda não solicitada' });
+  if (K.dp) { const a = dpAdmDaContr(r.row), sa = a ? dpStatus('adm', a) : null; out.push({ k: 'dp', lbl: 'Admissão solicitada ao DP', curto: 'DP', ok: SIM(r[K.dp]), sub: sa ? `No DP: ${sa.n}/${sa.tot} etapas (${DP_ST_LBL[sa.st][0].toLowerCase()})` : SIM(r[K.dp]) ? 'Solicitada no sistema do DP' : 'Ainda não solicitada' }); }
   if (K.aso) out.push({ k: 'aso', lbl: 'ASO admissional', curto: 'ASO', ok: ASO_OK(r[K.aso]), mid: /MARCADO/.test(norm(r[K.aso])), sub: r[K.aso] ? String(r[K.aso]) : 'Sem informação' });
   if (K.hcm) out.push({ k: 'hcm', lbl: 'Exportado ao HCM', curto: 'HCM', ok: SIM(r[K.hcm]), sub: SIM(r[K.hcm]) ? 'Exportado' : 'Não exportado' });
   out.push({ k: 'aloc', lbl: 'Alocado no quadro', curto: 'Quadro', ok: !r._pend && !r._deslig, sub: r._deslig ? 'Desligado' : r._pend ? 'Pendente de alocação' : 'Alocado' });
@@ -7888,6 +8147,7 @@ function openEnviarDP(r, done) {
 }
 function pgContr() {
   setTitle('Contratações', 'Admissões semanais e alocação no quadro');
+  if (podeDp() && !DP_ && !S.dpTentou) { S.dpTentou = 1; const rt0 = S.rt; dpCarregar().then(() => { derive(); if (rt0 === S.rt && /^#\/contratacoes/.test(location.hash)) route(true); }).catch(() => {}); }
   const C = S.data.contratacoes, K = S.ck, f = getF('contr');
   if (!f.per) f.per = 'todas';
   const rows = C.rows || [];

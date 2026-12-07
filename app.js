@@ -3550,22 +3550,24 @@ function updateShell() {
     ${nl.filter(isAdmLoja).map(l => navItem('/loja/' + l.key, `<span class="dot" style="background:linear-gradient(135deg,#fde68a,#f5c451 45%,#b8860b);color:#1a1204;font-size:11px">★</span>`, 'Administrativo', l.st.vagas ? `<span class="cnt">${l.st.vagas}</span>` : '')).join('')}
     ${isAdmin() && !nl.some(isAdmLoja) ? `<a class="nav" href="#" id="navAdm" title="Criar o quadro do administrativo"><span class="dot" style="background:linear-gradient(135deg,#fde68a,#f5c451 45%,#b8860b);color:#1a1204;font-size:11px">★</span><span class="lbl">Criar quadro ADM</span></a>` : ''}
     ${isAdmin() ? `<a class="nav" href="#" id="navNovaLoja" title="Criar nova loja"><span class="dot" style="background:transparent;border:1.5px dashed var(--border2);color:var(--muted)">+</span><span class="lbl">Nova loja</span></a>` : ''}
-    ${!isGestor() ? navItem('/real', ic('users'), 'Quadro real (Bizneo)', '<span class="new">novo</span>') : ''}
+    <div class="sb-label">Pessoas</div>
+    ${!isGestor() ? navItem('/real', ic('users'), 'Quadro real (Bizneo)') : ''}
     ${!isGestor() ? navItem('/cotas', ic('accessibility'), 'Cotas PCD e aprendiz') : ''}
-    ${podeEscala() ? `<div class="sb-label">Planejamento</div>${navItem('/escalas', ic('calendar'), 'Simulador de escalas', '<span class="new">5x2</span>')}` : ''}
+    ${navItem('/experiencias', ic('clock'), 'Experiências', nE ? `<span class="cnt hot">${nE}</span>` : '')}
+    ${navItem('/desligamentos', ic('door'), 'Desligamentos')}
+    ${!isAdmin() && isRhTime() ? `<a class="nav" href="#" id="navNiver" title="Relatório de aniversariantes">${ic('calendar')}<span class="lbl">Aniversariantes</span></a>` : ''}
     <div class="sb-label">Recrutamento</div>
     ${navItem('/vagas', ic('briefcase'), 'Vagas', `<span class="cnt hot">${S.tot.vagas}</span><span class="badge-mini"></span>`)}
     ${navItem('/contratacoes', ic('userplus'), 'Contratações', nC ? `<span class="cnt">${nC}</span>` : '')}
-    ${podeFichas() ? navItem('/fichas', ic('file'), 'Fichas', fichasNovas() ? `<span class="cnt hot">${fichasNovas()}</span>` : '<span class="new">novo</span>') : ''}
+    ${podeFichas() ? navItem('/fichas', ic('file'), 'Fichas de candidatos', fichasNovas() ? `<span class="cnt hot">${fichasNovas()}</span>` : '<span class="new">novo</span>') : ''}
     ${podeAgenda() ? navItem('/agenda', ic('calendar'), 'Agenda', agendaNovos() ? `<span class="cnt hot">${agendaNovos()}</span>` : '<span class="new">novo</span>') : ''}
     ${podeTestes() ? navItem('/testes', ic('check'), 'Testes', testesNovos() ? `<span class="cnt hot">${testesNovos()}</span>` : '<span class="new">novo</span>') : ''}
     ${temMob() ? navItem('/mobilidade', ic('car'), 'Mobilidade') : ''}
-    ${navItem('/experiencias', ic('clock'), 'Experiências', nE ? `<span class="cnt hot">${nE}</span>` : '')}
-    ${navItem('/desligamentos', ic('door'), 'Desligamentos')}
-    ${!isAdmin() && isRhTime() ? `<a class="nav" href="#" id="navNiver" title="Relatório de aniversariantes">${ic('calendar')}<span class="lbl">Aniversariantes (relatório)</span></a>` : ''}
-    ${podeAlmoco() ? navItem('/almoco', ic('food'), 'Controle de almoço', '<span class="new">novo</span>') : ''}
-    ${podeEpi() ? navItem('/epi', ic('shield'), 'Fichas de EPI', '<span class="new">novo</span>') : ''}
     ${!isAdmin() && S.user.podeConvidar ? `<a class="nav" href="#" id="navConv" title="Links de convite">${ic('link')}<span class="lbl">Links de convite</span></a>` : ''}
+    ${podeEscala() || podeAlmoco() || podeEpi() ? `<div class="sb-label">Rotinas</div>` : ''}
+    ${podeEscala() ? navItem('/escalas', ic('calendar'), 'Simulador de escalas', '<span class="new">5x2</span>') : ''}
+    ${podeAlmoco() ? navItem('/almoco', ic('food'), 'Controle de almoço') : ''}
+    ${podeEpi() ? navItem('/epi', ic('shield'), 'Fichas de EPI', '<span class="new">novo</span>') : ''}
     ${podePesq() ? `<div class="sb-label">Cargos e salários</div>${navItem('/tabela', ic('table'), 'Tabela salarial', '<span class="new">novo</span>')}${navItem('/pesquisa', ic('trend'), 'Pesquisa salarial')}` : ''}
     ${isAdmin() ? `<div class="sb-label">Administração</div><a class="nav" href="#" id="navNiver" title="Relatório de aniversariantes">${ic('calendar')}<span class="lbl">Aniversariantes (relatório)</span></a>${navItem('/aprovacoes', ic('check'), 'Aprovações', S.notif.pendentes ? `<span class="cnt hot">${S.notif.pendentes}</span><span class="badge-mini"></span>` : '')}${navItem('/admin', ic('shield'), 'Acessos e configurações')}${navItem('/historico', ic('history'), 'Histórico')}` : `<div class="sb-label">Solicitações</div>${navItem('/solicitacoes', ic('file'), 'Minhas solicitações', (S.data.pendentes || []).length ? `<span class="cnt">${S.data.pendentes.length}</span>` : '')}`}
   `;
@@ -5083,6 +5085,15 @@ const EPI_COMUNS = ['BOTA DE SEGURANÇA', 'BOTA DE PVC (BORRACHA)', 'LUVA DE MAL
 const EPI_MOTIVOS = ['Primeira entrega (admissão)', 'Troca por desgaste', 'Troca por dano', 'Perda / extravio', 'Mudança de função', 'Outro'];
 const EPI_DECL = 'Declaro, para todos os efeitos legais, que recebi gratuitamente os Equipamentos de Proteção Individual (EPI) relacionados nesta ficha, em perfeito estado de conservação e funcionamento, e que fui orientado(a) sobre o seu uso correto, guarda e conservação. Comprometo-me a usá-los apenas para a finalidade a que se destinam, a responsabilizar-me pela sua guarda e conservação, a comunicar ao empregador qualquer alteração que os torne impróprios para uso e a cumprir as determinações sobre o uso adequado, nos termos da NR-6 e do art. 158 da CLT. Estou ciente de que a recusa injustificada ao uso do EPI constitui ato faltoso.';
 let EPI_ = null;
+function epiCpfOk_(c) { c = String(c || '').replace(/\D/g, ''); if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false; const dv = n => { let t = 0; for (let i = 0; i < n; i++) t += +c[i] * (n + 1 - i); const r = (t * 10) % 11; return r === 10 ? 0 : r; }; return dv(9) === +c[9] && dv(10) === +c[10]; }
+async function epiBaixarPdf_(f, btn) {
+  try {
+    const j = await run(btn, () => api('epiPdf', { id: f.id }));
+    const bin = atob(j.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })), a = document.createElement('a');
+    a.href = url; a.download = j.arquivo || ('Ficha_EPI_' + f.id + '.pdf'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+  } catch (e) { toast((e && e.message) || 'Não foi possível baixar o PDF', true); }
+}
 async function pgEpi() {
   setTitle('Fichas de EPI', 'Entrega de equipamentos de proteção individual · NR-6');
   const v = $('#view'), f = getF('epi');
@@ -5119,7 +5130,8 @@ function epiAssinatura_(cv) {
   return { limpar: ajusta, vazio: () => tracos === 0, png: () => { const o = document.createElement('canvas'), W = 600, H = Math.round(600 * cv.height / cv.width); o.width = W; o.height = H; const q = o.getContext('2d'); q.fillStyle = '#fff'; q.fillRect(0, 0, W, H); q.drawImage(cv, 0, 0, W, H); return o.toDataURL('image/png'); } };
 }
 function openEpiNova() {
-  const pessoas = S.all.filter(r => r.nome).map(r => ({ nome: r.nome, funcao: r.funcao, setor: r.setor, loja: LOJA_NOMES[r.loja] || r.loja }));
+  const pessoas = S.all.filter(r => r.nome).map(r => ({ nome: r.nome, funcao: r.funcao, setor: r.setor, loja: LOJA_NOMES[r.loja] || r.loja, lk: r.loja }));
+  let lkSel = '';
   const cat = uniq(((EPI_ && EPI_.cat) || []).map(c => c.epi).concat(EPI_COMUNS));
   const caDe = epi => { const c = ((EPI_ && EPI_.cat) || []).find(x => norm(x.epi) === norm(epi)); return c ? c.ca : ''; };
   const linha = () => `<div class="ep-it"><input class="input" data-k="epi" list="dlEpi" placeholder="EPI"><input class="input" data-k="ca" placeholder="CA" inputmode="numeric"><input class="input" data-k="qtd" type="number" min="1" value="1"><button class="btn icon ghost" data-rm title="Remover">${ic('x')}</button></div>`;
@@ -5129,10 +5141,12 @@ function openEpiNova() {
     body: `<style>.ep-it{display:grid;grid-template-columns:1fr 110px 70px 38px;gap:8px;margin-bottom:8px}.ep-sig{width:100%;height:190px;border:2px dashed var(--border2);border-radius:14px;background:#fff;display:block}@media(max-width:600px){.ep-it{grid-template-columns:1fr 90px 56px 34px}}</style>
       <div class="row2"><div class="field"><label>Colaborador</label><input class="input" id="epN" list="dlEpP" placeholder="Nome completo" autocomplete="off"><datalist id="dlEpP">${pessoas.map(p => `<option value="${h(p.nome)}">${h(p.funcao)} · ${h(p.loja)}</option>`).join('')}</datalist></div>
       <div class="field"><label>Data da entrega</label><input class="input" id="epD" type="date" value="${todayISO()}"></div></div>
+      <div class="row2"><div class="field"><label>CPF do colaborador</label><input class="input" id="epC" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"></div><div class="field"><label>Matrícula (opcional)</label><input class="input" id="epMat"></div></div>
       <div class="row3"><div class="field"><label>Função</label><input class="input" id="epF"></div><div class="field"><label>Setor</label><input class="input" id="epS"></div><div class="field"><label>Loja</label><input class="input" id="epL"></div></div>
       <div class="field"><label>EPIs entregues</label><div class="faint" style="font-size:11.5px;margin-bottom:6px">EPI · CA (certificado de aprovação) · quantidade</div><div id="epIt">${linha()}</div><datalist id="dlEpi">${cat.map(x => `<option value="${h(x)}">`).join('')}</datalist><button class="btn sm" id="epAdd">${ic('plus')} Adicionar EPI</button></div>
       <div class="row2"><div class="field"><label>Motivo</label><select class="input" id="epM">${EPI_MOTIVOS.map(x => `<option>${x}</option>`).join('')}</select></div><div class="field"><label>Observação</label><input class="input" id="epO" placeholder="Opcional"></div></div>
       <div class="card" style="background:var(--surface2);font-size:12.5px;line-height:1.55;padding:12px 14px">${h(EPI_DECL)}</div>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:13px;cursor:pointer"><input type="checkbox" id="epOri" style="width:auto;margin-top:3px"> O colaborador recebeu orientação sobre o uso correto, a guarda e a conservação dos EPIs e leu (ou ouviu a leitura) do termo acima.</label>
       <div class="field mt"><label style="display:flex;justify-content:space-between;align-items:center">Assinatura do colaborador <button class="btn sm ghost" id="epLimpa">${ic('eraser')} Limpar</button></label><canvas class="ep-sig" id="epSig"></canvas><div class="faint" style="font-size:11.5px;margin-top:4px">O colaborador assina com o dedo dentro do quadro.</div></div>`,
     foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="epOk">${ic('check')} Salvar ficha</button>`,
     onMount: m => {
@@ -5141,15 +5155,22 @@ function openEpiNova() {
       const bindIt = () => $$('.ep-it', m.el).forEach(r => { $('[data-rm]', r).onclick = () => { if ($$('.ep-it', m.el).length > 1) r.remove(); }; const e = $('[data-k=epi]', r); e.onchange = () => { const ca = $('[data-k=ca]', r); if (!ca.value) ca.value = caDe(e.value); }; });
       $('#epAdd', m.el).onclick = () => { $('#epIt', m.el).insertAdjacentHTML('beforeend', linha()); bindIt(); };
       bindIt();
-      $('#epN', m.el).onchange = () => { const p = pessoas.find(x => norm(x.nome) === norm($('#epN', m.el).value)); if (p) { $('#epF', m.el).value = p.funcao || ''; $('#epS', m.el).value = p.setor || ''; $('#epL', m.el).value = p.loja || ''; } };
+      $('#epN', m.el).onchange = () => { const p = pessoas.find(x => norm(x.nome) === norm($('#epN', m.el).value)); lkSel = p ? p.lk : ''; if (p) { $('#epF', m.el).value = p.funcao || ''; $('#epS', m.el).value = p.setor || ''; $('#epL', m.el).value = p.loja || ''; } };
+      $('#epC', m.el).oninput = e => { const d = e.target.value.replace(/\D/g, '').slice(0, 11); e.target.value = d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); };
       $('#epOk', m.el).onclick = e => run(e.currentTarget, async () => {
         const itens = $$('.ep-it', m.el).map(r => ({ epi: $('[data-k=epi]', r).value.trim().toUpperCase(), ca: $('[data-k=ca]', r).value.trim(), qtd: +$('[data-k=qtd]', r).value || 1 })).filter(x => x.epi);
         if (!$('#epN', m.el).value.trim()) throw new Error('Informe o colaborador');
         if (!itens.length) throw new Error('Informe ao menos um EPI');
+        if (itens.some(x => !x.ca)) throw new Error('Informe o CA de todos os EPIs (está gravado no próprio EPI ou na embalagem)');
+        const cpf = $('#epC', m.el).value.replace(/\D/g, '');
+        if (!epiCpfOk_(cpf)) throw new Error('CPF inválido');
+        if (!$('#epOri', m.el).checked) throw new Error('Confirme que o colaborador recebeu a orientação sobre o uso dos EPIs');
         if (ass.vazio()) throw new Error('Falta a assinatura do colaborador');
-        const ficha = { nome: $('#epN', m.el).value.trim(), data: $('#epD', m.el).value, funcao: $('#epF', m.el).value.trim(), setor: $('#epS', m.el).value.trim(), loja: $('#epL', m.el).value.trim(), itens, motivo: $('#epM', m.el).value, obs: $('#epO', m.el).value.trim(), assinatura: ass.png() };
-        await api('epiSalvar', { ficha });
-        m.close(); toast('Ficha de EPI salva'); EPI_ = null; if (/^#\/epi/.test(location.hash)) route(true);
+        const lk = lkSel || (S.data.lojas.find(l => norm(l.nome) === norm($('#epL', m.el).value)) || {}).key || '';
+        const ficha = { nome: $('#epN', m.el).value.trim(), cpf, matricula: $('#epMat', m.el).value.trim(), data: $('#epD', m.el).value, funcao: $('#epF', m.el).value.trim(), setor: $('#epS', m.el).value.trim(), loja: $('#epL', m.el).value.trim(), empresa: lk ? razaoDe_(lk) : '', cnpj: lk ? cnpjDe_(lk) : '', itens, motivo: $('#epM', m.el).value, obs: $('#epO', m.el).value.trim(), orientacao: true, dispositivo: navigator.userAgent, assinatura: ass.png() };
+        const j = await api('epiSalvar', { ficha });
+        m.close(); toast('Ficha de EPI salva e PDF gerado'); EPI_ = null; if (/^#\/epi/.test(location.hash)) route(true);
+        if (j && j.id) openEpiVer(j.id);
       });
     }
   });
@@ -5160,11 +5181,13 @@ async function openEpiVer(id) {
   modal({
     title: 'Ficha de EPI · ' + h(String(f.nome).split(' ').slice(0, 3).join(' ')), icon: 'shield', wide: true,
     body: `<div class="muted" style="font-size:13px;line-height:1.7">Colaborador: <b style="color:var(--text)">${h(f.nome)}</b><br>Função: ${h(f.funcao || '—')} · Setor: ${h(f.setor || '—')} · Loja: ${h(f.loja || '—')}<br>Data da entrega: <b style="color:var(--text)">${h(isoToBR(f.data))}</b> · Motivo: ${h(f.motivo || '—')}${f.obs ? '<br>Observação: ' + h(f.obs) : ''}</div>
+      ${f.cpf ? `<div class="muted" style="font-size:13px">CPF: ${h(String(f.cpf).replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'))}${f.matricula ? ' · Matrícula: ' + h(f.matricula) : ''}</div>` : ''}
       <div class="tbl-wrap mt"><table class="tbl"><thead><tr><th>EPI</th><th>CA</th><th>Qtd.</th></tr></thead><tbody>${f.itens.map(x => `<tr><td>${h(x.epi)}</td><td>${h(x.ca || '—')}</td><td>${h(x.qtd)}</td></tr>`).join('')}</tbody></table></div>
-      <div class="mt" style="text-align:center"><img src="${h(f.assinatura)}" alt="Assinatura" style="max-width:100%;width:360px;background:#fff;border-radius:10px;border:1px solid var(--border)"><div class="faint" style="font-size:12px">Assinatura de ${h(f.nome)} · registrada por ${h(f.por || '')}</div></div>`,
-    foot: `${isAdmin() ? `<button class="btn danger" id="evDel" style="margin-right:auto">${ic('trash')} Excluir</button>` : ''}<button class="btn" data-close>Fechar</button><button class="btn primary" id="evPr">${ic('file')} Imprimir / PDF</button>`,
+      <div class="mt" style="text-align:center"><img src="${h(f.assinatura)}" alt="Assinatura" style="max-width:100%;width:360px;background:#fff;border-radius:10px;border:1px solid var(--border)"><div class="faint" style="font-size:12px">Assinatura de ${h(f.nome)} · registrada por ${h(f.por || '')}${f.emBR ? ' em ' + h(f.emBR) : ''}</div>${f.hash ? `<div class="faint mono" style="font-size:10.5px;margin-top:6px;word-break:break-all">Código de integridade: ${h(f.hash)}</div>` : ''}</div>`,
+    foot: `${isAdmin() ? `<button class="btn danger" id="evDel" style="margin-right:auto">${ic('trash')} Excluir</button>` : ''}<button class="btn" data-close>Fechar</button><button class="btn" id="evPr" title="Versão simples para imprimir">${ic('file')} Imprimir</button><button class="btn primary" id="evPdf">${ic('download')} Baixar PDF</button>`,
     onMount: m => {
       $('#evPr', m.el).onclick = () => epiImprimir_(f);
+      $('#evPdf', m.el).onclick = e => epiBaixarPdf_(f, e.currentTarget);
       if ($('#evDel', m.el)) $('#evDel', m.el).onclick = async () => { if (!await confirmBox('Excluir esta ficha de EPI da lista?', 'Excluir', true)) return; await run(null, () => api('epiExcluir', { id: f.id })); m.close(); toast('Ficha excluída'); EPI_ = null; route(true); };
     }
   });

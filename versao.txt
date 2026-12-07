@@ -1,1 +1,1 @@
-versao: simulador de escalas - configuracao rapida do setor (dias, intervalo, entrada) e domingo da loja 2026-12-04
+versao: fichas de EPI com CPF, orientacao, PDF juridico e menu reorganizado (Pessoas/Rotinas) 2026-12-07

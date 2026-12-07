@@ -480,6 +480,7 @@
         case 'epiList': { const E = window.__epi || (window.__epi = { itens: [], cat: [], f: {} }); return { ok: true, itens: clone(E.itens), cat: clone(E.cat) }; }
         case 'epiGet': { const E = window.__epi || { f: {} }; return E.f[p.id] ? { ok: true, ficha: clone(E.f[p.id]) } : { ok: false, error: 'Ficha não encontrada.' }; }
         case 'epiSalvar': { const E = window.__epi || (window.__epi = { itens: [], cat: [], f: {} }); const f = p.ficha, id = 'e' + Date.now(); E.f[id] = Object.assign({ id, por: me.nome, em: new Date().toISOString() }, f, { nome: f.nome.toUpperCase() }); E.itens.unshift({ id, nome: f.nome.toUpperCase(), funcao: f.funcao, setor: f.setor, loja: f.loja, data: f.data, itens: f.itens.map(x => x.qtd + 'x ' + x.epi + (x.ca ? ' (CA ' + x.ca + ')' : '')).join('; '), motivo: f.motivo, por: me.nome }); f.itens.forEach(x => E.cat.unshift({ epi: x.epi, ca: x.ca })); return { ok: true, id }; }
+        case 'epiPdf': return { ok: true, arquivo: 'Ficha_EPI_demo.pdf', b64: btoa('%PDF-1.4 demo') };
         case 'epiExcluir': { const E = window.__epi; E.itens = E.itens.filter(x => x.id !== p.id); return { ok: true }; }
         case 'epiAcesso': return { ok: true, ids: [] };
         case 'setEpiAcesso': return { ok: true, ids: p.ids || [] };

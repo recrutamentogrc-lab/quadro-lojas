@@ -13,7 +13,7 @@ const LOJA_NOMES = { MATRIZ: 'Matriz', MESSEJANA: 'Messejana', TORRA: 'Torra', E
 const PERFIS = { ADMIN: 'Administrador', EDITOR: 'Editor (gestão)', RECRUTADOR: 'Recrutador', LEITOR: 'Gestor / Líder', DP: 'Departamento Pessoal', DIRETORIA: 'Diretoria' };
 const GATED = { saveRow: 1, abrirVaga: 1, preencherVaga: 1, addPosicao: 1, removerPosicao: 1, addContratacao: 1, saveContratacao: 1, alocar: 1, desligar: 1, marcarDesligadoContr: 1, desligarLote: 1, contrBulkSet: 1, cruzarContr: 1, setPadrao: 1, setVagaInfo: 'etapas', setVagaInfoLote: 'etapas' , movimentar: 1 };
 const GATED_EDITOR = { setPadrao: 1, addPosicao: 1 };
-const MOTIVOS_REQ = ['Substituição (desligamento)', 'Troca / transferência', 'Vaga em aberto (já existe no quadro)', 'Aumento de quadro', 'Temporário / sazonal', 'Abertura de loja', 'Outro'];
+const MOTIVOS_REQ = ['Demissão', 'Troca', 'Transferência', 'Licença maternidade', 'Licença INSS', 'Vaga em aberto (já existe no quadro)', 'Aumento de quadro', 'Temporário / sazonal', 'Abertura de loja', 'Outro'];
 const TIPOS_DESL = ['Pedido de demissão', 'Dispensa sem justa causa', 'Dispensa por justa causa', 'Término de contrato de experiência', 'Acordo entre as partes', 'Término de contrato (aprendiz/estágio)', 'Outro'];
 const DEF_OPC = {
   situacao: ['OK', 'VAGA', 'EM AVISO', 'TROCA', 'ANÁLISE'],
@@ -5784,10 +5784,11 @@ function openRow(l, r) {
     foot: ed ? `
       ${isAdmin() ? `<button class="btn danger" data-act="del" style="margin-right:auto">${ic('trash')} Remover posição</button>` : ''}
       ${r.nome ? `<button class="btn danger" data-act="desl">${ic('door')} Desligar colaborador</button>` : ''}
+      ${r.nome && !r.isVaga ? `<button class="btn" data-act="licmat" title="Abre a requisição de vaga para cobrir a licença">${ic('plus')} Licença maternidade</button><button class="btn" data-act="licinss" title="Abre a requisição de vaga para cobrir o afastamento">${ic('plus')} Licença INSS</button>` : ''}
       ${r.nome && !r.isVaga ? `<button class="btn" data-act="abrir">${ic('door')} Aviso prévio</button>` : ''}
       ${r.nome && !r.vagaAberta ? `<button class="btn ok" data-act="mov">${ic('swap')} Movimentar</button>` : ''}
       ${r.isVaga ? `<button class="btn ok" data-act="fill">${ic('check')} Preencher vaga</button>` : ''}
-      <button class="btn primary" data-act="save">Salvar alterações</button>` : `<button class="btn" data-close>Fechar</button>`,
+      <button class="btn primary" data-act="save">Salvar alterações</button>` : `${r.nome && !r.isVaga ? `<button class="btn" data-act="licmat">${ic('plus')} Licença maternidade</button><button class="btn" data-act="licinss">${ic('plus')} Licença INSS</button>` : ''}<button class="btn" data-close>Fechar</button>`,
     onMount: m => {
       if (!ed) $$('.optchips .chip', m.el).forEach(c => c.style.pointerEvents = 'none'); else bindPickers(m.el);
       // quadro ADM: só uma senioridade por pessoa (Júnior, Pleno ou Sênior)
@@ -5798,6 +5799,9 @@ function openRow(l, r) {
         m.close(); toast('Posição atualizada'); S.hl = r.row; bgReload();
       });
       if (act('abrir')) act('abrir').onclick = () => { m.close(); openAbrirVaga(l, r); };
+      const lic = mot => () => { m.close(); openRequisicao({ loja: l.key, setor: r.setor, funcao: r.funcao, motivo: mot, substitui: r.nome, obs: mot + ' de ' + r.nome + ': vaga para cobrir o afastamento.' }); };
+      if (act('licmat')) act('licmat').onclick = lic('Licença maternidade');
+      if (act('licinss')) act('licinss').onclick = lic('Licença INSS');
       if (act('mov')) act('mov').onclick = () => { m.close(); openMovimentar(l, r); };
       if (r.nome && $('#rowMov', m.el)) api('listMovimentacoes', { nome: r.nome, n: 20 }, { silent: true }).then(j => { const el = $('#rowMov', m.el); if (!el || !(j.movimentacoes || []).length) return; movCss(); el.innerHTML = `<label style="font-weight:700;font-size:12.5px">${ic('history')} Movimentações</label><div class="mv-hist">${j.movimentacoes.map(x => `<div><b>${h(x.tipo)}</b> · ${h(x.efetiva ? isoToBR(x.efetiva) : x.data.slice(0, 10))}<br><span class="muted">${h(LOJA_NOMES[x.deLoja] || x.deLoja)} · ${h(x.deSetor)} · ${h(x.deFuncao)} → ${h(LOJA_NOMES[x.paraLoja] || x.paraLoja)} · ${h(x.paraSetor)} · ${h(x.paraFuncao)}</span>${x.obs ? `<br><span class="faint">${h(x.obs)}</span>` : ''}</div>`).join('')}</div>`; }).catch(() => {});
       if (act('desl')) act('desl').onclick = () => { m.close(); openDesligar(l, r); };
@@ -6838,20 +6842,20 @@ function openRequisicao(pre = {}) {
       <div class="row3">
         <div class="field"><label>Loja</label><select class="input" id="rqL">${lojas.map(l => `<option value="${l.key}" ${l.key === lk0 ? 'selected' : ''}>Loja ${l.num} · ${h(l.nome)}</option>`).join('')}</select></div>
         <div class="field"><label>Setor</label><select class="input" id="rqS"></select></div>
-        <div class="field"><label>Função</label><input class="input" id="rqF" list="dlRqF" placeholder="Ex.: REPOSITOR(A)"><datalist id="dlRqF"></datalist></div>
+        <div class="field"><label>Função</label><input class="input" id="rqF" list="dlRqF" placeholder="Ex.: REPOSITOR(A)" value="${h(pre.funcao || '')}"><datalist id="dlRqF"></datalist></div>
       </div>
       <div class="row3">
         <div class="field"><label>Quantidade</label><input class="input" id="rqQ" type="number" min="1" max="20" value="1"></div>
-        <div class="field"><label>Motivo</label><select class="input" id="rqM">${MOTIVOS_REQ.map(x => `<option>${x}</option>`).join('')}</select></div>
+        <div class="field"><label>Motivo</label><select class="input" id="rqM">${uniq(MOTIVOS_REQ.concat(pre.motivo ? [pre.motivo] : [])).map(x => `<option ${x === pre.motivo ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
         <div class="field"><label>Urgência</label><select class="input" id="rqU"><option>Normal</option><option>Alta</option><option>Urgente</option></select></div>
       </div>
       <div class="row3">
-        <div class="field"><label>Substitui (nome, se houver)</label><input class="input" id="rqSub" placeholder="Opcional"></div>
+        <div class="field"><label>Substitui (nome, se houver)</label><input class="input" id="rqSub" placeholder="Opcional" value="${h(pre.substitui || '')}"></div>
         <div class="field"><label>Turno / horário</label><input class="input" id="rqT" placeholder="Ex.: 07h–15h20"></div>
         <div class="field"><label>Data desejada</label><input class="input" id="rqDt" type="date"></div>
       </div>
-      <div class="field"><label>Contrato</label>${chipPicker('contrato', ['INTEGRAL', 'PARCIAL', 'JOVEM APRENDIZ', 'ESTÁGIO', 'PCD'], 'INTEGRAL')}</div>
-      <div class="field"><label>Perfil desejado / observações</label><textarea class="input" id="rqO" placeholder="Experiência, competências, disponibilidade…"></textarea></div>`,
+      <div class="field"><label>Contrato</label>${chipPicker('contrato', ['INTEGRAL', 'PARCIAL', 'JOVEM APRENDIZ', 'ESTÁGIO', 'PCD'], pre.contrato || 'INTEGRAL')}</div>
+      <div class="field"><label>Perfil desejado / observações</label><textarea class="input" id="rqO" placeholder="Experiência, competências, disponibilidade…">${h(pre.obs || '')}</textarea></div>`,
     foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="rqOk">${ic('check')} Enviar requisição</button>`,
     onMount: m => {
       bindPickers(m.el);
@@ -7491,12 +7495,13 @@ function solCard(s, admin) {
 async function pgAprov() {
   setTitle('Aprovações', 'Requisições de vaga e alterações de recrutadores');
   const v = $('#view'); const tab = getV('aprovTab', 'PENDENTE');
-  v.innerHTML = `<div class="toolbar" style="margin-top:0"><div class="seg" id="apTab"><button data-v="PENDENTE">Pendentes</button><button data-v="TODAS">Histórico</button></div><select class="input" id="apTipo"><option value="">Tipo: Todos</option><option value="REQUISICAO">Requisições de vaga</option><option value="ALTERACAO">Alterações de recrutador</option></select><span class="spacer"></span></div><div id="apBody"><div class="sk" style="height:160px"></div></div>`;
+  v.innerHTML = `<div class="toolbar" style="margin-top:0"><div class="seg" id="apTab"><button data-v="PENDENTE">Pendentes</button><button data-v="TODAS">Histórico</button></div><select class="input" id="apTipo"><option value="">Tipo: Todos</option><option value="REQUISICAO">Requisições de vaga</option><option value="ALTERACAO">Alterações de recrutador</option></select><span class="spacer"></span>${tab === 'PENDENTE' ? `<button class="btn ok" id="apTudo" disabled>${ic('check')} Aprovar tudo</button>` : ''}</div><div id="apBody"><div class="sk" style="height:160px"></div></div>`;
   $$('#apTab button').forEach(b => { b.classList.toggle('on', b.dataset.v === tab); b.onclick = () => { setV('aprovTab', b.dataset.v); route(); }; });
   let list = [];
   const draw = () => {
     const t = $('#apTipo').value;
     const rows = list.filter(s => (tab === 'TODAS' || s.status === 'PENDENTE') && (!t || s.tipo === t));
+    const bt = $('#apTudo'); if (bt) { bt.disabled = !rows.length; bt.innerHTML = `${ic('check')} Aprovar tudo${rows.length ? ' (' + rows.length + ')' : ''}`; bt.onclick = () => aprovarTudo(rows, reload); }
     $('#apBody').innerHTML = rows.length ? `<div class="grid" style="gap:12px">${rows.map(s => solCard(s, true)).join('')}</div>` : `<div class="card empty">${ic('check')}<div>${tab === 'PENDENTE' ? 'Nenhuma aprovação pendente.' : 'Nenhuma solicitação.'}</div></div>`;
     $$('#apBody .sol').forEach(el => {
       const s = list.find(x => x.id === el.dataset.id);
@@ -7509,6 +7514,30 @@ async function pgAprov() {
   const reload = async () => { try { list = (await api('listSolicitacoes')).solicitacoes; if (rt !== S.rt || !$('#apTipo')) return; draw(); } catch (e) { toast(e.message, true); } };
   $('#apTipo').onchange = draw;
   await reload();
+}
+// aprova todas as pendentes da lista; requisição: usa as vagas já abertas que combinam (setor + função), senão cria posição nova (aumenta o padrão só em aumento de quadro/abertura de loja)
+async function aprovarTudo(rows, done) {
+  const pend = rows.filter(s => s.status === 'PENDENTE'); if (!pend.length) return;
+  if (!await confirmBox(`Aprovar as <b>${pend.length}</b> solicitação(ões) pendente(s) desta lista?<br><span class="muted">Requisições usam as vagas já abertas que combinam com setor e função; se não houver, abrem posição nova (o quadro padrão só aumenta em “Aumento de quadro” e “Abertura de loja”). Responsável: ${h(S.user.nome)}.</span>`, 'Aprovar tudo')) return;
+  let ok = 0; const erros = [], usadas = new Set();
+  for (const s of pend) {
+    try {
+      let decisao;
+      if (s.tipo === 'REQUISICAO') {
+        const p = s.payload || {}, l = lojaBy(p.loja); if (!l) throw new Error('loja fora do seu acesso');
+        const qtd = +p.qtd || 1, aumento = /AUMENTO|ABERTURA/.test(norm(p.motivo)), fn = norm(p.funcao).replace(/[^A-Z]/g, '').slice(0, 5);
+        const sug = aumento ? [] : l.rows.filter(r => r.vagaAberta && !usadas.has(l.key + r.row) && r.setor === p.setor && norm(r.funcao).replace(/[^A-Z]/g, '').startsWith(fn)).slice(0, qtd);
+        const modo = sug.length >= qtd ? 'existente' : 'nova';
+        if (modo === 'existente') sug.forEach(r => usadas.add(l.key + r.row));
+        decisao = { modo, rows: modo === 'existente' ? sug.map(r => ({ row: r.row, expect: expectOf(r) })) : [], responsavel: S.user.nome, aumentarPadrao: modo === 'nova' && aumento };
+      }
+      await api('decidirSolicitacao', Object.assign({ id: s.id, aprovar: true, comentario: '' }, decisao ? { decisao } : {}));
+      ok++;
+    } catch (e) { erros.push((s.resumo || s.id) + ': ' + e.message); }
+  }
+  toast(`${ok} aprovada(s)` + (erros.length ? ` · ${erros.length} com erro` : ''), !!erros.length);
+  if (erros.length) modal({ title: 'Algumas não foram aprovadas', icon: 'alert', body: `<ul style="margin:0;padding-left:18px">${erros.map(x => `<li>${h(x)}</li>`).join('')}</ul>`, foot: '<button class="btn" data-close>Fechar</button>' });
+  bgReload(); if (done) done();
 }
 function decidir(s, aprovar, done) {
   modal({

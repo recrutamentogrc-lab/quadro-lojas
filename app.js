@@ -5142,7 +5142,7 @@ function openEpiNova() {
       <div class="row2"><div class="field" style="position:relative"><label style="display:flex;justify-content:space-between;align-items:center">Colaborador <span class="faint" id="epBzSt" style="font-size:11px;font-weight:500">${ic('refresh')} buscando no Bizneo…</span></label><input class="input" id="epN" placeholder="Digite o nome e escolha na lista" autocomplete="off"><div class="ep-lst hidden" id="epLst"></div></div>
       <div class="field"><label>Data da entrega</label><input class="input" id="epD" type="date" value="${todayISO()}"></div></div>
       <div class="row2"><div class="field"><label>CPF do colaborador</label><input class="input" id="epC" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"></div><div class="field"><label>Data de admissão</label><input class="input" id="epAd" type="date"></div></div>
-      <div class="field"><label>CNPJ em que foi admitido</label><input class="input" id="epCj" inputmode="numeric" placeholder="00.000.000/0000-00" maxlength="18"></div>
+      <div class="row2"><div class="field"><label>CNPJ em que foi admitido</label><input class="input" id="epCj" inputmode="numeric" placeholder="00.000.000/0000-00" maxlength="18"></div><div class="field"><label>Razão social</label><input class="input" id="epRz" placeholder="Empresa empregadora"></div></div>
       <div class="row3"><div class="field"><label>Função</label><input class="input" id="epF"></div><div class="field"><label>Setor</label><input class="input" id="epS"></div><div class="field"><label>Loja</label><input class="input" id="epL"></div></div>
       <div class="field"><label>EPIs entregues</label><div class="faint" style="font-size:11.5px;margin-bottom:6px">EPI · CA (certificado de aprovação) · quantidade</div><div id="epIt">${linha()}</div><datalist id="dlEpi">${cat.map(x => `<option value="${h(x)}">`).join('')}</datalist><button class="btn sm" id="epAdd">${ic('plus')} Adicionar EPI</button></div>
       <div class="row2"><div class="field"><label>Motivo</label><select class="input" id="epM">${EPI_MOTIVOS.map(x => `<option>${x}</option>`).join('')}</select></div><div class="field"><label>Observação</label><input class="input" id="epO" placeholder="Opcional"></div></div>
@@ -5175,7 +5175,7 @@ function openEpiNova() {
         bzSel = null; lst.classList.add('hidden');
         inp.value = p.nome; lkSel = p.lk || '';
         $('#epF', m.el).value = p.funcao || ''; $('#epS', m.el).value = p.setor || ''; $('#epL', m.el).value = p.loja || '';
-        $('#epC', m.el).value = ''; $('#epAd', m.el).value = ''; $('#epCj', m.el).value = p.lk && cnpjDe_(p.lk) ? fmtCj(cnpjDe_(p.lk)) : '';
+        $('#epC', m.el).value = ''; $('#epAd', m.el).value = ''; $('#epCj', m.el).value = p.lk && cnpjDe_(p.lk) ? fmtCj(cnpjDe_(p.lk)) : ''; $('#epRz', m.el).value = p.lk ? razaoDe_(p.lk) || '' : '';
         if (!p.bz) {
           // escolheu antes da lista do Bizneo chegar: espera e procura a mesma pessoa lá
           if (carregando) { const ant = inp.value; st.innerHTML = `${ic('refresh')} buscando CPF no Bizneo…`; await carregando; if (inp.value !== ant) return; }
@@ -5188,6 +5188,7 @@ function openEpiNova() {
           if (x.cpf) $('#epC', m.el).value = x.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
           if (x.admissao) $('#epAd', m.el).value = x.admissao;
           if (x.cnpj) $('#epCj', m.el).value = fmtCj(x.cnpj);
+          if (x.empresa) $('#epRz', m.el).value = x.empresa;
           if (!x.cpf) toast('CPF não está cadastrado no Bizneo para esta pessoa. Digite o CPF.', true);
           const it = $('.ep-it [data-k=epi]', m.el); if (it && !it.value) it.focus();
         } catch (er) { toast(er.message, true); }
@@ -5221,7 +5222,7 @@ function openEpiNova() {
         if (!$('#epOri', m.el).checked) throw new Error('Confirme que o colaborador recebeu a orientação sobre o uso dos EPIs');
         if (ass.vazio()) throw new Error('Falta a assinatura do colaborador');
         const lk = lkSel || (S.data.lojas.find(l => norm(l.nome) === norm($('#epL', m.el).value)) || {}).key || '';
-        const ficha = { nome: $('#epN', m.el).value.trim(), cpf, matricula: (bzSel && bzSel.matricula) || '', admissao: $('#epAd', m.el).value, data: $('#epD', m.el).value, funcao: $('#epF', m.el).value.trim(), setor: $('#epS', m.el).value.trim(), loja: $('#epL', m.el).value.trim(), empresa: (bzSel && bzSel.empresa) || (lk ? razaoDe_(lk) : ''), cnpj: $('#epCj', m.el).value.replace(/\D/g, ''), itens, motivo: $('#epM', m.el).value, obs: $('#epO', m.el).value.trim(), orientacao: true, dispositivo: navigator.userAgent, assinatura: ass.png() };
+        const ficha = { nome: $('#epN', m.el).value.trim(), cpf, matricula: (bzSel && bzSel.matricula) || '', admissao: $('#epAd', m.el).value, data: $('#epD', m.el).value, funcao: $('#epF', m.el).value.trim(), setor: $('#epS', m.el).value.trim(), loja: $('#epL', m.el).value.trim(), empresa: $('#epRz', m.el).value.trim(), cnpj: $('#epCj', m.el).value.replace(/\D/g, ''), itens, motivo: $('#epM', m.el).value, obs: $('#epO', m.el).value.trim(), orientacao: true, dispositivo: navigator.userAgent, assinatura: ass.png() };
         const j = await api('epiSalvar', { ficha });
         m.close(); toast('Ficha de EPI salva e PDF gerado'); EPI_ = null; if (/^#\/epi/.test(location.hash)) route(true);
         if (j && j.id) openEpiVer(j.id);
@@ -5235,7 +5236,7 @@ async function openEpiVer(id) {
   modal({
     title: 'Ficha de EPI · ' + h(String(f.nome).split(' ').slice(0, 3).join(' ')), icon: 'shield', wide: true,
     body: `<div class="muted" style="font-size:13px;line-height:1.7">Colaborador: <b style="color:var(--text)">${h(f.nome)}</b><br>Função: ${h(f.funcao || '—')} · Setor: ${h(f.setor || '—')} · Loja: ${h(f.loja || '—')}<br>Data da entrega: <b style="color:var(--text)">${h(isoToBR(f.data))}</b> · Motivo: ${h(f.motivo || '—')}${f.obs ? '<br>Observação: ' + h(f.obs) : ''}</div>
-      ${f.cpf ? `<div class="muted" style="font-size:13px">CPF: ${h(String(f.cpf).replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'))}${f.admissao ? ' · Admissão: ' + h(isoToBR(f.admissao)) : ''}${f.cnpj ? ' · CNPJ: ' + h(String(f.cnpj).replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')) : ''}</div>` : ''}
+      ${f.cpf ? `<div class="muted" style="font-size:13px">CPF: ${h(String(f.cpf).replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'))}${f.admissao ? ' · Admissão: ' + h(isoToBR(f.admissao)) : ''}${f.empresa ? '<br>Empresa: ' + h(f.empresa) : ''}${f.cnpj ? ' · CNPJ: ' + h(String(f.cnpj).replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')) : ''}</div>` : ''}
       <div class="tbl-wrap mt"><table class="tbl"><thead><tr><th>EPI</th><th>CA</th><th>Qtd.</th></tr></thead><tbody>${f.itens.map(x => `<tr><td>${h(x.epi)}</td><td>${h(x.ca || '—')}</td><td>${h(x.qtd)}</td></tr>`).join('')}</tbody></table></div>
       <div class="mt" style="text-align:center"><img src="${h(f.assinatura)}" alt="Assinatura" style="max-width:100%;width:360px;background:#fff;border-radius:10px;border:1px solid var(--border)"><div class="faint" style="font-size:12px">Assinatura de ${h(f.nome)} · registrada por ${h(f.por || '')}${f.emBR ? ' em ' + h(f.emBR) : ''}</div>${f.hash ? `<div class="faint mono" style="font-size:10.5px;margin-top:6px;word-break:break-all">Código de integridade: ${h(f.hash)}</div>` : ''}</div>`,
     foot: `${isAdmin() ? `<button class="btn danger" id="evDel" style="margin-right:auto">${ic('trash')} Excluir</button>` : ''}<button class="btn" data-close>Fechar</button><button class="btn" id="evPr" title="Versão simples para imprimir">${ic('file')} Imprimir</button><button class="btn primary" id="evPdf">${ic('download')} Baixar PDF</button>`,

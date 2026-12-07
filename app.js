@@ -5777,31 +5777,26 @@ function openRow(l, r) {
         <div class="field"><label>Função</label><input class="input" id="eFunc" list="dlFunc" value="${h(r.funcao)}" ${ed ? '' : 'readonly'}><datalist id="dlFunc">${funcs.map(x => `<option value="${h(x)}">`).join('')}</datalist></div>
       </div>
       <div class="field"><label>Contrato</label>${chipPicker('contrato', opc(l, 'contrato'), r.contrato)}</div>
-      <div class="field"><label>Situação</label>${chipPicker('situacao', opc(l, 'situacao'), r.situacao)}</div>
       <div class="field"><label>Tag</label>${chipPicker('tag', opc(l, 'tag'), r.tag)}</div>
       <div class="field" style="max-width:180px"><label>QT (peso no quadro)</label><input class="input" id="eQt" type="number" step="0.01" value="${r.qt}" ${ed ? '' : 'readonly'}></div>
       ${r.nome ? '<div id="rowMov"></div>' : ''}`,
     foot: ed ? `
       ${isAdmin() ? `<button class="btn danger" data-act="del" style="margin-right:auto">${ic('trash')} Remover posição</button>` : ''}
       ${r.nome ? `<button class="btn danger" data-act="desl">${ic('door')} Desligar colaborador</button>` : ''}
-      ${r.nome && !r.isVaga ? `<button class="btn" data-act="licmat" title="Abre a requisição de vaga para cobrir a licença">${ic('plus')} Licença maternidade</button><button class="btn" data-act="licinss" title="Abre a requisição de vaga para cobrir o afastamento">${ic('plus')} Licença INSS</button>` : ''}
-      ${r.nome && !r.isVaga ? `<button class="btn" data-act="abrir">${ic('door')} Aviso prévio</button>` : ''}
+      ${r.nome && !r.isVaga ? `<button class="btn" data-act="abrir" title="Aviso prévio, troca, férias, licenças… a pessoa continua no quadro">${ic('plus')} Abrir vaga</button>` : ''}
       ${r.nome && !r.vagaAberta ? `<button class="btn ok" data-act="mov">${ic('swap')} Movimentar</button>` : ''}
       ${r.isVaga ? `<button class="btn ok" data-act="fill">${ic('check')} Preencher vaga</button>` : ''}
-      <button class="btn primary" data-act="save">Salvar alterações</button>` : `${r.nome && !r.isVaga ? `<button class="btn" data-act="licmat">${ic('plus')} Licença maternidade</button><button class="btn" data-act="licinss">${ic('plus')} Licença INSS</button>` : ''}<button class="btn" data-close>Fechar</button>`,
+      <button class="btn primary" data-act="save">Salvar alterações</button>` : `<button class="btn" data-close>Fechar</button>`,
     onMount: m => {
       if (!ed) $$('.optchips .chip', m.el).forEach(c => c.style.pointerEvents = 'none'); else bindPickers(m.el);
       // quadro ADM: só uma senioridade por pessoa (Júnior, Pleno ou Sênior)
       if (ed && isAdmLoja(l)) { const SK = SEN.map(x => norm(x.k)); $$('[data-picker="tag"] .chip', m.el).forEach(c => { if (!SK.includes(norm(c.dataset.v))) return; const orig = c.onclick; c.onclick = () => { $$('[data-picker="tag"] .chip', m.el).forEach(x => { if (x !== c && SK.includes(norm(x.dataset.v))) x.classList.remove('on'); }); orig(); }; }); }
       const act = a => $(`[data-act="${a}"]`, m.el);
       if (act('save')) act('save').onclick = e => run(e.currentTarget, async () => {
-        await api('saveRow', { loja: l.key, row: r.row, expect: expectOf(r), data: { nome: $('#eNome', m.el).value.trim().toUpperCase(), funcao: $('#eFunc', m.el).value.trim(), contrato: pickVal(m.el, 'contrato'), situacao: pickVal(m.el, 'situacao'), tag: pickVal(m.el, 'tag'), qt: +$('#eQt', m.el).value !== +r.qt ? $('#eQt', m.el).value : '' } });
+        await api('saveRow', { loja: l.key, row: r.row, expect: expectOf(r), data: { nome: $('#eNome', m.el).value.trim().toUpperCase(), funcao: $('#eFunc', m.el).value.trim(), contrato: pickVal(m.el, 'contrato'), situacao: r.situacao, tag: pickVal(m.el, 'tag'), qt: +$('#eQt', m.el).value !== +r.qt ? $('#eQt', m.el).value : '' } });
         m.close(); toast('Posição atualizada'); S.hl = r.row; bgReload();
       });
       if (act('abrir')) act('abrir').onclick = () => { m.close(); openAbrirVaga(l, r); };
-      const lic = mot => () => { m.close(); openRequisicao({ loja: l.key, setor: r.setor, funcao: r.funcao, motivo: mot, substitui: r.nome, obs: mot + ' de ' + r.nome + ': vaga para cobrir o afastamento.' }); };
-      if (act('licmat')) act('licmat').onclick = lic('Licença maternidade');
-      if (act('licinss')) act('licinss').onclick = lic('Licença INSS');
       if (act('mov')) act('mov').onclick = () => { m.close(); openMovimentar(l, r); };
       if (r.nome && $('#rowMov', m.el)) api('listMovimentacoes', { nome: r.nome, n: 20 }, { silent: true }).then(j => { const el = $('#rowMov', m.el); if (!el || !(j.movimentacoes || []).length) return; movCss(); el.innerHTML = `<label style="font-weight:700;font-size:12.5px">${ic('history')} Movimentações</label><div class="mv-hist">${j.movimentacoes.map(x => `<div><b>${h(x.tipo)}</b> · ${h(x.efetiva ? isoToBR(x.efetiva) : x.data.slice(0, 10))}<br><span class="muted">${h(LOJA_NOMES[x.deLoja] || x.deLoja)} · ${h(x.deSetor)} · ${h(x.deFuncao)} → ${h(LOJA_NOMES[x.paraLoja] || x.paraLoja)} · ${h(x.paraSetor)} · ${h(x.paraFuncao)}</span>${x.obs ? `<br><span class="faint">${h(x.obs)}</span>` : ''}</div>`).join('')}</div>`; }).catch(() => {});
       if (act('desl')) act('desl').onclick = () => { m.close(); openDesligar(l, r); };
@@ -5935,23 +5930,35 @@ function movCss() {
   document.head.appendChild(s);
 }
 
+const ABRIR_MOT = [
+  { k: 'EM AVISO', t: 'Aviso prévio', d: 'Sai do quadro sozinha no fim do aviso' },
+  { k: 'DEMISSAO', t: 'Demissão', d: 'Vai sair; vaga aberta antes' },
+  { k: 'TROCA', t: 'Troca', d: 'Vai trocar de setor/loja/função' },
+  { k: 'FERIAS', t: 'Férias', d: 'Cobertura das férias' },
+  { k: 'LICENCA MATERNIDADE', t: 'Licença maternidade', d: 'Cobertura da licença' },
+  { k: 'LICENCA INSS', t: 'Licença INSS', d: 'Cobertura do afastamento' }
+];
 function openAbrirVaga(l, r) {
+  const st = { k: 'EM AVISO' };
   modal({
-    title: 'Abrir vaga (aviso, promoção ou transferência)', icon: 'swap',
-    body: `<p class="muted" style="margin-top:0">${h(r.funcao)} · ${h(r.setor)} · ${lojaPill(l.key)}<br>Colaborador atual: <b style="color:var(--text)">${h(r.nome)}</b></p>
-      <div class="field"><label>Motivo</label>
-        <select class="input" id="aMot">
-          <option value="EM AVISO">Em aviso prévio (mantém o nome e marca "EM AVISO, VAGA")</option>
-          <option value="Promoção">Promoção / mudança de função</option>
-          <option value="Transferência">Transferência de loja</option>
-        </select></div>
+    title: 'Abrir vaga', icon: 'plus',
+    body: `<p class="muted" style="margin-top:0">${h(r.funcao)} · ${h(r.setor)} · ${lojaPill(l.key)}<br>Colaborador: <b style="color:var(--text)">${h(r.nome)}</b> continua no quadro; a vaga aparece em Vagas.</p>
+      <div class="field"><label>Motivo</label><div class="optchips" id="aMot">${ABRIR_MOT.map(x => `<span class="chip ${x.k === st.k ? 'on' : ''}" data-k="${x.k}" title="${h(x.d)}">${h(x.t)}</span>`).join('')}</div><div class="faint" id="aMotD" style="font-size:12px;margin-top:6px"></div></div>
+      <div class="field" id="aFimW"><label>Último dia do aviso</label><input class="input" type="date" id="aFim" style="max-width:220px"><div class="faint" style="font-size:12px;margin-top:4px">No dia seguinte a pessoa sai do quadro sozinha (só sai o nome; a vaga continua aberta). Não registra desligamento.</div></div>
       <div class="field"><label>Responsável pela seleção</label><input class="input" id="aResp" value="${h(S.user.nome)}"></div>
       <div class="field"><label>Observação</label><textarea class="input" id="aObs" placeholder="Opcional"></textarea></div>`,
-    foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="aOk">${ic('door')} Abrir vaga</button>`,
-    onMount: m => $('#aOk', m.el).onclick = e => run(e.currentTarget, async () => {
-      await api('abrirVaga', { loja: l.key, row: r.row, expect: expectOf(r), setor: r.setor, motivo: $('#aMot', m.el).value, responsavel: $('#aResp', m.el).value, obs: $('#aObs', m.el).value });
-      m.close(); toast('Vaga aberta e enviada para Vagas'); S.hl = r.row; bgReload();
-    })
+    foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="aOk">${ic('plus')} Abrir vaga</button>`,
+    onMount: m => {
+      const sync = () => { const x = ABRIR_MOT.find(y => y.k === st.k); $$('#aMot .chip', m.el).forEach(c => c.classList.toggle('on', c.dataset.k === st.k)); $('#aMotD', m.el).textContent = x.d; $('#aFimW', m.el).classList.toggle('hidden', st.k !== 'EM AVISO'); };
+      $$('#aMot .chip', m.el).forEach(c => c.onclick = () => { st.k = c.dataset.k; sync(); }); sync();
+      $('#aOk', m.el).onclick = e => run(e.currentTarget, async () => {
+        const x = ABRIR_MOT.find(y => y.k === st.k), aviso = st.k === 'EM AVISO', fim = $('#aFim', m.el).value;
+        if (aviso && !fim) throw new Error('Informe o último dia do aviso prévio');
+        const obs = [aviso ? 'Aviso até ' + isoToBR(fim) : '', $('#aObs', m.el).value.trim()].filter(Boolean).join(' · ');
+        await api('abrirVaga', { loja: l.key, row: r.row, expect: expectOf(r), setor: r.setor, motivo: aviso ? 'EM AVISO' : x.t, manter: true, sitVaga: x.k, fimAviso: aviso ? fim : '', responsavel: $('#aResp', m.el).value, obs });
+        m.close(); toast(aviso ? `Vaga aberta. ${r.nome.split(' ')[0]} sai do quadro depois de ${isoToBR(fim)}` : 'Vaga aberta e enviada para Vagas'); S.hl = r.row; bgReload();
+      });
+    }
   });
 }
 
@@ -8857,7 +8864,7 @@ const LOCAL = {
   desligarLote: p => (p.itens || []).forEach(it => localDesligar(Object.assign({}, it, { dataDesligamento: p.dataDesligamento, tipo: p.tipo, responsavel: p.responsavel }))),
   preencherVaga: p => localFill(p),
   alocar: p => { localFill(p); const c = (S.data.contratacoes.rows || []).find(x => x.row === p.contrRow); if (c && S.ck.status) c[S.ck.status] = p.statusAlocado || 'Alocado'; },
-  abrirVaga: p => { const r = findRow(p.loja, p.row); if (!r) return; if (p.motivo === 'EM AVISO') r.situacao = 'EM AVISO, VAGA'; else Object.assign(r, { nome: '', situacao: 'VAGA', tag: '', tempo: '' }); r.info = { etapa: 'Aberta', responsavel: p.responsavel || S.user.nome, abertura: todayISO(), candidatos: '', motivo: p.motivo, obs: p.obs || '', hist: [{ e: 'Aberta', d: todayISO() }] }; },
+  abrirVaga: p => { const r = findRow(p.loja, p.row); if (!r) return; if (p.motivo === 'EM AVISO' || p.manter) r.situacao = (p.motivo === 'EM AVISO' ? 'EM AVISO' : String(p.sitVaga || 'TROCA')) + ', VAGA'; else Object.assign(r, { nome: '', situacao: 'VAGA', tag: '', tempo: '' }); r.info = { etapa: 'Aberta', responsavel: p.responsavel || S.user.nome, abertura: todayISO(), candidatos: '', motivo: p.motivo, obs: p.obs || '', hist: [{ e: 'Aberta', d: todayISO() }] }; },
   saveRow: p => { const r = findRow(p.loja, p.row); if (!r) return; const d = p.data; Object.assign(r, { nome: d.nome, funcao: d.funcao || r.funcao, contrato: d.contrato, situacao: String(d.situacao || '').toUpperCase(), tag: d.tag }); if (d.qt) r.qt = +d.qt; },
   setVagaInfo: p => { const r = findRow(p.loja, p.row); if (!r) return; r.info = Object.assign({ etapa: 'Aberta', abertura: todayISO(), hist: [] }, r.info || {}, p.data); },
   setVagaInfoLote: p => (p.itens || []).forEach(it => { const r = findRow(it.loja, it.row); if (r) r.info = Object.assign({ etapa: 'Aberta', abertura: todayISO(), hist: [] }, r.info || {}, p.data); }),

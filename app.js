@@ -5409,7 +5409,10 @@ const dpAdmDaContr = row => DP_ && DP_.dados ? DP_.dados.adm.find(a => String(a.
 
 async function pgDp(aba) {
   if (!DP_ABAS[aba]) aba = 'deslig';
-  const f = getF('dp_' + aba); f.st = f.st || ''; f.loja = f.loja || ''; f.q = f.q || ''; f.mes = f.mes || '';
+  const f = getF('dp_' + aba); f.q = f.q || '';
+  // filtros com escolha múltipla (lojas, meses e situações)
+  const arr = x => Array.isArray(x) ? x : x ? [x] : [];
+  f.sts = arr(f.sts || f.st); f.lojas = arr(f.lojas || f.loja); f.meses = arr(f.meses || f.mes); delete f.st; delete f.loja; delete f.mes;
   setTitle('Departamento Pessoal', 'Pedidos de admissão, desligamento, mudança de função e treinamentos · mesma base da Central do DP');
   const v = $('#view'), rt = S.rt;
   v.innerHTML = `<div class="chips" id="dpAbas" style="margin-bottom:12px">${Object.entries(DP_ABAS).map(([k, x]) => `<a class="chip ${k === aba ? 'on' : ''}" href="#/dp/${k}">${ic(x[1])} ${x[0]}</a>`).join('')}</div>
@@ -5424,9 +5427,9 @@ async function pgDp(aba) {
     const q = norm(f.q);
     const L = todos.filter(r => {
       const s = aba === 'trein' ? dpStatus(aba, r) : dpStatus(aba, r).st;
-      if (f.st && s !== f.st) return false;
-      if (f.loja && r.loja !== f.loja) return false;
-      if (f.mes && String(dpDataRef(aba, r) || '').slice(0, 7) !== f.mes) return false;
+      if (f.sts.length && !f.sts.includes(s)) return false;
+      if (f.lojas.length && !f.lojas.includes(r.loja)) return false;
+      if (f.meses.length && !f.meses.includes(String(dpDataRef(aba, r) || '').slice(0, 7))) return false;
       if (q && !norm([r.nome, r.cargo, r.setor, r.loja, r.tipo, r.contrato, r.tema, r.instrutor, r.cargoAtual, r.cargoTeste, r.responsavel].join(' ')).includes(q)) return false;
       return true;
     });
@@ -5436,18 +5439,18 @@ async function pgDp(aba) {
       <div class="toolbar" style="margin-top:0">
         <button class="btn primary" id="dpNovo">${ic('plus')} ${aba === 'deslig' ? 'Registrar desligamento' : aba === 'adm' ? 'Registrar admissão' : aba === 'mud' ? 'Registrar mudança de função' : 'Novo treinamento'}</button>
         <input class="input" id="dpQ" placeholder="Buscar nome, cargo, loja…" value="${h(f.q)}" style="max-width:240px">
-        <select class="input" id="dpLoja" style="max-width:150px"><option value="">Todas as lojas</option>${DP_LOJAS.map(l => `<option ${f.loja === l ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <select class="input" id="dpMes" style="max-width:170px"><option value="">Todos os meses</option>${meses.map(m => `<option value="${m}" ${f.mes === m ? 'selected' : ''}>${['', 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][+m.slice(5)]}/${m.slice(0, 4)}</option>`).join('')}</select>
+        ${dpMulti('dpLoja', 'Todas as lojas', DP_LOJAS.map(l => [l, l]), f.lojas)}
+        ${dpMulti('dpMes', 'Todos os meses', meses.map(m => [m, nomeMes(m)]), f.meses)}
         <span class="spacer"></span>
         <button class="btn" id="dpAt" title="Atualizar">${ic('refresh')}</button><button class="btn" id="dpX" title="Exportar">${ic('download')}</button>
       </div>
-      ${aba === 'trein' ? '' : `<div class="chips" id="dpSt" style="margin:10px 0"><span class="chip ${!f.st ? 'on' : ''}" data-s="">Todos <span class="n">${todos.length}</span></span>${Object.entries(DP_ST_LBL).map(([k, x]) => `<span class="chip ${f.st === k ? 'on' : ''}" data-s="${k}">${x[0]} <span class="n">${cnt[k] || 0}</span></span>`).join('')}${vencendo ? `<span class="badge b-bad" style="margin-left:6px">${ic('alert')} ${vencendo} com prazo de pagamento em até 3 dias</span>` : ''}</div>`}
-      <div class="dp-list">${L.length ? L.map(r => dpCard(aba, r)).join('') : `<div class="card empty">Nenhum registro${f.st || f.loja || f.mes || f.q ? ' com esses filtros' : ''}.</div>`}</div>`;
+      ${aba === 'trein' ? '' : `<div class="chips" id="dpSt" style="margin:10px 0"><span class="chip ${!f.sts.length ? 'on' : ''}" data-s="">Todos <span class="n">${todos.length}</span></span>${Object.entries(DP_ST_LBL).map(([k, x]) => `<span class="chip ${f.sts.includes(k) ? 'on' : ''}" data-s="${k}">${x[0]} <span class="n">${cnt[k] || 0}</span></span>`).join('')}${vencendo ? `<span class="badge b-bad" style="margin-left:6px">${ic('alert')} ${vencendo} com prazo de pagamento em até 3 dias</span>` : ''}</div>`}
+      <div class="dp-list">${L.length ? L.map(r => dpCard(aba, r)).join('') : `<div class="card empty">Nenhum registro${f.sts.length || f.lojas.length || f.meses.length || f.q ? ' com esses filtros' : ''}.</div>`}</div>`;
     $('#dpNovo').onclick = () => dpForm(aba, null);
     $('#dpQ').oninput = e => { f.q = e.target.value; saveF(); const p = e.target.selectionStart; draw(); const i = $('#dpQ'); i.focus(); i.setSelectionRange(p, p); };
-    $('#dpLoja').onchange = e => { f.loja = e.target.value; saveF(); draw(); };
-    $('#dpMes').onchange = e => { f.mes = e.target.value; saveF(); draw(); };
-    $$('#dpSt .chip').forEach(c => c.onclick = () => { f.st = c.dataset.s; saveF(); draw(); });
+    dpMultiBind('dpLoja', v => { f.lojas = v; saveF(); draw(); });
+    dpMultiBind('dpMes', v => { f.meses = v; saveF(); draw(); });
+    $$('#dpSt .chip').forEach(c => c.onclick = () => { const k = c.dataset.s; f.sts = !k ? [] : f.sts.includes(k) ? f.sts.filter(x => x !== k) : f.sts.concat(k); saveF(); draw(); });
     $('#dpAt').onclick = e => run(e.currentTarget, async () => { await dpCarregar(true); route(true); });
     $('#dpX').onclick = () => dpExport(aba, L);
     $$('.dp-card [data-tg]').forEach(b => b.onclick = () => b.closest('.dp-card').classList.toggle('aberto'));
@@ -5459,6 +5462,22 @@ async function pgDp(aba) {
     $$('.dp-card input[data-campo]').forEach(i => i.onchange = () => dpCampo(aba, todos.find(r => r._key === i.closest('.dp-card').dataset.k), i));
   };
   draw();
+}
+const nomeMes = m => ['', 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][+m.slice(5)] + '/' + m.slice(0, 4);
+// caixa de seleção múltipla: clica e marca quantas opções quiser
+function dpMulti(id, todos, ops, sel) {
+  const lbl = !sel.length ? todos : sel.length === 1 ? (ops.find(o => o[0] === sel[0]) || [0, sel[0]])[1] : sel.length + ' selecionados';
+  return `<div class="dp-ms" id="${id}"><button type="button" class="input dp-ms-b">${h(lbl)} ${ic('chevron')}</button><div class="dp-ms-p hidden"><label class="dp-ms-o"><input type="checkbox" data-all ${!sel.length ? 'checked' : ''}> <b>${h(todos)}</b></label>${ops.map(o => `<label class="dp-ms-o"><input type="checkbox" value="${h(o[0])}" ${sel.includes(o[0]) ? 'checked' : ''}> ${h(o[1])}</label>`).join('')}<div style="display:flex;justify-content:flex-end;padding:6px 8px 2px"><button type="button" class="btn sm primary" data-ok>Aplicar</button></div></div></div>`;
+}
+function dpMultiBind(id, onOk) {
+  const el = $('#' + id); if (!el) return;
+  const p = $('.dp-ms-p', el), all = $('[data-all]', el), cks = $$('input[value]', el);
+  $('.dp-ms-b', el).onclick = ev => { ev.stopPropagation(); $$('.dp-ms-p').forEach(x => { if (x !== p) x.classList.add('hidden'); }); p.classList.toggle('hidden'); };
+  p.onclick = ev => ev.stopPropagation();
+  all.onchange = () => { if (all.checked) cks.forEach(c => { c.checked = false; }); };
+  cks.forEach(c => c.onchange = () => { all.checked = !cks.some(x => x.checked); });
+  $('[data-ok]', el).onclick = () => { p.classList.add('hidden'); onOk(cks.filter(c => c.checked).map(c => c.value)); };
+  if (!window.__dpMsFecha) { window.__dpMsFecha = 1; document.addEventListener('click', () => $$('.dp-ms-p').forEach(x => x.classList.add('hidden'))); }
 }
 function dpCard(aba, r) {
   const k = h(r._key);

@@ -4989,7 +4989,8 @@ async function pgAlmoco(arg) {
   if ($('#alAc')) $('#alAc').onclick = openAlmAcesso;
   if ($('#alFCp')) $('#alFCp').onclick = () => copiar_(almFinUrl_(C.tokenFin), 'Link do financeiro copiado');
   $('#alFNovo').onclick = async e => { if (C.tokenFin && !await confirmBox('Gerar um link novo para o financeiro? <b>O link atual para de funcionar.</b>', 'Gerar novo link', true)) return; run(e.currentTarget, async () => { const j = await api('almFinLink', {}); C.tokenFin = j.tokenFin; copiar_(almFinUrl_(j.tokenFin), 'Link do financeiro criado e copiado'); route(true); }); };
-  $$('#alAba button').forEach(b => b.onclick = () => { f.aba = b.dataset.v; saveF(); route(true); });
+  // com a data no endereço (#/almoco/AAAA-MM-DD) a tela volta sempre para "Por dia": ao trocar de aba, tira a data do endereço
+  $$('#alAba button').forEach(b => b.onclick = () => { f.aba = b.dataset.v; saveF(); if (f.aba !== 'dia' && /^#\/almoco\/\d/.test(location.hash)) location.hash = '#/almoco'; else route(true); });
   const B = $('#alBody');
   if (f.aba === 'cad') return almCadastro(B, C, f);
   if (f.aba === 'mes') {

@@ -5043,9 +5043,10 @@ async function pgAlmoco(arg) {
         <div class="field"><label>Horário (opcional)</label><input class="input" id="aiH" type="time" style="width:auto"></div>
         ${L.length ? `<div class="input-icon search" style="margin-bottom:8px">${ic('search')}<input class="input" id="aiQ" placeholder="Buscar no cadastro" style="width:100%"></div>
         <div id="aiL" style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:12px;padding:4px 10px;margin-bottom:12px">${L.map(p => `<label class="ai-p" style="display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;border-bottom:1px solid var(--border)" data-n="${h(norm(p.nome + ' ' + (p.cargo || '')))}"><input type="checkbox" value="${h(p.id)}"><span><b>${h(p.nome)}</b>${p.cargo ? `<br><small class="faint">${h(p.cargo)}</small>` : ''}</span></label>`).join('')}</div>` : ''}
-        <div class="field"><label>Pessoa fora da lista (opcional)</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="input" id="aiN" placeholder="Nome completo" style="flex:2 1 200px"><input class="input" id="aiC" placeholder="Cargo ou setor" style="flex:1 1 140px"></div></div>`,
+        <div class="field"><label>Pessoa fora da lista (opcional)</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="input" id="aiN" list="aiDl" placeholder="Nome completo (funcionário aparece na lista)" autocomplete="off" style="flex:2 1 200px"><datalist id="aiDl">${uniq(S.all.filter(r => r.nome).map(r => r.nome)).map(n => { const r = S.all.find(x => x.nome === n); return `<option value="${h(n)}">${h(r.funcao || '')}</option>`; }).join('')}</datalist><input class="input" id="aiC" placeholder="Cargo ou setor" style="flex:1 1 140px"></div></div>`,
       foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="aiOk">${ic('check')} Incluir</button>`,
       onMount: m => {
+        $('#aiN', m.el).onchange = () => { const r = S.all.find(x => x.nome && norm(x.nome) === norm($('#aiN', m.el).value)); if (r && !$('#aiC', m.el).value) $('#aiC', m.el).value = r.funcao || ''; };
         const q = $('#aiQ', m.el); if (q) q.oninput = () => { const k = norm(q.value); $$('.ai-p', m.el).forEach(l => l.style.display = !k || l.dataset.n.includes(k) ? '' : 'none'); };
         $('#aiOk', m.el).onclick = () => {
           const hora = $('#aiH', m.el).value, ids = $$('#aiL input:checked', m.el).map(c => c.value), nome = $('#aiN', m.el).value.trim(), cargo = $('#aiC', m.el).value.trim();
@@ -5068,10 +5069,27 @@ function almCadastro(B, C, f) {
   const desenhar = () => {
     const q = norm(f.q || ''), L = almOrd_(C.pessoas).filter(p => !q || norm(p.nome + ' ' + p.cargo).includes(q)).sort((a, b) => (b.ativo ? 1 : 0) - (a.ativo ? 1 : 0));
     B.innerHTML = `<div class="card"><div class="card-h"><div><h3>Colaboradores do almoço</h3><div class="sub">Quem é desativado some da lista do restaurante; o histórico continua.</div></div></div>
-      <form id="alAdd" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><input class="input" name="nome" placeholder="Nome completo" style="flex:2 1 220px" required><input class="input" name="cargo" placeholder="Cargo (opcional)" style="flex:1 1 160px"><button class="btn primary">${ic('plus')} Adicionar</button></form>
+      <form id="alAdd" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px"><div style="flex:2 1 220px;position:relative"><input class="input" name="nome" placeholder="Digite o nome e escolha na lista" autocomplete="off" style="width:100%" required><div class="alm-lst hidden" id="alLst"></div></div><input class="input" name="cargo" placeholder="Cargo (opcional)" style="flex:1 1 160px"><button class="btn primary">${ic('plus')} Adicionar</button></form>
+      <div class="faint" style="font-size:11.5px;margin-bottom:14px">Funcionários já vêm com nome e função. Quem não é funcionário: escolha <b>Outro</b> no fim da lista.</div>
       <div class="input-icon search" style="margin-bottom:10px">${ic('search')}<input class="input" id="alQ" placeholder="Buscar" value="${h(f.q || '')}" style="width:100%"></div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nome</th><th>Cargo</th><th>Situação</th><th></th></tr></thead><tbody>${L.map(p => `<tr ${p.ativo ? '' : 'style="opacity:.55"'}><td><b>${h(p.nome)}</b></td><td>${p.cargo ? h(p.cargo) : '<span class="faint">—</span>'}</td><td>${p.ativo ? '<span class="badge b-ok">Ativo</span>' : '<span class="badge">Desativado</span>'}</td><td style="white-space:nowrap;text-align:right"><button class="btn sm ghost" data-ed="${h(p.id)}" title="Editar">${ic('edit')}</button><button class="btn sm" data-tg="${h(p.id)}">${p.ativo ? 'Desativar' : 'Reativar'}</button></td></tr>`).join('')}</tbody></table></div></div>`;
     const qi = $('#alQ'); qi.oninput = () => { f.q = qi.value; saveF(); const p = qi.selectionStart; desenhar(); const n = $('#alQ'); n.focus(); try { n.setSelectionRange(p, p); } catch (e) {} };
+    // lista de funcionários do quadro (nome + função) para não digitar de novo
+    const fm = $('#alAdd'), inN = fm.nome, lst = $('#alLst');
+    const jaCad = new Set(C.pessoas.map(p => norm(p.nome)));
+    const func = []; const vistos = new Set(); S.all.filter(r => r.nome).forEach(r => { const k = norm(r.nome); if (vistos.has(k)) return; vistos.add(k); func.push({ nome: r.nome, cargo: r.funcao || '', loja: LOJA_NOMES[r.loja] || r.loja || '' }); });
+    let achou = [];
+    const fecha = () => lst.classList.add('hidden');
+    const escolhe = p => { fecha(); if (!p) { inN.focus(); fm.cargo.focus(); return; } inN.value = p.nome.toLowerCase().replace(/(^|\s)(\S)/g, (a, b, c) => b + c.toUpperCase()).replace(/\s(Da|Das|De|Do|Dos|E)\s/g, x => x.toLowerCase()); fm.cargo.value = p.cargo ? p.cargo.charAt(0) + p.cargo.slice(1).toLowerCase() : ''; fm.querySelector('button').focus(); };
+    const mostra = () => {
+      const q = norm(inN.value).trim(); if (q.length < 2) return fecha();
+      const ws = q.split(/\s+/); achou = func.filter(p => ws.every(w => norm(p.nome).includes(w))).slice(0, 25);
+      lst.innerHTML = achou.map((p, i) => `<div data-i="${i}"><b>${h(p.nome)}${jaCad.has(norm(p.nome)) ? ' <span class="badge" style="font-size:10px">já no cadastro</span>' : ''}</b><span>${h([p.cargo, p.loja].filter(Boolean).join(' · '))}</span></div>`).join('') + `<div data-outro><b>${ic('plus')} Outro (não é funcionário)</b><span>Usar "${h(inN.value.trim())}" e digitar o cargo se quiser</span></div>`;
+      lst.classList.remove('hidden');
+      $$('[data-i]', lst).forEach(d => d.onmousedown = ev => { ev.preventDefault(); escolhe(achou[+d.dataset.i]); });
+      $('[data-outro]', lst).onmousedown = ev => { ev.preventDefault(); fecha(); fm.cargo.focus(); };
+    };
+    inN.oninput = mostra; inN.onfocus = mostra; inN.onblur = () => setTimeout(fecha, 150);
     $('#alAdd').onsubmit = e => { e.preventDefault(); const fm = e.target, nome = fm.nome.value.trim(); if (nome.split(/\s+/).length < 2) return toast('Informe nome e sobrenome', true); salvar({ nome, cargo: fm.cargo.value.trim(), ativo: true }, fm.querySelector('button')); };
     $$('[data-tg]', B).forEach(b => b.onclick = () => { const p = C.pessoas.find(x => x.id === b.dataset.tg); salvar(Object.assign({}, p, { ativo: !p.ativo }), b); });
     $$('[data-ed]', B).forEach(b => b.onclick = () => { const p = C.pessoas.find(x => x.id === b.dataset.ed); modal({ title: 'Editar colaborador', icon: 'edit', body: `<div class="field"><label>Nome completo</label><input class="input" id="aeN" value="${h(p.nome)}"></div><div class="field"><label>Cargo</label><input class="input" id="aeC" value="${h(p.cargo || '')}"></div>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="aeOk">Salvar</button>`, onMount: m => { $('#aeOk', m.el).onclick = ev => { const nome = $('#aeN', m.el).value.trim(); if (nome.split(/\s+/).length < 2) return toast('Informe nome e sobrenome', true); m.close(); salvar(Object.assign({}, p, { nome, cargo: $('#aeC', m.el).value.trim() })); }; } }); });

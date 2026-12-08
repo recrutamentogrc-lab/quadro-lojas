@@ -3506,7 +3506,7 @@ function renderShell() {
   <nav class="mbar">
     <a href="#/inicio" data-nav="/inicio">${ic('home')}<span>Início</span></a>
     <a href="#/vagas" data-nav="/vagas">${ic('briefcase')}<span>Vagas</span></a>
-    ${isAdmin() ? `<a href="#/aprovacoes" data-nav="/aprovacoes">${ic('check')}<span>Aprovar</span><i class="mb-n hidden" id="mbAp"></i></a>` : isDP() ? `<a href="#/contratacoes" data-nav="/contratacoes">${ic('userplus')}<span>Admissões</span></a>` : `<a id="mbReq">${ic('plus')}<span>Requisitar</span></a>`}
+    ${isAdmin() ? `<a href="#/aprovacoes" data-nav="/aprovacoes">${ic('check')}<span>Aprovar</span><i class="mb-n hidden" id="mbAp"></i></a>` : isDP() ? `<a href="#/dp/deslig" data-nav="/dp">${ic('briefcase')}<span>Pedidos DP</span></a>` : `<a id="mbReq">${ic('plus')}<span>Requisitar</span></a>`}
     <a id="mbBellBtn">${ic('bell')}<span>Alertas</span><i class="mb-n hidden" id="mbBell"></i></a>
     <a id="mbMenu">${ic('menu')}<span>Menu</span></a>
   </nav>`;
@@ -4717,7 +4717,7 @@ function escPDF(gr, res, l, sec, ano, mes) {
  * Restaurante: link público fixo (?almoco=TOKEN), sem login, sempre no dia de hoje (America/Fortaleza).
  * RH: cadastro, histórico por dia, resumo do mês, link e acesso. Tudo no banco (Firebase), sem planilha.
  * ===================================================================== */
-const podeAlmoco = () => !!(S.user && (isAdmin() || S.user.podeAlmoco));
+const podeAlmoco = () => !!(S.user && (isAdmin() || isDP() || S.user.podeAlmoco));
 const almUrl_ = t => (cfgv('siteUrl', '') || (location.origin + location.pathname)).replace(/index\.html$/, '').replace(/\/+$/, '') + '/?almoco=' + t;
 const almFinUrl_ = t => almUrl_('x').replace(/\?almoco=x$/, '?almfin=' + t);
 const almExt_ = iso => { const d = parseISO(iso); return d ? d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase()) : ''; };
@@ -5128,7 +5128,7 @@ function almCadastro(B, C, f) {
 /* =====================================================================
  * FICHAS DE ENTREGA DE EPI (NR-6) — assinatura com o dedo na tela
  * ===================================================================== */
-const podeEpi = () => !!(S.user && (isAdmin() || S.user.podeEpi));
+const podeEpi = () => !!(S.user && (isAdmin() || isDP() || S.user.podeEpi));
 const EPI_COMUNS = ['BOTA DE SEGURANÇA', 'BOTA DE PVC (BORRACHA)', 'LUVA DE MALHA DE AÇO', 'LUVA NITRÍLICA', 'LUVA DE VAQUETA', 'LUVA TÉRMICA', 'AVENTAL IMPERMEÁVEL', 'JAQUETA TÉRMICA (CÂMARA FRIA)', 'CALÇA TÉRMICA', 'TOUCA TÉRMICA / BALACLAVA', 'PROTETOR AURICULAR', 'ÓCULOS DE PROTEÇÃO', 'MÁSCARA PFF2', 'CAPACETE', 'CINTO DE SEGURANÇA', 'MANGOTE'];
 const EPI_MOTIVOS = ['Primeira entrega (admissão)', 'Troca por desgaste', 'Troca por dano', 'Perda / extravio', 'Mudança de função', 'Outro'];
 const EPI_DECL = 'Declaro, para todos os efeitos legais, que recebi gratuitamente os Equipamentos de Proteção Individual (EPI) relacionados nesta ficha, em perfeito estado de conservação e funcionamento, e que fui orientado(a) sobre o seu uso correto, guarda e conservação. Comprometo-me a usá-los apenas para a finalidade a que se destinam, a responsabilizar-me pela sua guarda e conservação, a comunicar ao empregador qualquer alteração que os torne impróprios para uso e a cumprir as determinações sobre o uso adequado, nos termos da NR-6 e do art. 158 da CLT. Estou ciente de que a recusa injustificada ao uso do EPI constitui ato faltoso.';
@@ -5349,7 +5349,8 @@ function openAlmAcesso() {
 }
 
 /* ================= DEPARTAMENTO PESSOAL (mesma base da Central de Movimentações de Pessoal) ================= */
-const podeDp = () => !!(S.user && (isAdmin() || isDP() || S.user.perfil === 'RECRUTADOR'));
+// DP (Andreza, Raquel, Lene) tem acesso total; o RH (Aleff, Gustavo, Guilherme, Juliana) lança os pedidos para elas
+const podeDp = () => !!(S.user && (isAdmin() || isDP() || S.user.perfil === 'RECRUTADOR' || isRhTime()));
 const podeDpExcluir = () => !!(S.user && (isAdmin() || isDP()));
 let DP_ = null, DP_EM = 0;
 const DP_LOJAS = ['Matriz', 'Messejana', 'Eusébio', 'Torra'];

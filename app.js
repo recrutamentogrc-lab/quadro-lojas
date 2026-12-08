@@ -5410,9 +5410,11 @@ const dpAdmDaContr = row => DP_ && DP_.dados ? DP_.dados.adm.find(a => String(a.
 async function pgDp(aba) {
   if (!DP_ABAS[aba]) aba = 'deslig';
   const f = getF('dp_' + aba); f.q = f.q || '';
-  // filtros com escolha múltipla (lojas, meses e situações)
+  // filtros com escolha múltipla, iguais aos da Central (loja, status, responsável, mês, ano, período e ordem)
   const arr = x => Array.isArray(x) ? x : x ? [x] : [];
-  f.sts = arr(f.sts || f.st); f.lojas = arr(f.lojas || f.loja); f.meses = arr(f.meses || f.mes); delete f.st; delete f.loja; delete f.mes;
+  f.sts = arr(f.sts || f.st); f.lojas = arr(f.lojas || f.loja); f.resps = arr(f.resps); f.anos = arr(f.anos);
+  f.meses = arr(f.meses || f.mes).filter(m => /^\d{2}$/.test(m)); delete f.st; delete f.loja; delete f.mes;
+  f.de = f.de || ''; f.ate = f.ate || ''; f.ord = f.ord || 'rec';
   setTitle('Departamento Pessoal', 'Pedidos de admissão, desligamento, mudança de função e treinamentos · mesma base da Central do DP');
   const v = $('#view'), rt = S.rt;
   v.innerHTML = `<div class="chips" id="dpAbas" style="margin-bottom:12px">${Object.entries(DP_ABAS).map(([k, x]) => `<a class="chip ${k === aba ? 'on' : ''}" href="#/dp/${k}">${ic(x[1])} ${x[0]}</a>`).join('')}</div>
@@ -5420,39 +5422,66 @@ async function pgDp(aba) {
   let D;
   try { D = await dpCarregar(); } catch (e) { if (rt === S.rt) $('#dpB').innerHTML = `<div class="card empty">${h(e.message)}</div>`; return; }
   if (rt !== S.rt) return;
-  const todos = (D.dados[aba] || []).slice().sort((a, b) => String(dpDataRef(aba, b) || b.criadoEm || '').localeCompare(String(dpDataRef(aba, a) || a.criadoEm || '')));
-  const meses = uniq(todos.map(r => String(dpDataRef(aba, r) || '').slice(0, 7)).filter(Boolean)).sort().reverse();
+  const todos = (D.dados[aba] || []).slice();
+  const dref = r => String(dpDataRef(aba, r) || '').slice(0, 10);
+  const stOf = r => aba === 'trein' ? (r.status === 'encerrado' ? 'concluido' : 'andamento') : dpStatus(aba, r).st;
+  const anos = uniq(todos.map(r => dref(r).slice(0, 4)).filter(Boolean)).sort().reverse();
+  const resps = uniq(todos.map(r => r.responsavel || r.instrutor).filter(Boolean)).sort();
+  const lojas = uniq(DP_LOJAS.concat(todos.map(r => r.loja).filter(Boolean)));
+  const MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const ST_OPS = aba === 'trein' ? [['andamento', 'Aberto'], ['concluido', 'Encerrado']] : Object.entries(DP_ST_LBL).map(([k, x]) => [k, x[0]]);
   const hoje = todayISO();
-  const draw = () => {
+  const filtrar = () => {
     const q = norm(f.q);
     const L = todos.filter(r => {
-      const s = aba === 'trein' ? dpStatus(aba, r) : dpStatus(aba, r).st;
-      if (f.sts.length && !f.sts.includes(s)) return false;
+      const d = dref(r);
+      if (f.sts.length && !f.sts.includes(stOf(r))) return false;
       if (f.lojas.length && !f.lojas.includes(r.loja)) return false;
-      if (f.meses.length && !f.meses.includes(String(dpDataRef(aba, r) || '').slice(0, 7))) return false;
+      if (f.resps.length && !f.resps.includes(r.responsavel || r.instrutor)) return false;
+      if (f.meses.length && !f.meses.includes(d.slice(5, 7))) return false;
+      if (f.anos.length && !f.anos.includes(d.slice(0, 4))) return false;
+      if (f.de && (!d || d < f.de)) return false;
+      if (f.ate && (!d || d > f.ate)) return false;
       if (q && !norm([r.nome, r.cargo, r.setor, r.loja, r.tipo, r.contrato, r.tema, r.instrutor, r.cargoAtual, r.cargoTeste, r.responsavel].join(' ')).includes(q)) return false;
       return true;
     });
-    const cnt = { pendente: 0, andamento: 0, concluido: 0 }; todos.forEach(r => { const s = aba === 'trein' ? dpStatus(aba, r) : dpStatus(aba, r).st; cnt[s] = (cnt[s] || 0) + 1; });
-    const vencendo = aba === 'deslig' ? todos.filter(r => dpStatus(aba, r).st !== 'concluido' && dpPrazo(r) && dpPrazo(r) <= dpAdd(hoje, 3)).length : 0;
-    $('#dpB').innerHTML = `
-      <div class="toolbar" style="margin-top:0">
-        <button class="btn primary" id="dpNovo">${ic('plus')} ${aba === 'deslig' ? 'Registrar desligamento' : aba === 'adm' ? 'Registrar admissão' : aba === 'mud' ? 'Registrar mudança de função' : 'Novo treinamento'}</button>
-        <input class="input" id="dpQ" placeholder="Buscar nome, cargo, loja…" value="${h(f.q)}" style="max-width:240px">
-        ${dpMulti('dpLoja', 'Todas as lojas', DP_LOJAS.map(l => [l, l]), f.lojas)}
-        ${dpMulti('dpMes', 'Todos os meses', meses.map(m => [m, nomeMes(m)]), f.meses)}
-        <span class="spacer"></span>
-        <button class="btn" id="dpAt" title="Atualizar">${ic('refresh')}</button><button class="btn" id="dpX" title="Exportar">${ic('download')}</button>
+    const cmp = f.ord === 'ant' ? (a, b) => dref(a).localeCompare(dref(b)) : f.ord === 'nome' ? (a, b) => norm(a.nome || a.tema).localeCompare(norm(b.nome || b.tema)) : (a, b) => dref(b).localeCompare(dref(a));
+    return L.sort(cmp);
+  };
+  $('#dpB').innerHTML = `
+    <div class="card dp-fb">
+      <div class="dp-fb-l1">
+        <input class="input" id="dpQ" placeholder="Buscar por nome..." value="${h(f.q)}">
+        ${dpMulti('dpLoja', 'Loja', lojas.map(l => [l, l]), f.lojas)}
+        ${dpMulti('dpSts', 'Status', ST_OPS, f.sts)}
+        ${dpMulti('dpResp', aba === 'trein' ? 'Instrutor' : 'Responsável', resps.map(x => [x, x]), f.resps)}
+        ${dpMulti('dpMes', 'Mês', MES.map((m, i) => [String(i + 1).padStart(2, '0'), m]), f.meses)}
+        ${dpMulti('dpAno', 'Ano', anos.map(a => [a, a]), f.anos)}
       </div>
-      ${aba === 'trein' ? '' : `<div class="chips" id="dpSt" style="margin:10px 0"><span class="chip ${!f.sts.length ? 'on' : ''}" data-s="">Todos <span class="n">${todos.length}</span></span>${Object.entries(DP_ST_LBL).map(([k, x]) => `<span class="chip ${f.sts.includes(k) ? 'on' : ''}" data-s="${k}">${x[0]} <span class="n">${cnt[k] || 0}</span></span>`).join('')}${vencendo ? `<span class="badge b-bad" style="margin-left:6px">${ic('alert')} ${vencendo} com prazo de pagamento em até 3 dias</span>` : ''}</div>`}
-      <div class="dp-list">${L.length ? L.map(r => dpCard(aba, r)).join('') : `<div class="card empty">Nenhum registro${f.sts.length || f.lojas.length || f.meses.length || f.q ? ' com esses filtros' : ''}.</div>`}</div>`;
-    $('#dpNovo').onclick = () => dpForm(aba, null);
-    $('#dpQ').oninput = e => { f.q = e.target.value; saveF(); const p = e.target.selectionStart; draw(); const i = $('#dpQ'); i.focus(); i.setSelectionRange(p, p); };
-    dpMultiBind('dpLoja', v => { f.lojas = v; saveF(); draw(); });
-    dpMultiBind('dpMes', v => { f.meses = v; saveF(); draw(); });
-    $$('#dpSt .chip').forEach(c => c.onclick = () => { const k = c.dataset.s; f.sts = !k ? [] : f.sts.includes(k) ? f.sts.filter(x => x !== k) : f.sts.concat(k); saveF(); draw(); });
-    $('#dpAt').onclick = e => run(e.currentTarget, async () => { await dpCarregar(true); route(true); });
-    $('#dpX').onclick = () => dpExport(aba, L);
+      <div class="dp-fb-l2">
+        <label class="dp-fb-dt"><b>De</b><input class="input" type="date" id="dpDe" value="${h(f.de)}"></label>
+        <label class="dp-fb-dt"><b>até</b><input class="input" type="date" id="dpAte" value="${h(f.ate)}"></label>
+        <span class="spacer"></span>
+        <select class="input" id="dpOrd" style="width:auto"><option value="rec" ${f.ord === 'rec' ? 'selected' : ''}>Mais recentes primeiro</option><option value="ant" ${f.ord === 'ant' ? 'selected' : ''}>Mais antigos primeiro</option><option value="nome" ${f.ord === 'nome' ? 'selected' : ''}>Nome (A–Z)</option></select>
+        <button class="btn" id="dpPdf">${ic('file')} PDF</button>
+        <button class="btn" id="dpX">${ic('table')} Excel</button>
+        <span class="badge" id="dpN" style="padding:7px 11px"></span>
+        <a href="#" id="dpExp" class="dp-exp">Expandir todos</a>
+        <button class="btn icon" id="dpAt" title="Atualizar">${ic('refresh')}</button>
+      </div>
+    </div>
+    <div class="toolbar" style="margin:12px 0 4px"><button class="btn primary" id="dpNovo">${ic('plus')} ${aba === 'deslig' ? 'Registrar desligamento' : aba === 'adm' ? 'Registrar admissão' : aba === 'mud' ? 'Registrar mudança de função' : 'Novo treinamento'}</button><span id="dpVenc"></span></div>
+    <div id="dpList"></div>`;
+  let expandido = false, L = [];
+  const draw = () => {
+    L = filtrar();
+    $('#dpN').textContent = L.length + ' registro' + (L.length === 1 ? '' : 's');
+    const vencendo = aba === 'deslig' ? L.filter(r => dpStatus(aba, r).st !== 'concluido' && dpPrazo(r) && dpPrazo(r) <= dpAdd(hoje, 3)).length : 0;
+    $('#dpVenc').innerHTML = vencendo ? `<span class="badge b-bad">${ic('alert')} ${vencendo} com prazo de pagamento em até 3 dias</span>` : '';
+    const grupos = []; L.forEach(r => { const k = dref(r).slice(0, 7) || 'sem'; let g = grupos.find(x => x.k === k); if (!g) grupos.push(g = { k, L: [] }); g.L.push(r); });
+    $('#dpList').innerHTML = L.length ? grupos.map(g => { const conc = g.L.filter(r => stOf(r) === 'concluido').length; return `<div class="dp-mes-h"><span class="dp-dot"></span><b>${g.k === 'sem' ? 'SEM DATA' : (MES[+g.k.slice(5) - 1] + ' de ' + g.k.slice(0, 4)).toUpperCase()}</b><span class="badge">${g.L.length} caso${g.L.length === 1 ? '' : 's'}</span><span class="spacer"></span><small class="muted">${conc} concluído(s) · ${g.L.length - conc} em aberto</small></div><div class="dp-list">${g.L.map(r => dpCard(aba, r)).join('')}</div>`; }).join('')
+      : `<div class="card empty">Nenhum registro${f.sts.length || f.lojas.length || f.resps.length || f.meses.length || f.anos.length || f.de || f.ate || f.q ? ' com esses filtros' : ''}.</div>`;
+    if (expandido) $$('.dp-card').forEach(c => c.classList.add('aberto'));
     $$('.dp-card [data-tg]').forEach(b => b.onclick = () => b.closest('.dp-card').classList.toggle('aberto'));
     $$('.dp-card [data-ed]').forEach(b => b.onclick = () => dpForm(aba, todos.find(r => r._key === b.dataset.ed)));
     $$('.dp-card [data-del]').forEach(b => b.onclick = () => dpExcluir(aba, todos.find(r => r._key === b.dataset.del)));
@@ -5461,23 +5490,48 @@ async function pgDp(aba) {
     $$('.dp-card input[data-ck]').forEach(i => i.onchange = () => dpMarca(aba, todos.find(r => r._key === i.closest('.dp-card').dataset.k), i));
     $$('.dp-card input[data-campo]').forEach(i => i.onchange = () => dpCampo(aba, todos.find(r => r._key === i.closest('.dp-card').dataset.k), i));
   };
+  $('#dpNovo').onclick = () => dpForm(aba, null);
+  $('#dpQ').oninput = e => { f.q = e.target.value; saveF(); draw(); };
+  dpMultiBind('dpLoja', vv => { f.lojas = vv; saveF(); draw(); });
+  dpMultiBind('dpSts', vv => { f.sts = vv; saveF(); draw(); });
+  dpMultiBind('dpResp', vv => { f.resps = vv; saveF(); draw(); });
+  dpMultiBind('dpMes', vv => { f.meses = vv; saveF(); draw(); });
+  dpMultiBind('dpAno', vv => { f.anos = vv; saveF(); draw(); });
+  $('#dpDe').onchange = e => { f.de = e.target.value; saveF(); draw(); };
+  $('#dpAte').onchange = e => { f.ate = e.target.value; saveF(); draw(); };
+  $('#dpOrd').onchange = e => { f.ord = e.target.value; saveF(); draw(); };
+  $('#dpExp').onclick = e => { e.preventDefault(); expandido = !expandido; e.target.textContent = expandido ? 'Recolher todos' : 'Expandir todos'; $$('.dp-card').forEach(c => c.classList.toggle('aberto', expandido)); };
+  $('#dpAt').onclick = e => run(e.currentTarget, async () => { await dpCarregar(true); route(true); });
+  $('#dpX').onclick = () => dpExport(aba, L);
+  $('#dpPdf').onclick = () => dpPdfLista(aba, L);
   draw();
 }
-const nomeMes = m => ['', 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][+m.slice(5)] + '/' + m.slice(0, 4);
-// caixa de seleção múltipla: clica e marca quantas opções quiser
-function dpMulti(id, todos, ops, sel) {
-  const lbl = !sel.length ? todos : sel.length === 1 ? (ops.find(o => o[0] === sel[0]) || [0, sel[0]])[1] : sel.length + ' selecionados';
-  return `<div class="dp-ms" id="${id}"><button type="button" class="input dp-ms-b">${h(lbl)} ${ic('chevron')}</button><div class="dp-ms-p hidden"><label class="dp-ms-o"><input type="checkbox" data-all ${!sel.length ? 'checked' : ''}> <b>${h(todos)}</b></label>${ops.map(o => `<label class="dp-ms-o"><input type="checkbox" value="${h(o[0])}" ${sel.includes(o[0]) ? 'checked' : ''}> ${h(o[1])}</label>`).join('')}<div style="display:flex;justify-content:flex-end;padding:6px 8px 2px"><button type="button" class="btn sm primary" data-ok>Aplicar</button></div></div></div>`;
+// caixa de seleção múltipla (marca quantas opções quiser; filtra na hora)
+function dpMulti(id, nome, ops, sel) {
+  return `<div class="dp-ms ${sel.length ? 'on' : ''}" id="${id}" data-nome="${h(nome)}"><button type="button" class="input dp-ms-b"><span>${h(nome)}${sel.length ? ' (' + sel.length + ')' : ''}</span><i class="dp-ms-c"></i></button><div class="dp-ms-p hidden">${ops.length ? ops.map(o => `<label class="dp-ms-o"><input type="checkbox" value="${h(o[0])}" ${sel.includes(o[0]) ? 'checked' : ''}> ${h(o[1])}</label>`).join('') : '<div class="muted" style="padding:8px">Sem opções</div>'}<div class="dp-ms-f"><a href="#" data-limpa>Limpar</a><a href="#" data-fecha>Fechar</a></div></div></div>`;
 }
-function dpMultiBind(id, onOk) {
+function dpMultiBind(id, onChange) {
   const el = $('#' + id); if (!el) return;
-  const p = $('.dp-ms-p', el), all = $('[data-all]', el), cks = $$('input[value]', el);
+  const p = $('.dp-ms-p', el), cks = $$('input[value]', el), nome = el.dataset.nome;
+  const atual = () => { const v = cks.filter(c => c.checked).map(c => c.value); $('.dp-ms-b span', el).textContent = nome + (v.length ? ' (' + v.length + ')' : ''); el.classList.toggle('on', !!v.length); onChange(v); };
   $('.dp-ms-b', el).onclick = ev => { ev.stopPropagation(); $$('.dp-ms-p').forEach(x => { if (x !== p) x.classList.add('hidden'); }); p.classList.toggle('hidden'); };
   p.onclick = ev => ev.stopPropagation();
-  all.onchange = () => { if (all.checked) cks.forEach(c => { c.checked = false; }); };
-  cks.forEach(c => c.onchange = () => { all.checked = !cks.some(x => x.checked); });
-  $('[data-ok]', el).onclick = () => { p.classList.add('hidden'); onOk(cks.filter(c => c.checked).map(c => c.value)); };
+  cks.forEach(c => c.onchange = atual);
+  $('[data-limpa]', el).onclick = ev => { ev.preventDefault(); cks.forEach(c => { c.checked = false; }); atual(); };
+  $('[data-fecha]', el).onclick = ev => { ev.preventDefault(); p.classList.add('hidden'); };
   if (!window.__dpMsFecha) { window.__dpMsFecha = 1; document.addEventListener('click', () => $$('.dp-ms-p').forEach(x => x.classList.add('hidden'))); }
+}
+// PDF da lista filtrada (abre para imprimir / salvar em PDF)
+function dpPdfLista(aba, L) {
+  if (!L.length) return toast('Nada para imprimir com esses filtros', true);
+  const tit = { deslig: 'Desligamentos', adm: 'Admissões', mud: 'Mudanças de função', trein: 'Treinamentos' }[aba];
+  const col = aba === 'deslig' ? [['Colaborador', r => r.nome], ['Cargo', r => r.cargo], ['Setor', r => r.setor], ['Loja', r => r.loja], ['Tipo', r => r.tipo], ['Data', r => dpBR(r.dataDesligamento)], ['Pagamento até', r => dpBR(dpPrazo(r))], ['Status', r => { const s = dpStatus(aba, r); return DP_ST_LBL[s.st][0] + ' (' + s.n + '/' + s.tot + ')'; }]]
+    : aba === 'adm' ? [['Colaborador', r => r.nome], ['Cargo', r => r.cargo], ['Loja', r => r.loja], ['Contrato', r => r.contrato], ['Admissão', r => dpBR(r.dataAdmissao)], ['Responsável', r => r.responsavel], ['Status', r => { const s = dpStatus(aba, r); return DP_ST_LBL[s.st][0] + ' (' + s.n + '/' + s.tot + ')'; }]]
+    : aba === 'mud' ? [['Colaborador', r => r.nome], ['Loja', r => r.loja], ['Cargo atual', r => r.cargoAtual], ['Cargo em teste', r => r.cargoTeste], ['Início', r => dpBR(r.dataInicio)], ['Fim 90 dias', r => dpBR(r.dataFim90)], ['Status', r => DP_ST_LBL[dpStatus(aba, r).st][0]]]
+    : [['Tema', r => r.tema], ['Data', r => dpBR(r.data)], ['Horário', r => r.horario], ['Loja', r => r.loja], ['Instrutor', r => r.instrutor], ['Presenças', r => r._presencas || 0]];
+  const w = window.open('', '_blank'); if (!w) return toast('Permita pop-ups para gerar o PDF', true);
+  w.document.write(`<html><head><meta charset="utf-8"><title>${tit} · Departamento Pessoal</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px;color:#111}h1{font-size:16px;margin:0 0 2px}p{margin:0 0 12px;color:#555}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:5px 6px;text-align:left}th{background:#0b2a6b;color:#fff}tr:nth-child(even) td{background:#f4f6fb}@page{size:A4 landscape;margin:12mm}</style></head><body><h1>${tit} · Departamento Pessoal · Grupo R Center</h1><p>${L.length} registro(s) · gerado em ${new Date().toLocaleString('pt-BR')}</p><table><thead><tr>${col.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${L.map(r => `<tr>${col.map(c => `<td>${h(c[1](r) == null ? '' : c[1](r))}</td>`).join('')}</tr>`).join('')}</tbody></table><script>setTimeout(function(){print()},300)<\/script></body></html>`);
+  w.document.close();
 }
 function dpCard(aba, r) {
   const k = h(r._key);

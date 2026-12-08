@@ -1,1 +1,1 @@
-versao: DP - filtros de varias lojas, meses e situacoes; contratacoes novas viram pedido de admissao sozinhas 2026-12-08
+versao: DP - barra de filtros igual a da Central (loja, status, responsavel, mes, ano, periodo, ordem, PDF, Excel, expandir) 2026-12-08

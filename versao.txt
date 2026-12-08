@@ -1,1 +1,1 @@
-versao: DP - barra de filtros igual a da Central (loja, status, responsavel, mes, ano, periodo, ordem, PDF, Excel, expandir) 2026-12-08
+versao: DP - datas iguais a Central (mes/filtro/ordem pela data efetiva = fim do aviso; prazo de pagamento = data efetiva + 9) 2026-12-08

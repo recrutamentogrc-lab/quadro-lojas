@@ -5391,7 +5391,9 @@ const dpBR = s => { const t = String(s || ''); if (!t) return '—'; const d = p
 const dpMoeda = v => { const n = Number(String(v || '').replace(/\./g, '').replace(',', '.')); return v === '' || v == null || isNaN(n) ? '' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
 const dpLojaNome = k => { const n = LOJA_NOMES[k] || k || ''; return /TORRA/.test(norm(n)) ? 'Torra' : /EUSEBIO/.test(norm(n)) ? 'Eusébio' : n; };
 const dpEfetiva = r => (r.houveAviso && r.dataUltimoAviso) ? r.dataUltimoAviso : r.dataDesligamento;
-const dpPrazo = r => r.prazoPagamento || dpAdd(dpEfetiva(r), 10);
+// igual à Central: prazo de pagamento = data efetiva (fim do aviso, se houver; senão a data do desligamento) + 9 dias (10 dias contando o próprio dia)
+const dpPrazo = r => (dpEfetiva(r) ? dpAdd(dpEfetiva(r), 9) : '') || r.prazoPagamento || '';
+const dpDiasAte = iso => { const a = parseISO(todayISO()), b = parseISO(String(iso || '').slice(0, 10)); return a && b ? Math.round((b - a) / 86400000) : null; };
 function dpSteps(tipo, r) { return (DP_STEPS[tipo] || []).filter(s => !(s.hide && s.hide.includes(r.tipo)) && !(s.only && !s.only.includes(r.contrato))); }
 function dpStatus(tipo, r) {
   if (tipo === 'trein') return r.status === 'encerrado' ? 'concluido' : 'andamento';
@@ -5399,7 +5401,7 @@ function dpStatus(tipo, r) {
   return { n, tot: st.length, st: !n ? 'pendente' : n >= st.length ? 'concluido' : 'andamento' };
 }
 const DP_ST_LBL = { pendente: ['Pendente', 'b-bad'], andamento: ['Em andamento', 'b-warn'], concluido: ['Concluído', 'b-ok'] };
-const dpDataRef = (tipo, r) => tipo === 'deslig' ? r.dataDesligamento : tipo === 'adm' ? r.dataAdmissao : tipo === 'mud' ? r.dataInicio : r.data;
+const dpDataRef = (tipo, r) => tipo === 'deslig' ? dpEfetiva(r) : tipo === 'adm' ? r.dataAdmissao : tipo === 'mud' ? r.dataInicio : r.data;
 async function dpCarregar(forcar) {
   if (!forcar && DP_ && Date.now() - DP_EM < 120000) return DP_;
   DP_ = await api('dpListar', {}, { silent: true }); DP_EM = Date.now(); return DP_;
@@ -5476,8 +5478,8 @@ async function pgDp(aba) {
   const draw = () => {
     L = filtrar();
     $('#dpN').textContent = L.length + ' registro' + (L.length === 1 ? '' : 's');
-    const vencendo = aba === 'deslig' ? L.filter(r => dpStatus(aba, r).st !== 'concluido' && dpPrazo(r) && dpPrazo(r) <= dpAdd(hoje, 3)).length : 0;
-    $('#dpVenc').innerHTML = vencendo ? `<span class="badge b-bad">${ic('alert')} ${vencendo} com prazo de pagamento em até 3 dias</span>` : '';
+    const vencendo = aba === 'deslig' ? L.filter(r => dpStatus(aba, r).st !== 'concluido' && dpPrazo(r) && dpPrazo(r) <= dpAdd(hoje, 2)).length : 0;
+    $('#dpVenc').innerHTML = vencendo ? `<span class="badge b-bad">${ic('alert')} ${vencendo} com prazo de pagamento vencido ou vencendo em até 2 dias</span>` : '';
     const grupos = []; L.forEach(r => { const k = dref(r).slice(0, 7) || 'sem'; let g = grupos.find(x => x.k === k); if (!g) grupos.push(g = { k, L: [] }); g.L.push(r); });
     $('#dpList').innerHTML = L.length ? grupos.map(g => { const conc = g.L.filter(r => stOf(r) === 'concluido').length; return `<div class="dp-mes-h"><span class="dp-dot"></span><b>${g.k === 'sem' ? 'SEM DATA' : (MES[+g.k.slice(5) - 1] + ' de ' + g.k.slice(0, 4)).toUpperCase()}</b><span class="badge">${g.L.length} caso${g.L.length === 1 ? '' : 's'}</span><span class="spacer"></span><small class="muted">${conc} concluído(s) · ${g.L.length - conc} em aberto</small></div><div class="dp-list">${g.L.map(r => dpCard(aba, r)).join('')}</div>`; }).join('')
       : `<div class="card empty">Nenhum registro${f.sts.length || f.lojas.length || f.resps.length || f.meses.length || f.anos.length || f.de || f.ate || f.q ? ' com esses filtros' : ''}.</div>`;
@@ -5525,7 +5527,7 @@ function dpMultiBind(id, onChange) {
 function dpPdfLista(aba, L) {
   if (!L.length) return toast('Nada para imprimir com esses filtros', true);
   const tit = { deslig: 'Desligamentos', adm: 'Admissões', mud: 'Mudanças de função', trein: 'Treinamentos' }[aba];
-  const col = aba === 'deslig' ? [['Colaborador', r => r.nome], ['Cargo', r => r.cargo], ['Setor', r => r.setor], ['Loja', r => r.loja], ['Tipo', r => r.tipo], ['Data', r => dpBR(r.dataDesligamento)], ['Pagamento até', r => dpBR(dpPrazo(r))], ['Status', r => { const s = dpStatus(aba, r); return DP_ST_LBL[s.st][0] + ' (' + s.n + '/' + s.tot + ')'; }]]
+  const col = aba === 'deslig' ? [['Colaborador', r => r.nome], ['Cargo', r => r.cargo], ['Setor', r => r.setor], ['Loja', r => r.loja], ['Tipo', r => r.tipo], ['Comunicação', r => dpBR(r.dataDesligamento)], ['Fim do aviso', r => r.houveAviso ? dpBR(r.dataUltimoAviso) : '—'], ['Pagamento até', r => dpBR(dpPrazo(r))], ['Status', r => { const s = dpStatus(aba, r); return DP_ST_LBL[s.st][0] + ' (' + s.n + '/' + s.tot + ')'; }]]
     : aba === 'adm' ? [['Colaborador', r => r.nome], ['Cargo', r => r.cargo], ['Loja', r => r.loja], ['Contrato', r => r.contrato], ['Admissão', r => dpBR(r.dataAdmissao)], ['Responsável', r => r.responsavel], ['Status', r => { const s = dpStatus(aba, r); return DP_ST_LBL[s.st][0] + ' (' + s.n + '/' + s.tot + ')'; }]]
     : aba === 'mud' ? [['Colaborador', r => r.nome], ['Loja', r => r.loja], ['Cargo atual', r => r.cargoAtual], ['Cargo em teste', r => r.cargoTeste], ['Início', r => dpBR(r.dataInicio)], ['Fim 90 dias', r => dpBR(r.dataFim90)], ['Status', r => DP_ST_LBL[dpStatus(aba, r).st][0]]]
     : [['Tema', r => r.tema], ['Data', r => dpBR(r.data)], ['Horário', r => r.horario], ['Loja', r => r.loja], ['Instrutor', r => r.instrutor], ['Presenças', r => r._presencas || 0]];
@@ -5542,15 +5544,17 @@ function dpCard(aba, r) {
   }
   const s = dpStatus(aba, r), lb = DP_ST_LBL[s.st], ck = r.checklist || {}, pc = s.tot ? Math.round(s.n / s.tot * 100) : 0;
   const sub = aba === 'deslig' ? [r.cargo, r.setor, r.loja].filter(Boolean).join(' · ') : aba === 'adm' ? [r.cargo, r.loja, r.contrato].filter(Boolean).join(' · ') : [r.cargoAtual + ' → ' + r.cargoTeste, r.setor, r.loja].filter(Boolean).join(' · ');
-  const linha2 = aba === 'deslig' ? `${h(r.tipo || '')} · ${dpBR(r.dataDesligamento)}${r.houveAviso ? ' · aviso até ' + dpBR(r.dataUltimoAviso) : ''}` : aba === 'adm' ? `Admissão ${dpBR(r.dataAdmissao)}${r.origem === 'Quadro de Lojas' ? ' · <span class="badge b-info" style="font-size:10.5px">veio do Quadro</span>' : ''}` : `Início ${dpBR(r.dataInicio)} · fim dos 90 dias ${dpBR(r.dataFim90 || dpAdd(r.dataInicio, 90))}`;
+  const linha2 = aba === 'deslig' ? `${h(r.tipo || '')} · comunicado em ${dpBR(r.dataDesligamento)}${r.houveAviso ? ' · fim do aviso ' + dpBR(r.dataUltimoAviso) : ''}` : aba === 'adm' ? `Admissão ${dpBR(r.dataAdmissao)}${r.origem === 'Quadro de Lojas' ? ' · <span class="badge b-info" style="font-size:10.5px">veio do Quadro</span>' : ''}` : `Início ${dpBR(r.dataInicio)} · fim dos 90 dias ${dpBR(r.dataFim90 || dpAdd(r.dataInicio, 90))}`;
   const prazo = aba === 'deslig' ? dpPrazo(r) : '';
-  const venc = prazo && s.st !== 'concluido' && prazo <= dpAdd(todayISO(), 3);
+  const venc = prazo && s.st !== 'concluido' && prazo <= dpAdd(todayISO(), 2);
+  const dd = prazo ? dpDiasAte(prazo) : null;
+  const prazoSub = !prazo ? '' : s.st === 'concluido' ? 'processo concluído' : dd < 0 ? 'atrasado há ' + (-dd) + ' dia(s)' : dd === 0 ? 'vence hoje' : dd <= 2 ? 'vence em ' + dd + ' dia(s)' : dd + ' dia(s) restantes';
   const steps = dpSteps(aba, r).map(st => `<label class="dp-st ${ck[st.k] ? 'ok' : ''}"><input type="checkbox" data-ck="${st.k}" ${ck[st.k] ? 'checked' : ''}><span>${h(st.l)}${st.dk && ck[st.dk] ? `<small>${h(st.dp || '')}${dpBR(ck[st.dk])}</small>` : ''}${st.vk && ck[st.vk] !== undefined && ck[st.vk] !== '' ? `<small>${dpMoeda(ck[st.vk])}</small>` : ''}</span>${st.dk ? `<input class="input" type="${st.dt}" data-campo="${st.dk}" value="${h(String(ck[st.dk] || '').slice(0, st.dt === 'date' ? 10 : 16))}" title="${h(st.dp || 'Data')}">` : ''}${st.vk ? `<input class="input" inputmode="decimal" data-campo="${st.vk}" value="${h(ck[st.vk] == null ? '' : ck[st.vk])}" placeholder="R$ valor" style="max-width:110px">` : ''}</label>`).join('');
   const anexos = r.anexos ? Object.entries({ cartaPedido: 'Carta de pedido de demissão', cartaDispensa: 'Carta de dispensa do aviso' }).filter(([x]) => r.anexos[x] && r.anexos[x].url).map(([x, t]) => `<a class="btn sm" href="${h(r.anexos[x].url)}" target="_blank" rel="noopener">${ic('file')} ${t}</a>`).join('') : '';
   const epis = aba === 'adm' ? [r.tipoCamisa ? `Camisa: ${h(r.tipoCamisa)} ${h(r.tamanhoCamisa || '')}` : '', r.tamanhoCalca && r.tamanhoCalca !== DP_NA ? `Calça: ${h(r.tamanhoCalca)}` : '', (Array.isArray(r.epis) ? r.epis : []).map(e => h(e.tipo + (e.tamanho ? ' ' + e.tamanho : ''))).join(', ')].filter(Boolean).join(' · ') : '';
   return `<div class="card dp-card" data-k="${k}">
     <div class="dp-h" data-tg>${avatar(r.nome, '', 'sm soft')}<div style="flex:1;min-width:0"><b>${h(r.nome || '')}</b><span class="muted">${h(sub)}</span><span class="muted" style="display:block;font-size:12px">${linha2}</span></div>
-      <div class="dp-r"><span class="badge ${lb[1]}">${lb[0]}</span><div class="dp-bar"><i style="width:${pc}%"></i></div><small class="muted">${s.n}/${s.tot} etapas</small>${prazo ? `<small class="${venc ? 'dp-venc' : 'muted'}">Pagamento até ${dpBR(prazo)}</small>` : ''}</div></div>
+      <div class="dp-r"><span class="badge ${lb[1]}">${lb[0]}</span><div class="dp-bar"><i style="width:${pc}%"></i></div><small class="muted">${s.n}/${s.tot} etapas</small>${prazo ? `<small class="${venc ? 'dp-venc' : 'muted'}">Pagamento até ${dpBR(prazo)} · ${prazoSub}</small>` : ''}</div></div>
     <div class="dp-d">
       <div class="dp-steps">${steps}</div>
       ${epis ? `<div class="muted" style="font-size:12.5px;margin-top:8px">${ic('shield')} ${epis}</div>` : ''}
@@ -5587,7 +5591,7 @@ async function dpPresencas(r) {
   modal({ title: 'Presenças · ' + h(r.tema || ''), icon: 'users', body: L.length ? `<div class="alist">${L.map(p => `<div class="aitem">${avatar(p.nome, '', 'sm soft')}<div><b>${h(p.nome)}</b><span>${h([p.cargo, p.setor].filter(Boolean).join(' · '))}</span></div></div>`).join('')}</div>` : '<div class="muted">Ninguém registrou presença ainda.</div>', foot: `<button class="btn" data-close>Fechar</button>${L.length ? '<button class="btn primary" id="prX">' + ic('download') + ' Exportar</button>' : ''}`, onMount: m => { const b = $('#prX', m.el); if (b) b.onclick = () => exportCSV('presencas_' + norm(r.tema).replace(/\W+/g, '_'), ['NOME', 'CARGO', 'SETOR', 'REGISTRADO EM'], L.map(p => [p.nome, p.cargo, p.setor, p.em])); } });
 }
 function dpExport(aba, L) {
-  if (aba === 'deslig') return exportCSV('desligamentos_dp', ['NOME', 'CARGO', 'SETOR', 'LOJA', 'CONTRATO', 'TIPO', 'DATA', 'AVISO', 'ÚLTIMO DIA AVISO', 'PRAZO PAGAMENTO', 'STATUS', 'ETAPAS', 'RESPONSÁVEL'], L.map(r => { const s = dpStatus(aba, r); return [r.nome, r.cargo, r.setor, r.loja, r.contrato, r.tipo, dpBR(r.dataDesligamento), r.houveAviso ? 'Sim' : 'Não', r.houveAviso ? dpBR(r.dataUltimoAviso) : '', dpBR(dpPrazo(r)), DP_ST_LBL[s.st][0], s.n + '/' + s.tot, r.responsavel]; }));
+  if (aba === 'deslig') return exportCSV('desligamentos_dp', ['NOME', 'CARGO', 'SETOR', 'LOJA', 'CONTRATO', 'TIPO', 'DATA COMUNICAÇÃO', 'AVISO', 'ÚLTIMO DIA AVISO', 'PRAZO PAGAMENTO', 'STATUS', 'ETAPAS', 'RESPONSÁVEL'], L.map(r => { const s = dpStatus(aba, r); return [r.nome, r.cargo, r.setor, r.loja, r.contrato, r.tipo, dpBR(r.dataDesligamento), r.houveAviso ? 'Sim' : 'Não', r.houveAviso ? dpBR(r.dataUltimoAviso) : '', dpBR(dpPrazo(r)), DP_ST_LBL[s.st][0], s.n + '/' + s.tot, r.responsavel]; }));
   if (aba === 'adm') return exportCSV('admissoes_dp', ['NOME', 'CARGO', 'LOJA', 'CONTRATO', 'ADMISSÃO', 'CAMISA', 'TAM. CAMISA', 'CALÇA', 'EPIs', 'STATUS', 'ETAPAS', 'RESPONSÁVEL', 'ORIGEM'], L.map(r => { const s = dpStatus(aba, r); return [r.nome, r.cargo, r.loja, r.contrato, dpBR(r.dataAdmissao), r.tipoCamisa, r.tamanhoCamisa, r.tamanhoCalca, (r.epis || []).map(e => e.tipo + (e.tamanho ? ' ' + e.tamanho : '')).join('; '), DP_ST_LBL[s.st][0], s.n + '/' + s.tot, r.responsavel, r.origem || 'Central']; }));
   if (aba === 'mud') return exportCSV('mudancas_funcao_dp', ['NOME', 'LOJA', 'SETOR', 'CARGO ATUAL', 'CARGO EM TESTE', 'INÍCIO', 'FIM 90 DIAS', 'STATUS', 'RESPONSÁVEL'], L.map(r => [r.nome, r.loja, r.setor, r.cargoAtual, r.cargoTeste, dpBR(r.dataInicio), dpBR(r.dataFim90), DP_ST_LBL[dpStatus(aba, r).st][0], r.responsavel]));
   return exportCSV('treinamentos_dp', ['TEMA', 'DATA', 'HORÁRIO', 'LOJA', 'INSTRUTOR', 'STATUS', 'PRESENÇAS'], L.map(r => [r.tema, dpBR(r.data), r.horario, r.loja, r.instrutor, r.status, r._presencas || 0]));
@@ -5637,7 +5641,7 @@ function dpForm(aba, r) {
       const $m = s => $(s, m.el), val = s => ($m(s) ? $m(s).value.trim() : '');
       let aviso = !!r.houveAviso;
       if ($m('#fNome') && $m('#fNome').getAttribute('list') === 'dpDlP') $m('#fNome').onchange = () => { const p = pessoas.find(x => norm(x.nome) === norm(val('#fNome'))); if (!p) return; if ($m('#fCargo') && !val('#fCargo')) $m('#fCargo').value = p.cargo || ''; if ($m('#fSetor') && !val('#fSetor')) $m('#fSetor').value = p.setor || ''; if ($m('#fLoja') && !val('#fLoja') && DP_LOJAS.includes(p.loja)) $m('#fLoja').value = p.loja; };
-      const prazo = () => { const el = $m('#fPrazo'); if (!el) return; const ef = aviso && val('#fUltAv') ? val('#fUltAv') : val('#fData'); el.innerHTML = ef ? `${ic('clock')} Prazo para pagamento das verbas rescisórias: <b>${dpBR(dpAdd(ef, 10))}</b> (10 dias após ${aviso ? 'o fim do aviso' : 'a comunicação'} · CLT art. 477, §6º)` : `${ic('clock')} Informe a data para calcular o prazo de pagamento.`; };
+      const prazo = () => { const el = $m('#fPrazo'); if (!el) return; const ef = aviso && val('#fUltAv') ? val('#fUltAv') : val('#fData'); el.innerHTML = ef ? `${ic('clock')} Prazo para pagamento das verbas rescisórias: <b>${dpBR(dpAdd(ef, 9))}</b> (10 dias contando ${aviso ? 'o último dia de aviso' : 'a data do desligamento'} · CLT art. 477, §6º)` : `${ic('clock')} Informe a data para calcular o prazo de pagamento.`; };
       if ($m('#fAviso')) $$('#fAviso button', m.el).forEach(b => b.onclick = () => { aviso = b.dataset.v === '1'; $$('#fAviso button', m.el).forEach(x => x.classList.toggle('on', x === b)); $m('#fAvB').style.display = aviso ? '' : 'none'; prazo(); });
       ['#fData', '#fUltAv', '#fTipo'].forEach(s => { if ($m(s)) $m(s).addEventListener('change', prazo); });
       const fim = () => { if ($m('#fFim')) $m('#fFim').innerHTML = val('#fData') ? `${ic('clock')} Fim dos 90 dias de teste: <b>${dpBR(dpAdd(val('#fData'), 90))}</b>` : ''; };
@@ -5657,7 +5661,7 @@ function dpForm(aba, r) {
             if (!val('#fCargo') || !val('#fSetor') || !val('#fContr') || !val('#fTipo')) throw new Error('Preencha cargo, setor, tipo de contrato e tipo de desligamento.');
             if (aviso && (!val('#fUltAv') || !val('#fUltTr'))) throw new Error('Informe o último dia de aviso e o último dia trabalhado.');
             Object.assign(rec, { cargo: val('#fCargo'), setor: val('#fSetor'), contrato: val('#fContr'), tipo: val('#fTipo'), dataDesligamento: val('#fData'), houveAviso: aviso, dataUltimoAviso: aviso ? val('#fUltAv') : null, dataUltimoTrabalhado: aviso ? val('#fUltTr') : null });
-            rec.prazoPagamento = dpAdd(dpEfetiva(rec), 10);
+            rec.prazoPagamento = dpAdd(dpEfetiva(rec), 9);
             rec.anexos = Object.assign({ cartaPedido: null, cartaDispensa: null }, r.anexos || {});
             rec.checklist = Object.assign({ asoAgendado: false, dataAsoAgendado: '', asoFeito: false, docSolicitada: false, docEnviada: false, homologacaoAgendada: false, dataHomologacao: '', valeAlimentacao: false, valorValeAlimentacao: '', vales: false, valorVales: '', comprasUze: false, valorComprasUze: '', desligamentoInstituicao: false }, r.checklist || {});
           } else if (aba === 'adm') {

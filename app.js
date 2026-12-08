@@ -5065,10 +5065,37 @@ async function pgAlmoco(arg) {
   };
   desenhar();
 }
+// compara o cadastro do almoço com os funcionários do quadro e propõe nome completo + função
+const almTitulo_ = s => String(s || '').toLowerCase().replace(/(^|\s)(\S)/g, (a, b, c) => b + c.toUpperCase()).replace(/\s(Da|Das|De|Do|Dos|E)(?=\s)/g, x => x.toLowerCase());
+const almCargo_ = s => { const t = String(s || '').trim(); return t ? t.charAt(0) + t.slice(1).toLowerCase() : ''; };
+function almAjustarNomes_(C, func, done) {
+  const tok = s => norm(s).replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !['DAS', 'DOS'].includes(w));
+  const props = [];
+  C.pessoas.forEach(p => {
+    const t = tok(p.nome); if (t.length < 2) return;
+    const cand = func.filter(e => { const et = tok(e.nome); return t.every(w => et.includes(w)) && et[0] === t[0]; });
+    if (cand.length !== 1) return;
+    const e = cand[0], nome = almTitulo_(e.nome), cargo = almCargo_(e.cargo) || p.cargo || '';
+    if (norm(nome) === norm(p.nome) && norm(cargo) === norm(p.cargo || '')) return;
+    props.push({ p, nome, cargo });
+  });
+  if (!props.length) return toast('Nada para ajustar: os funcionários do cadastro já estão com nome e função do quadro.');
+  modal({
+    title: 'Ajustar nomes pelo quadro', icon: 'swap', wide: true,
+    body: `<p class="muted" style="margin-top:0">Encontrei <b>${props.length}</b> pessoa(s) do cadastro que são funcionários. Confira e desmarque o que não estiver certo. Quem não é funcionário não muda.</p>
+      <div class="tbl-wrap" style="max-height:52vh;overflow:auto"><table class="tbl"><thead><tr><th></th><th>Como está</th><th>Como vai ficar</th></tr></thead><tbody>${props.map((x, i) => `<tr><td><input type="checkbox" data-aj="${i}" checked></td><td>${h(x.p.nome)}<br><small class="faint">${h(x.p.cargo || '—')}</small></td><td><b>${h(x.nome)}</b><br><small class="faint">${h(x.cargo || '—')}</small></td></tr>`).join('')}</tbody></table></div>`,
+    foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="ajOk">${ic('check')} Aplicar</button>`,
+    onMount: m => { $('#ajOk', m.el).onclick = e => run(e.currentTarget, async () => {
+      const sel = $$('[data-aj]', m.el).filter(c => c.checked).map(c => props[+c.dataset.aj]); let n = 0;
+      for (const x of sel) { const j = await api('almPessoa', { pessoa: Object.assign({}, x.p, { nome: x.nome, cargo: x.cargo }) }, { silent: true }); if (j && j.pessoas) C.pessoas = j.pessoas; n++; }
+      m.close(); done(); toast(n + ' cadastro(s) ajustado(s)');
+    }); }
+  });
+}
 function almCadastro(B, C, f) {
   const desenhar = () => {
     const q = norm(f.q || ''), L = almOrd_(C.pessoas).filter(p => !q || norm(p.nome + ' ' + p.cargo).includes(q)).sort((a, b) => (b.ativo ? 1 : 0) - (a.ativo ? 1 : 0));
-    B.innerHTML = `<div class="card"><div class="card-h"><div><h3>Colaboradores do almoço</h3><div class="sub">Quem é desativado some da lista do restaurante; o histórico continua.</div></div></div>
+    B.innerHTML = `<div class="card"><div class="card-h"><div><h3>Colaboradores do almoço</h3><div class="sub">Quem é desativado some da lista do restaurante; o histórico continua.</div></div><span class="spacer"></span><button class="btn sm" id="alAjN" title="Completa nome e função de quem já é funcionário">${ic('swap')} Ajustar nomes pelo quadro</button></div>
       <form id="alAdd" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px"><div style="flex:2 1 220px;position:relative"><input class="input" name="nome" placeholder="Digite o nome e escolha na lista" autocomplete="off" style="width:100%" required><div class="alm-lst hidden" id="alLst"></div></div><input class="input" name="cargo" placeholder="Cargo (opcional)" style="flex:1 1 160px"><button class="btn primary">${ic('plus')} Adicionar</button></form>
       <div class="faint" style="font-size:11.5px;margin-bottom:14px">Funcionários já vêm com nome e função. Quem não é funcionário: escolha <b>Outro</b> no fim da lista.</div>
       <div class="input-icon search" style="margin-bottom:10px">${ic('search')}<input class="input" id="alQ" placeholder="Buscar" value="${h(f.q || '')}" style="width:100%"></div>
@@ -5090,6 +5117,7 @@ function almCadastro(B, C, f) {
       $('[data-outro]', lst).onmousedown = ev => { ev.preventDefault(); fecha(); fm.cargo.focus(); };
     };
     inN.oninput = mostra; inN.onfocus = mostra; inN.onblur = () => setTimeout(fecha, 150);
+    $('#alAjN').onclick = () => almAjustarNomes_(C, func, desenhar);
     $('#alAdd').onsubmit = e => { e.preventDefault(); const fm = e.target, nome = fm.nome.value.trim(); if (nome.split(/\s+/).length < 2) return toast('Informe nome e sobrenome', true); salvar({ nome, cargo: fm.cargo.value.trim(), ativo: true }, fm.querySelector('button')); };
     $$('[data-tg]', B).forEach(b => b.onclick = () => { const p = C.pessoas.find(x => x.id === b.dataset.tg); salvar(Object.assign({}, p, { ativo: !p.ativo }), b); });
     $$('[data-ed]', B).forEach(b => b.onclick = () => { const p = C.pessoas.find(x => x.id === b.dataset.ed); modal({ title: 'Editar colaborador', icon: 'edit', body: `<div class="field"><label>Nome completo</label><input class="input" id="aeN" value="${h(p.nome)}"></div><div class="field"><label>Cargo</label><input class="input" id="aeC" value="${h(p.cargo || '')}"></div>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="aeOk">Salvar</button>`, onMount: m => { $('#aeOk', m.el).onclick = ev => { const nome = $('#aeN', m.el).value.trim(); if (nome.split(/\s+/).length < 2) return toast('Informe nome e sobrenome', true); m.close(); salvar(Object.assign({}, p, { nome, cargo: $('#aeC', m.el).value.trim() })); }; } }); });

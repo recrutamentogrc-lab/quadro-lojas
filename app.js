@@ -5487,7 +5487,7 @@ const dpExt = a => /pdf/i.test(a.tipo) || /\.pdf$/i.test(a.nome) ? ['pdf', 'PDF'
 function dpDocsHTML(r) {
   const A = dpArqsDe(r._key), k = h(r._key);
   return `<div class="dp-docs"><div class="dp-docs-h">${ic('file')}<b>Documentos do desligamento</b><span class="badge">${A.length}</span><span class="spacer"></span><button class="btn sm" data-anx="${k}">${ic('plus')} Anexar documento</button></div>
-    ${A.length ? A.map(a => { const [c, t] = dpExt(a); return `<div class="dp-doc"><span class="dp-fx ${c}">${t}</span><div class="t"><b>${h(a.descricao || a.categoria)}</b><small>${h(a.descricao ? a.categoria + ' · ' : '')}${h(a.nome)} · ${dpTam(a.tamanho)} · ${dpBR(String(a.em).slice(0, 10))} por ${h(a.por || '')}</small></div><button class="btn sm" data-aver="${h(a.id)}">${ic('eye')} Ver</button><button class="btn sm ghost" data-abx="${h(a.id)}" title="Baixar">${ic('download')}</button>${podeDpExcluir() ? `<button class="btn sm ghost" data-arm="${h(a.id)}" title="Excluir">${ic('trash')}</button>` : ''}</div>`; }).join('') : '<div class="muted" style="font-size:12.5px;padding:4px 2px">Nenhum documento anexado. Anexe a carta de pedido de demissão, a carta da nova empresa, o aviso, o TRCT etc.</div>'}</div>`;
+    ${A.length ? A.map(a => { const [c, t] = dpExt(a); return `<div class="dp-doc"><span class="dp-fx ${c}">${t}</span><div class="t"><b>${h(a.descricao || a.categoria)}${a.slot ? ` <span class="badge b-ok" style="font-size:10.5px" title="O link desta carta também está no registro da Central do DP">também na Central</span>` : ''}</b><small>${h(a.descricao ? a.categoria + ' · ' : '')}${h(a.nome)} · ${dpTam(a.tamanho)} · ${dpBR(String(a.em).slice(0, 10))} por ${h(a.por || '')}</small></div><button class="btn sm" data-aver="${h(a.id)}">${ic('eye')} Ver</button><button class="btn sm ghost" data-abx="${h(a.id)}" title="Baixar">${ic('download')}</button>${podeDpExcluir() ? `<button class="btn sm ghost" data-arm="${h(a.id)}" title="Excluir">${ic('trash')}</button>` : ''}</div>`; }).join('') : '<div class="muted" style="font-size:12.5px;padding:4px 2px">Nenhum documento anexado. Anexe a carta de pedido de demissão, a carta da nova empresa, o aviso, o TRCT etc.</div>'}</div>`;
 }
 const dpLerB64 = blob => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = rej; fr.readAsDataURL(blob); });
 async function dpPrepArq(f) {
@@ -5510,7 +5510,7 @@ function dpAnexar(r, aoTerminar) {
   modal({ title: 'Anexar documento · ' + h(r.nome || ''), icon: 'file', body: `<div class="row2"><div class="field"><label>Tipo de documento</label>${dpSel('axCat', DP_DOC_CATS, sug, 'Tipo')}</div><div class="field"><label>Descrição (opcional)</label><input class="input" id="axDesc" placeholder="Ex.: carta assinada, frente e verso"></div></div>
       <label class="dp-drop" id="axDrop">${ic('file')}<div><b>Arraste os arquivos aqui</b> ou toque para escolher</div><small class="muted">PDF, foto ou escaneamento · até 8 MB cada · fotos grandes são reduzidas automaticamente</small><input type="file" id="axF" multiple accept=".pdf,image/*,.doc,.docx" hidden></label>
       <div id="axLista" class="muted" style="font-size:12.5px;margin-top:8px"></div>
-      <div class="muted" style="font-size:12px;margin-top:6px">${ic('shield')} Os arquivos ficam guardados no servidor do Quadro e só abrem para quem tem login.</div>`,
+      <div class="muted" style="font-size:12px;margin-top:6px">${ic('link')} A carta de pedido de demissão e a carta de dispensa do aviso também vão para o registro na Central do DP (o DP abre pelo link de lá). Os demais documentos ficam aqui no Quadro, só para quem tem login.</div>`,
     foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="axOk">${ic('check')} Anexar</button>`,
     onMount: m => {
       const inp = $('#axF', m.el), drop = $('#axDrop', m.el), mostra = () => { $('#axLista', m.el).innerHTML = files.length ? files.map(f => `${ic('file')} ${h(f.name)} · ${dpTam(f.size)}`).join('<br>') : ''; };
@@ -5526,7 +5526,7 @@ function dpAnexar(r, aoTerminar) {
           try { const x = await dpPrepArq(files[i]); const j = await api('dpArqEnviar', { key: r._key, nome: x.nome, tipo: x.tipo, categoria, descricao: files.length > 1 && descricao ? descricao + ' (' + (i + 1) + ')' : descricao, b64: x.b64 }); DP_ARQ = (DP_ARQ || []).filter(x => x.id !== j.arquivo.id).concat([j.arquivo]); ok++; }
           catch (er) { toast(files[i].name + ': ' + er.message, true); }
         }
-        if (ok) { m.close(); toast(ok + ' documento(s) anexado(s)'); if (aoTerminar) aoTerminar(); }
+        if (ok) { m.close(); toast(ok + ' documento(s) anexado(s)' + (DP_DOC_CATS.indexOf(categoria) < 2 ? ' · link enviado para a Central do DP' : '')); try { await dpCarregar(true); } catch (er) {} if (aoTerminar) aoTerminar(); }
       }); };
     } });
 }
@@ -5542,7 +5542,7 @@ async function dpAbrirArq(btn, id, baixar) {
 }
 async function dpArqExcluir(id, aoTerminar) {
   const a = (DP_ARQ || []).find(x => x.id === id); if (!a || !await confirmBox(`Excluir o documento <b>${h(a.descricao || a.categoria)}</b> (${h(a.nome)})? Isso não pode ser desfeito.`, 'Excluir', true)) return;
-  await run(null, () => api('dpArqExcluir', { id })); DP_ARQ = DP_ARQ.filter(x => x.id !== id); toast('Documento excluído'); if (aoTerminar) aoTerminar();
+  await run(null, () => api('dpArqExcluir', { id })); DP_ARQ = DP_ARQ.filter(x => x.id !== id); toast('Documento excluído'); if (a.slot) try { await dpCarregar(true); } catch (e) {} if (aoTerminar) aoTerminar();
 }
 // admissão da Central ligada a uma contratação do Quadro (enviada pelo botão "Enviar ao DP")
 const dpAdmDaContr = row => DP_ && DP_.dados ? DP_.dados.adm.find(a => String(a.quadroRow || '') === String(row)) : null;
@@ -5625,7 +5625,7 @@ async function pgDp(aba) {
     $$('.dp-card [data-tg]').forEach(b => b.onclick = () => b.closest('.dp-card').classList.toggle('aberto'));
     $$('.dp-card [data-ed]').forEach(b => b.onclick = () => dpForm(aba, todos.find(r => r._key === b.dataset.ed)));
     $$('.dp-card [data-del]').forEach(b => b.onclick = () => dpExcluir(aba, todos.find(r => r._key === b.dataset.del)));
-    const reabre = k => () => { draw(); const c = $(`.dp-card[data-k="${CSS.escape(k)}"]`); if (c) c.classList.add('aberto'); };
+    const reabre = k => () => { route(true); [150, 400, 900].forEach(t => setTimeout(() => { const c = $(`.dp-card[data-k="${CSS.escape(k)}"]`); if (c) c.classList.add('aberto'); }, t)); };
     $$('.dp-card [data-anx]').forEach(b => b.onclick = () => dpAnexar(todos.find(r => r._key === b.dataset.anx), reabre(b.dataset.anx)));
     $$('.dp-card [data-aver]').forEach(b => b.onclick = () => dpAbrirArq(b, b.dataset.aver, false));
     $$('.dp-card [data-abx]').forEach(b => b.onclick = () => dpAbrirArq(b, b.dataset.abx, true));
@@ -5693,7 +5693,7 @@ function dpCard(aba, r) {
   const dd = prazo ? dpDiasAte(prazo) : null;
   const prazoSub = !prazo ? '' : s.st === 'concluido' ? 'processo concluído' : dd < 0 ? 'atrasado há ' + (-dd) + ' dia(s)' : dd === 0 ? 'vence hoje' : dd <= 2 ? 'vence em ' + dd + ' dia(s)' : dd + ' dia(s) restantes';
   const steps = dpSteps(aba, r).map(st => `<label class="dp-st ${ck[st.k] ? 'ok' : ''}"><input type="checkbox" data-ck="${st.k}" ${ck[st.k] ? 'checked' : ''}><span>${h(st.l)}${st.dk && ck[st.dk] ? `<small>${h(st.dp || '')}${dpBR(ck[st.dk])}</small>` : ''}${st.vk && ck[st.vk] !== undefined && ck[st.vk] !== '' ? `<small>${dpMoeda(ck[st.vk])}</small>` : ''}</span>${st.dk ? `<input class="input" type="${st.dt}" data-campo="${st.dk}" value="${h(String(ck[st.dk] || '').slice(0, st.dt === 'date' ? 10 : 16))}" title="${h(st.dp || 'Data')}">` : ''}${st.vk ? `<input class="input" inputmode="decimal" data-campo="${st.vk}" value="${h(ck[st.vk] == null ? '' : ck[st.vk])}" placeholder="R$ valor" style="max-width:110px">` : ''}</label>`).join('');
-  const anexos = r.anexos ? Object.entries({ cartaPedido: 'Carta de pedido de demissão', cartaDispensa: 'Carta de dispensa do aviso' }).filter(([x]) => r.anexos[x] && r.anexos[x].url).map(([x, t]) => `<a class="btn sm" href="${h(r.anexos[x].url)}" target="_blank" rel="noopener">${ic('file')} ${t}</a>`).join('') : '';
+  const anexos = r.anexos ? Object.entries({ cartaPedido: 'Carta de pedido de demissão', cartaDispensa: 'Carta de dispensa do aviso' }).filter(([x]) => r.anexos[x] && r.anexos[x].url && !/\/doc\.html\?a=/.test(r.anexos[x].url)).map(([x, t]) => `<a class="btn sm" href="${h(r.anexos[x].url)}" target="_blank" rel="noopener">${ic('file')} ${t}</a>`).join('') : '';
   const epis = aba === 'adm' ? [r.tipoCamisa ? `Camisa: ${h(r.tipoCamisa)} ${h(r.tamanhoCamisa || '')}` : '', r.tamanhoCalca && r.tamanhoCalca !== DP_NA ? `Calça: ${h(r.tamanhoCalca)}` : '', (Array.isArray(r.epis) ? r.epis : []).map(e => h(e.tipo + (e.tamanho ? ' ' + e.tamanho : ''))).join(', ')].filter(Boolean).join(' · ') : '';
   return `<div class="card dp-card" data-k="${k}">
     <div class="dp-h" data-tg>${avatar(r.nome, '', 'sm soft')}<div style="flex:1;min-width:0"><b>${h(r.nome || '')}</b><span class="muted">${h(sub)}</span><span class="muted" style="display:block;font-size:12px">${linha2}</span></div>

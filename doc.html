@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Documento · Departamento Pessoal · RH GRC</title>
+<link rel="icon" href="favicon-32.png">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;background:#eef2f8;color:#14213d}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px;background:#0b2a6b;color:#fff;flex-wrap:wrap}
+header b{font-size:15px}header small{display:block;opacity:.75;font-size:12px}header .sp{flex:1}
+a.btn,button.btn{background:#ff6a13;color:#fff;border:0;border-radius:10px;padding:9px 16px;font-weight:700;font-size:14px;text-decoration:none;cursor:pointer}
+main{height:calc(100% - 64px);display:grid;place-items:center;padding:12px}
+iframe{width:100%;height:100%;border:0;border-radius:10px;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.12)}
+img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.12);background:#fff}
+.msg{background:#fff;border-radius:14px;padding:26px 28px;max-width:440px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.08);line-height:1.5}
+.spin{width:34px;height:34px;border:3px solid #d3dbea;border-top-color:#ff6a13;border-radius:50%;animation:r .8s linear infinite;margin:0 auto 12px}@keyframes r{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header><div><b id="t">Documento do desligamento</b><small id="s">Departamento Pessoal · Grupo R Center</small></div><span class="sp"></span><a class="btn" id="bx" style="display:none" href="#">Baixar</a></header>
+<main id="m"><div class="msg"><div class="spin"></div>Abrindo o documento…</div></main>
+<script src="config.js"></script>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search), m = document.getElementById('m');
+  const erro = t => { m.innerHTML = '<div class="msg"><b>Não foi possível abrir</b><br>' + t + '</div>'; };
+  try {
+    const r = await fetch((window.GRC_CONFIG || {}).API_URL, { method: 'POST', body: JSON.stringify({ action: 'dpArqPub', a: q.get('a') || '', k: q.get('k') || '' }) });
+    const j = JSON.parse(await r.text()); if (!j.ok) return erro(j.error || 'Documento indisponível.');
+    const bin = atob(j.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], { type: j.arquivo.tipo || 'application/octet-stream' }));
+    document.getElementById('t').textContent = j.arquivo.categoria || 'Documento'; document.getElementById('s').textContent = j.arquivo.nome + ' · Departamento Pessoal · Grupo R Center'; document.title = j.arquivo.nome;
+    const bx = document.getElementById('bx'); bx.href = url; bx.download = j.arquivo.nome; bx.style.display = '';
+    if (/pdf/i.test(j.arquivo.tipo)) m.innerHTML = '<iframe src="' + url + '"></iframe>';
+    else if (/^image\//i.test(j.arquivo.tipo)) m.innerHTML = '<img src="' + url + '" alt="">';
+    else { m.innerHTML = '<div class="msg">Este tipo de arquivo não abre no navegador. Use o botão <b>Baixar</b>.</div>'; }
+  } catch (e) { erro('Verifique a internet e tente de novo.'); }
+})();
+</script>
+</body>
+</html>

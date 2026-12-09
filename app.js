@@ -3862,11 +3862,12 @@ const ESC_SEMENTES = {
       ['GERMANO NATAN DE SOUSA', '', [5], 5]]
   }
 };
-function escSementeViva(sd) {
-  const p = {};
-  sd.p.forEach(([nome, t, ciclo, d0, cobre]) => {
+function escSementeViva(sd, pess) {
+  const p = {}, nk = n => norm(n).replace(/\s+/g, ' ').trim(), real = n => { const r = (pess || []).find(x => nk(x.nome) === nk(n)); return r ? r.nome : n; };
+  sd.p.forEach(([nome0, t, ciclo, d0, cobre]) => {
+    const nome = real(nome0);
     let f = ''; for (let w = 0; w < sd.C; w++) { const d = ciclo[(ciclo.indexOf(d0) + w) % ciclo.length]; f += [0, 1, 2, 3, 4, 5, 6].map(x => x === d || x === 6 ? '1' : '0').join(''); }
-    const x = { n: nome, t: 'T', f }; if (t) x.h = { c: t, l: sd.hor[t][0], a: sd.hor[t][1], fi: sd.hor[t][2], sa: sd.hor[t][3], sf: sd.hor[t][4] }; if (cobre) { x.cob = norm(cobre); x.cobC = 'AB'; }
+    const x = { n: nome, t: 'T', f }; if (t) x.h = { c: t, l: sd.hor[t][0], a: sd.hor[t][1], fi: sd.hor[t][2], sa: sd.hor[t][3], sf: sd.hor[t][4] }; if (cobre) { x.cob = norm(real(cobre)); x.cobC = 'AB'; }
     p[norm(nome)] = x;
   });
   return { v: 1, ini: sd.ini, C: sd.C, p, hor: sd.hor, sem: 1 };
@@ -3989,7 +3990,7 @@ const escPrim_ = n => String(n || '').split(' ').slice(0, 2).join(' ');
 function escVivaAvisos(E, sd) {
   if (!E) return escEdita() ? `<div class="esc-viva">${sd ? `<div style="border-color:var(--acc)"><span><b>${ic('calendar')} ${h(sd.titulo)}</b><br><span class="faint">Folgas e horários que o RH combinou para cada pessoa (abertura e fechamento), em rodízio de ${sd.C} semanas: a folga de cada um anda 1 dia por semana.</span></span><button class="btn primary sm" id="vSem">${ic('check')} Aplicar esta escala</button></div>` : ''}<div><span><b>${ic('calendar')} Fixar como escala viva</b><br><span class="faint">Hoje esta escala é recalculada sempre que algo muda no setor. Fixada, cada pessoa passa a ter folgas que se repetem em ciclo, a escala continua igual de um mês para o outro, e quem entrar depois é encaixado sem mexer em ninguém.</span></span><button class="btn primary sm" id="vFix">${ic('check')} Fixar esta escala</button></div></div>` : '';
   const V = E.V, em = V.em ? new Date(V.em) : null, it = [];
-  it.push(`<div><span><b>${ic('check')} Escala viva</b> · ciclo de ${E.C} semana(s)${em && !isNaN(em) ? ' · atualizada em ' + em.toLocaleDateString('pt-BR') : ''}${V.por ? ' por ' + h(V.por) : ''}</span>${escEdita() ? `<button class="btn sm" id="vRef" title="Monta tudo de novo: as folgas de todos podem mudar">${ic('refresh')} Refazer</button><button class="btn sm ghost" id="vDel" title="Volta a recalcular sempre">Desfixar</button>` : ''}</div>`);
+  it.push(`<div><span><b>${ic('check')} Escala viva</b> · ciclo de ${E.C} semana(s)${em && !isNaN(em) ? ' · atualizada em ' + em.toLocaleDateString('pt-BR') : ''}${V.por ? ' por ' + h(V.por) : ''}</span>${escEdita() ? `${sd ? `<button class="btn sm" id="vSem" title="Volta para a escala combinada pelo RH">${ic('calendar')} Reaplicar a combinada</button>` : ''}<button class="btn sm" id="vRef" title="Monta tudo de novo: as folgas de todos podem mudar">${ic('refresh')} Refazer</button><button class="btn sm ghost" id="vDel" title="Volta a recalcular sempre">Desfixar</button>` : ''}</div>`);
   if (E.novos.length) it.push(`<div style="border-color:var(--warn)"><span><span class="badge b-warn">${E.novos.length} novo(s)</span> Entraram no quadro e ainda não estão na escala: <b>${h(E.novos.map(r => escPrim_(r.nome)).join(', '))}</b>. O encaixe não mexe em mais ninguém.</span>${escEdita() ? `<button class="btn primary sm" id="vEnc">${ic('plus')} Encaixar na escala</button>` : ''}</div>`);
   if (E.saidas.length) it.push(`<div><span><span class="badge b-info">${E.saidas.length} saída(s)</span> Saíram do quadro: <b>${h(E.saidas.map(k => escPrim_(E.V.p[k].n)).join(', '))}</b>. As folgas ficam guardadas: quem entrar no lugar herda sem mexer no resto da equipe.</span></div>`);
   if (E.quebr.length) it.push(`<div style="border-color:var(--bad)"><span><span class="badge b-bad">Regra mudou</span> ${h(E.quebr.map(q => escPrim_(q.r.nome) + ': ' + q.msg).join(' · '))}</span>${escEdita() ? `<button class="btn sm" id="vReq">${ic('refresh')} Reencaixar só ${E.quebr.length > 1 ? 'essas pessoas' : 'essa pessoa'}</button>` : ''}</div>`);
@@ -4017,7 +4018,7 @@ function escVivaEventos(l, sec, res, R, E, gr) {
   const entrada = r => { const hj = escIso_(new Date()), d = String(r.desde || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) && d > hj ? d : hj; };
   const encaixar = (V2, r, e) => { const b = escVivaEncaixar(V2, { nome: r.nome, fix: E.fixOf(r) }, res.grupos, res.N, res.folgas); if (!b) return null; const her = b.herda && b.herda !== norm(r.nome) ? V2.p[b.herda].n : ''; if (b.herda) delete V2.p[b.herda]; V2.p[norm(r.nome)] = { n: r.nome, t: b.g, f: b.p, e: e || '' }; return { her }; };
   if ($('#vFix')) $('#vFix').onclick = ev => run(ev.currentTarget, async () => { await montar(); toast('Escala fixada: a partir de agora ela é viva'); route(true); });
-  if ($('#vSem')) $('#vSem').onclick = ev => run(ev.currentTarget, async () => { const sd = ESC_SEMENTES[escParKey(l.key, sec.nome)]; if (!sd) return; await salvar(escSementeViva(sd)); toast('Escala combinada aplicada'); route(true); });
+  if ($('#vSem')) $('#vSem').onclick = async ev => { const bt = ev.currentTarget; if (E && !await confirmBox('Voltar para a escala combinada pelo RH? As trocas de folga feitas depois serão desfeitas.', 'Reaplicar')) return; run(bt, async () => { const sd = ESC_SEMENTES[escParKey(l.key, sec.nome)]; if (!sd) return; await salvar(escSementeViva(sd, res.dad.pessoas)); toast('Escala combinada aplicada'); route(true); }); };
   if (!E) return;
   if ($('#vRef')) $('#vRef').onclick = async ev => { if (!await confirmBox('Montar a escala viva de novo? <b>As folgas de todos podem mudar.</b> Para incluir só quem entrou, use “Encaixar na escala”.', 'Refazer', true)) return; run(ev.currentTarget, async () => { await montar(); toast('Escala refeita'); route(true); }); };
   if ($('#vDel')) $('#vDel').onclick = async () => { if (!await confirmBox('Desfixar a escala? Ela volta a ser recalculada sempre que algo mudar no setor.', 'Desfixar', true)) return; escParEnviar(key, null); toast('Escala desfixada'); route(true); };

@@ -3850,20 +3850,17 @@ function escMinimo5x2(dem, N, opt) {
 // escalas combinadas pelo RH (aplicadas com um toque na escala viva do setor). Dias: 0=seg … 5=sáb, 6=dom
 const ESC_SEMENTES = {
   'CASA_CONSTRUCAO|LOJA': {
-    titulo: 'Escala 5x2 combinada pelo RH (começa em 13/12/2026, loja fechada aos domingos)', ini: '2026-12-14', C: 20,
+    titulo: 'Escala 5x2 combinada pelo RH (começa em 13/12/2026, loja fechada aos domingos, folgas fixas)', ini: '2026-12-14', C: 1,
     // [nome, entrada, saída, entrada no sábado, saída no sábado] · sábado a loja funciona das 07:30 às 17:30
-    hor: { AB: ['Abertura', '07:30', '16:54', '07:30', '16:54'], IN: ['Intermediário', '08:36', '18:00', '08:06', '17:30'], FC: ['Fechamento', '10:06', '19:30', '08:06', '17:30'] },
-    // [nome no quadro, turno, ciclo dos dias de folga, dia da folga na 1ª semana]; a folga anda 1 dia por semana
-    // consultores: a Bia folga fixo no sábado; os demais não folgam no sábado e giram de terça a sexta
-    p: [['REGINALDO SILVESTRE DE SANTANA', 'AB', [1, 2, 3, 4], 1], ['ANA BEATRIZ ROCHA DE ALBUQUERQUE', 'AB', [5], 5], ['ABNER NATHANAEL SOUSA', 'AB', [1, 2, 3, 4], 2],
-      ['JOHN LENNON DA SILVA OLIVEIRA', 'FC', [1, 2, 3, 4], 3], ['WEVERTON DO SOUTO GOMES', 'FC', [1, 2, 3, 4], 4],
-      // caixas: Adrisse e Carol giram de segunda a sexta (no sábado a folguista Melissa está de folga)
-      ['ADRISSE KELLE NEPOMUCENO FREITAS', 'AB', [0, 1, 2, 3, 4], 1], ['ANA CAROLINA FREITAS ROCHA', 'FC', [0, 1, 2, 3, 4], 3],
-      // Melissa é a folguista do caixa: folga fixa no sábado, cobre a abertura quando a Adrisse folga e o fechamento quando a Carol folga
-      ['MELISSA MARQUES AGOSTINHO', 'FC', [5], 5, [['ADRISSE KELLE NEPOMUCENO FREITAS', 'AB']], 'Folguista do caixa'],
-      ['LINDERSON LOPES DUARTE', '', [2], 2, null, 'Gerente'],
-      ['LUCAS OLIVEIRA FREITAS', 'AB', [0, 1, 2, 3, 4], 2], ['KAUAN MARLON DOS SANTOS SILVA', 'IN', [0, 1, 2, 3, 4], 4, [['LUCAS OLIVEIRA FREITAS', 'AB']]],
-      // Germano fecha e folga fixo no sábado; no sábado Lucas abre e Kauan fecha (08:06–17:30)
+    hor: { AB: ['Abertura', '07:30', '16:54', '07:30', '16:54'], AD: ['Horário adm', '08:00', '17:24', '08:00', '17:24'], IN: ['Intermediário', '08:36', '18:00', '08:06', '17:30'], FC: ['Fechamento', '10:06', '19:30', '08:06', '17:30'], GE: ['Gerência', '09:00', '18:24', '09:00', '18:24'] },
+    // [nome no quadro, turno, dia da folga fixa (0=seg … 5=sáb; o domingo é sempre folga), quem ele cobre na folga [[nome, turno]], papel]
+    p: [['LINDERSON LOPES DUARTE', 'GE', [2], 2, null, 'Gerente'],
+      ['ANA BEATRIZ ROCHA DE ALBUQUERQUE', 'AB', [5], 5], ['REGINALDO SILVESTRE DE SANTANA', 'AB', [1], 1], ['ABNER NATHANAEL SOUSA', 'AB', [2], 2],
+      ['JOHN LENNON DA SILVA OLIVEIRA', 'FC', [3], 3], ['WEVERTON DO SOUTO GOMES', 'FC', [4], 4],
+      ['ADRISSE KELLE NEPOMUCENO FREITAS', 'AD', [1], 1], ['ANA CAROLINA FREITAS ROCHA', 'FC', [3], 3],
+      // Melissa: folguista do caixa, folga no sábado; nos dias de folga da Adrisse e da Carol ela faz o fechamento
+      ['MELISSA MARQUES AGOSTINHO', 'AD', [5], 5, [['ADRISSE KELLE NEPOMUCENO FREITAS', 'FC'], ['ANA CAROLINA FREITAS ROCHA', 'FC']], 'Folguista do caixa'],
+      ['LUCAS OLIVEIRA FREITAS', 'AB', [2], 2], ['KAUAN MARLON DOS SANTOS SILVA', 'IN', [4], 4, [['LUCAS OLIVEIRA FREITAS', 'AB']]],
       ['GERMANO NATAN DE SOUSA', 'FC', [5], 5]]
   }
 };
@@ -3988,7 +3985,7 @@ function escGradeViva(E, res, ano, mes, R) {
   const leg = []; if (V.hor) Object.keys(V.hor).forEach(c => { const x = V.hor[c]; leg.push([c, x[0] + ' (' + x[1] + '–' + x[2] + (x[3] && (x[3] !== x[1] || x[4] !== x[2]) ? '; sábado ' + x[3] + '–' + x[4] : '') + ')']); });
   if (!V.hor || E.ativos.some(a => !a.x.h)) res.grupos.forEach(g => leg.push([g.cod, g.cod === 'T' ? 'Trabalha' : 'Turno ' + g.cod + (g.ini ? ' (' + g.ini + '–' + g.fim + ')' : '')]));
   leg.push(['F', 'Folga']); if (linhas.some(x => x.ent)) leg.push(['·', 'Ainda não tinha entrado']);
-  const cobTxt = []; E.ativos.forEach(a => (a.x.cobs || (a.x.cob ? [[a.x.cob, a.x.cobC]] : [])).forEach(([k, c]) => { if (V.p[k]) cobTxt.push(escPrim_(a.r.nome) + ' faz ' + (V.hor && V.hor[c] ? 'a ' + V.hor[c][0].toLowerCase() : c) + ' quando ' + escPrim_(V.p[k].n) + ' folga'); }));
+  const cobTxt = []; E.ativos.forEach(a => (a.x.cobs || (a.x.cob ? [[a.x.cob, a.x.cobC]] : [])).forEach(([k, c]) => { if (V.p[k]) cobTxt.push(escPrim_(a.r.nome) + ' faz ' + (V.hor && V.hor[c] ? V.hor[c][0].toLowerCase() : c) + ' quando ' + escPrim_(V.p[k].n) + ' folga'); }));
   if (cobTxt.length) leg.push(['', cobTxt.join(' · ')]);
   return { dias, ini, fim, noMes: d => d >= ini && d <= fim, linhas, conf, dem, cov, excedentes: [], legenda: leg, vis: 'atual', viva: true };
 }

@@ -1,1 +1,1 @@
-versao: Escala C&C - folgas fixas e horarios por pessoa 2026-12-09
+versao: DP - documentos anexados no desligamento (carta de pedido, carta da nova empresa, aviso, TRCT) 2026-12-09

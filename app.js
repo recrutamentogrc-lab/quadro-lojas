@@ -3847,6 +3847,30 @@ function escMinimo5x2(dem, N, opt) {
  * Ela continua igual de um mês para o outro. Quem entra é ENCAIXADO sem mexer em ninguém: herda as folgas de quem saiu
  * (se couber nas regras dele) ou recebe as folgas que mais equilibram a cobertura que já existe.
  * padrão: string de 7*C caracteres, '1' = folga, '0' = trabalha (dia 0 = segunda da semana 1 do ciclo) */
+// escalas combinadas pelo RH (aplicadas com um toque na escala viva do setor). Dias: 0=seg … 5=sáb, 6=dom
+const ESC_SEMENTES = {
+  'CASA_CONSTRUCAO|LOJA': {
+    titulo: 'Escala 5x2 combinada pelo RH (começa em 13/12/2026, loja fechada aos domingos)', ini: '2026-12-14', C: 20,
+    // [nome, entrada, saída, entrada no sábado, saída no sábado] · sábado a loja funciona das 07:30 às 17:30
+    hor: { AB: ['Abertura', '07:30', '16:54', '07:30', '16:54'], FC: ['Fechamento', '10:06', '19:30', '08:06', '17:30'] },
+    // [nome no quadro, turno, ciclo dos dias de folga, dia da folga na 1ª semana]; a folga anda 1 dia por semana
+    // consultores: a Bia folga fixo no sábado; os demais não folgam no sábado e giram de terça a sexta
+    p: [['REGINALDO SILVESTRE DE SANTANA', 'AB', [1, 2, 3, 4], 1], ['ANA BEATRIZ ROCHA DE ALBUQUERQUE', 'AB', [5], 5], ['ABNER NATHANAEL SOUSA', 'AB', [1, 2, 3, 4], 2],
+      ['JOHN LENNON DA SILVA OLIVEIRA', 'FC', [1, 2, 3, 4], 3], ['WEVERTON DO SOUTO GOMES', 'FC', [1, 2, 3, 4], 4],
+      ['ADRISSE KELLE NEPOMUCENO FREITAS', 'AB', [1, 2, 3, 4, 5], 1], ['ANA CAROLINA FREITAS ROCHA', 'FC', [1, 2, 3, 4, 5], 3],
+      ['LUCAS OLIVEIRA FREITAS', 'AB', [0, 1, 2, 3, 4], 2], ['KAUAN MARLON DOS SANTOS SILVA', 'FC', [0, 1, 2, 3, 4], 4, 'LUCAS OLIVEIRA FREITAS'],
+      ['GERMANO NATAN DE SOUSA', '', [5], 5]]
+  }
+};
+function escSementeViva(sd) {
+  const p = {};
+  sd.p.forEach(([nome, t, ciclo, d0, cobre]) => {
+    let f = ''; for (let w = 0; w < sd.C; w++) { const d = ciclo[(ciclo.indexOf(d0) + w) % ciclo.length]; f += [0, 1, 2, 3, 4, 5, 6].map(x => x === d || x === 6 ? '1' : '0').join(''); }
+    const x = { n: nome, t: 'T', f }; if (t) x.h = { c: t, l: sd.hor[t][0], a: sd.hor[t][1], fi: sd.hor[t][2], sa: sd.hor[t][3], sf: sd.hor[t][4] }; if (cobre) { x.cob = norm(cobre); x.cobC = 'AB'; }
+    p[norm(nome)] = x;
+  });
+  return { v: 1, ini: sd.ini, C: sd.C, p, hor: sd.hor, sem: 1 };
+}
 const escVivaKey = (l, sec) => escParKey(l.key, sec.nome) + '|VIVA';
 const escViva = (l, sec) => escParTodos()[escVivaKey(l, sec)] || null;
 const escSegunda_ = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
@@ -3949,18 +3973,21 @@ function escGradeViva(E, res, ano, mes, R) {
   const linhas = ls.map(a => {
     const g = res.grupos.find(y => y.cod === a.x.t), e = escDt_(a.x.e);
     const rg = R ? escRegraTxt(escRegraDe(R, a.r)) : '';
-    return { nome: a.r.nome, funcao: a.r.funcao, k: a.k, real: true, tipo: '', rg, turno: g.cod === 'T' ? '' : 'Turno ' + g.cod + (g.ini ? ' · ' + g.ini + '–' + g.fim : ''), cells: dias.map(d => e && d < e ? '·' : a.x.f[escCicloDia_(V, d)] === '1' ? 'F' : g.cod), ent: a.x.e || '' };
+    const hx = a.x.h, cod = hx ? hx.c : g.cod, cob = a.x.cob && V.p[a.x.cob];
+    return { nome: a.r.nome, funcao: a.r.funcao, k: a.k, real: true, tipo: '', rg, turno: hx ? hx.l + ' ' + hx.a + '–' + hx.fi + (hx.sa && (hx.sa !== hx.a || hx.sf !== hx.fi) ? ' (sáb ' + hx.sa + '–' + hx.sf + ')' : '') : g.cod === 'T' ? '' : 'Turno ' + g.cod + (g.ini ? ' · ' + g.ini + '–' + g.fim : ''), cells: dias.map(d => { if (e && d < e) return '·'; const ci = escCicloDia_(V, d); return a.x.f[ci] === '1' ? 'F' : cob && cob.f[ci] === '1' ? a.x.cobC : cod; }), ent: a.x.e || '' };
   });
   const dem = dias.map(d => sum(res.grupos, g => g.dem[(d.getDay() + 6) % 7]));
   const cov = dias.map((d, i) => linhas.filter(x => x.cells[i] !== 'F' && x.cells[i] !== '·').length);
   const conf = E.quebr.map(q => ({ l: linhas.findIndex(x => x.k === q.k), t: q.msg }));
-  const leg = []; res.grupos.forEach(g => leg.push([g.cod, g.cod === 'T' ? 'Trabalha' : 'Turno ' + g.cod + (g.ini ? ' (' + g.ini + '–' + g.fim + ')' : '')]));
+  const leg = []; if (V.hor) Object.keys(V.hor).forEach(c => { const x = V.hor[c]; leg.push([c, x[0] + ' (' + x[1] + '–' + x[2] + (x[3] && (x[3] !== x[1] || x[4] !== x[2]) ? '; sábado ' + x[3] + '–' + x[4] : '') + ')']); });
+  if (!V.hor || E.ativos.some(a => !a.x.h)) res.grupos.forEach(g => leg.push([g.cod, g.cod === 'T' ? 'Trabalha' : 'Turno ' + g.cod + (g.ini ? ' (' + g.ini + '–' + g.fim + ')' : '')]));
   leg.push(['F', 'Folga']); if (linhas.some(x => x.ent)) leg.push(['·', 'Ainda não tinha entrado']);
+  if (E.ativos.some(a => a.x.cob)) leg.push(['', E.ativos.filter(a => a.x.cob && V.p[a.x.cob]).map(a => escPrim_(a.r.nome) + ' faz a abertura quando ' + escPrim_(V.p[a.x.cob].n) + ' folga').join(' · ')]);
   return { dias, ini, fim, noMes: d => d >= ini && d <= fim, linhas, conf, dem, cov, excedentes: [], legenda: leg, vis: 'atual', viva: true };
 }
 const escPrim_ = n => String(n || '').split(' ').slice(0, 2).join(' ');
-function escVivaAvisos(E) {
-  if (!E) return escEdita() ? `<div class="esc-viva"><div><span><b>${ic('calendar')} Fixar como escala viva</b><br><span class="faint">Hoje esta escala é recalculada sempre que algo muda no setor. Fixada, cada pessoa passa a ter folgas que se repetem em ciclo, a escala continua igual de um mês para o outro, e quem entrar depois é encaixado sem mexer em ninguém.</span></span><button class="btn primary sm" id="vFix">${ic('check')} Fixar esta escala</button></div></div>` : '';
+function escVivaAvisos(E, sd) {
+  if (!E) return escEdita() ? `<div class="esc-viva">${sd ? `<div style="border-color:var(--acc)"><span><b>${ic('calendar')} ${h(sd.titulo)}</b><br><span class="faint">Folgas e horários que o RH combinou para cada pessoa (abertura e fechamento), em rodízio de ${sd.C} semanas: a folga de cada um anda 1 dia por semana.</span></span><button class="btn primary sm" id="vSem">${ic('check')} Aplicar esta escala</button></div>` : ''}<div><span><b>${ic('calendar')} Fixar como escala viva</b><br><span class="faint">Hoje esta escala é recalculada sempre que algo muda no setor. Fixada, cada pessoa passa a ter folgas que se repetem em ciclo, a escala continua igual de um mês para o outro, e quem entrar depois é encaixado sem mexer em ninguém.</span></span><button class="btn primary sm" id="vFix">${ic('check')} Fixar esta escala</button></div></div>` : '';
   const V = E.V, em = V.em ? new Date(V.em) : null, it = [];
   it.push(`<div><span><b>${ic('check')} Escala viva</b> · ciclo de ${E.C} semana(s)${em && !isNaN(em) ? ' · atualizada em ' + em.toLocaleDateString('pt-BR') : ''}${V.por ? ' por ' + h(V.por) : ''}</span>${escEdita() ? `<button class="btn sm" id="vRef" title="Monta tudo de novo: as folgas de todos podem mudar">${ic('refresh')} Refazer</button><button class="btn sm ghost" id="vDel" title="Volta a recalcular sempre">Desfixar</button>` : ''}</div>`);
   if (E.novos.length) it.push(`<div style="border-color:var(--warn)"><span><span class="badge b-warn">${E.novos.length} novo(s)</span> Entraram no quadro e ainda não estão na escala: <b>${h(E.novos.map(r => escPrim_(r.nome)).join(', '))}</b>. O encaixe não mexe em mais ninguém.</span>${escEdita() ? `<button class="btn primary sm" id="vEnc">${ic('plus')} Encaixar na escala</button>` : ''}</div>`);
@@ -3990,6 +4017,7 @@ function escVivaEventos(l, sec, res, R, E, gr) {
   const entrada = r => { const hj = escIso_(new Date()), d = String(r.desde || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) && d > hj ? d : hj; };
   const encaixar = (V2, r, e) => { const b = escVivaEncaixar(V2, { nome: r.nome, fix: E.fixOf(r) }, res.grupos, res.N, res.folgas); if (!b) return null; const her = b.herda && b.herda !== norm(r.nome) ? V2.p[b.herda].n : ''; if (b.herda) delete V2.p[b.herda]; V2.p[norm(r.nome)] = { n: r.nome, t: b.g, f: b.p, e: e || '' }; return { her }; };
   if ($('#vFix')) $('#vFix').onclick = ev => run(ev.currentTarget, async () => { await montar(); toast('Escala fixada: a partir de agora ela é viva'); route(true); });
+  if ($('#vSem')) $('#vSem').onclick = ev => run(ev.currentTarget, async () => { const sd = ESC_SEMENTES[escParKey(l.key, sec.nome)]; if (!sd) return; await salvar(escSementeViva(sd)); toast('Escala combinada aplicada'); route(true); });
   if (!E) return;
   if ($('#vRef')) $('#vRef').onclick = async ev => { if (!await confirmBox('Montar a escala viva de novo? <b>As folgas de todos podem mudar.</b> Para incluir só quem entrou, use “Encaixar na escala”.', 'Refazer', true)) return; run(ev.currentTarget, async () => { await montar(); toast('Escala refeita'); route(true); }); };
   if ($('#vDel')) $('#vDel').onclick = async () => { if (!await confirmBox('Desfixar a escala? Ela volta a ser recalculada sempre que algo mudar no setor.', 'Desfixar', true)) return; escParEnviar(key, null); toast('Escala desfixada'); route(true); };
@@ -4324,6 +4352,7 @@ function escCss() {
   .esc-tbl td.cF{background:#FCE4D6;color:#C00000}
   .esc-tbl td.cFE{background:#FFE0B2;color:#9a3412;font-size:10px}
   .esc-tbl td.cW{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
+  .esc-tbl td.cFC{background:color-mix(in srgb,#7c3aed 14%,transparent);color:#7c3aed}
   .esc-tbl td.cX{color:var(--faint);font-weight:400}
   .esc-tbl td[data-sw]{cursor:pointer}
   .esc-tbl td.sel{outline:2px solid var(--accent);outline-offset:-2px}
@@ -4567,7 +4596,7 @@ function escSetor(l, sec, f) {
         ${gr ? `<select class="input" id="ePes" style="width:auto;max-width:230px;padding:7px 10px" title="Escala de uma pessoa só"><option value="">Toda a equipe</option>${gr.linhas.filter(x => x.real).map(x => `<option ${x.nome === f.pes ? 'selected' : ''}>${h(x.nome)}</option>`).join('')}</select>` : ''}
         ${gr ? `<button class="btn" id="eXls" title="Excel">${ic('download')}</button><button class="btn" id="ePdf" title="PDF para o quadro de avisos">${ic('file')} PDF</button>` : ''}
       </div></div>
-    ${vivaPode ? escVivaAvisos(E) : ''}
+    ${vivaPode ? escVivaAvisos(E, ESC_SEMENTES[escParKey(l.key, sec.nome)]) : ''}
     <div id="eGrade">${gr ? escGradeHTML(grV) : `<div class="empty">${ic('calendar')}<div>A grade de folgas é montada para a escala nova.</div></div>`}</div>
     ${gr ? `<div class="esc-leg">${gr.legenda.map(([c, t]) => `<span><i style="${escCorLeg(c)}">${h(c)}</i>${h(t)}</span>`).join('')}</div>` : ''}
     ${gr ? escConfHTML(gr, res, f) : ''}
@@ -4658,7 +4687,7 @@ function openEscRegraPes(l, r) {
     }
   });
 }
-function escCorLeg(c) { return c === 'F' ? 'background:#FCE4D6;color:#C00000' : c === 'FE' ? 'background:#FFE0B2;color:#9a3412' : 'background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)'; }
+function escCorLeg(c) { return c === 'F' ? 'background:#FCE4D6;color:#C00000' : c === 'FE' ? 'background:#FFE0B2;color:#9a3412' : c === 'FC' ? 'background:color-mix(in srgb,#7c3aed 14%,transparent);color:#7c3aed' : c === '' ? 'display:none' : 'background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)'; }
 function escGradeHTML(gr) {
   const idx = gr.dias.map((d, i) => [d, i]).filter(([d]) => gr.noMes(d));
   const head = `<tr><th class="nm">Colaborador</th>${idx.map(([d]) => `<th class="${d.getDay() === 0 ? 'dom' : ''}">${ESC_DIAS[(d.getDay() + 6) % 7].slice(0, 3)}<br>${d.getDate()}</th>`).join('')}</tr>`;
@@ -4666,7 +4695,7 @@ function escGradeHTML(gr) {
   const rows = gr.linhas.map(x => {
     const sep = ultimoTurno !== null && x.turno !== ultimoTurno ? `<tr class="sep"><td class="nm"></td>${idx.map(() => '<td></td>').join('')}</tr>` : '';
     ultimoTurno = x.turno;
-    return sep + `<tr class="${x.tipo}"><td class="nm ${x.real && escEdita() ? 'pick' : ''}" ${x.real ? `data-pn="${h(x.nome)}" data-pf="${h(x.funcao)}"` : ''}><b title="${h(x.nome)}">${h(x.nome)}</b><small>${h([x.funcao, x.turno].filter(Boolean).join(' · '))}</small>${x.rg ? `<small class="rg">${h(x.rg)}</small>` : ''}</td>${idx.map(([d, i]) => { const c = x.cells[i]; const k = c === 'F' ? 'cF' : c === 'FE' ? 'cFE' : c === '·' ? 'cX' : 'cW'; return `<td class="c ${k} ${d.getDay() === 0 ? 'dom' : ''}" ${gr.viva && x.k && c !== '·' && escEdita() ? `data-sw="${h(x.k)}|${i}"` : ''}>${h(c)}</td>`; }).join('')}</tr>`;
+    return sep + `<tr class="${x.tipo}"><td class="nm ${x.real && escEdita() ? 'pick' : ''}" ${x.real ? `data-pn="${h(x.nome)}" data-pf="${h(x.funcao)}"` : ''}><b title="${h(x.nome)}">${h(x.nome)}</b><small>${h([x.funcao, x.turno].filter(Boolean).join(' · '))}</small>${x.rg ? `<small class="rg">${h(x.rg)}</small>` : ''}</td>${idx.map(([d, i]) => { const c = x.cells[i]; const k = c === 'F' ? 'cF' : c === 'FE' ? 'cFE' : c === '·' ? 'cX' : c === 'FC' ? 'cW cFC' : 'cW'; return `<td class="c ${k} ${d.getDay() === 0 ? 'dom' : ''}" ${gr.viva && x.k && c !== '·' && escEdita() ? `data-sw="${h(x.k)}|${i}"` : ''}>${h(c)}</td>`; }).join('')}</tr>`;
   }).join('');
   const cov = `<tr class="cov"><td class="nm"><b>Trabalhando / ${gr.vis === 'atual' ? 'ideal' : 'necessário'}</b></td>${idx.map(([, i]) => `<td class="${gr.cov[i] < gr.dem[i] ? (gr.vis === 'atual' ? 'abaixo' : 'falta') : ''}" title="${gr.cov[i]} de ${gr.dem[i]}">${gr.cov[i]}<span class="faint">/${gr.dem[i]}</span></td>`).join('')}</tr>`;
   return `<div class="tbl-wrap" style="max-height:70vh"><table class="esc-tbl"><thead>${head}</thead><tbody>${rows}${cov}</tbody></table></div>`;
@@ -4689,7 +4718,7 @@ function escConfHTML(gr, res, f) {
 function escPDF(gr, res, l, sec, ano, mes) {
   const esc = h, logo = cfgv('logo', ''), agora = new Date();
   const idx = gr.dias.map((d, i) => [d, i]).filter(([d]) => gr.noMes(d));
-  const cor = c => c === 'F' ? 'background:#FCE4D6;color:#C00000' : c === 'FE' ? 'background:#FFE0B2;color:#9a3412' : '';
+  const cor = c => c === 'F' ? 'background:#FCE4D6;color:#C00000' : c === 'FE' ? 'background:#FFE0B2;color:#9a3412' : c === 'FC' ? 'background:#EDE4FB;color:#6D28D9' : c === 'AB' ? 'background:#E2F0D9;color:#375623' : '';
   const titulo = `Escala ${res.alvo === '12x36' ? '12x36' : '5x2'} · ${isAdmLoja(l) ? 'Administrativo' : l.nome} · ${sec.nome}`;
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(titulo)} · ${ESC_MESES[mes]} ${ano}</title>
   <style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#0f172a;margin:0;font-size:9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}

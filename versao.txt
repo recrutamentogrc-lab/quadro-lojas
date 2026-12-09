@@ -1,1 +1,1 @@
-versao: DP - datas iguais a Central (mes/filtro/ordem pela data efetiva = fim do aviso; prazo de pagamento = data efetiva + 9) 2026-12-08
+versao: Escala viva - escala combinada da Casa & Construcao (abertura/fechamento, rodizio de 5 semanas) 2026-12-09

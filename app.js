@@ -3857,17 +3857,21 @@ const ESC_SEMENTES = {
     // consultores: a Bia folga fixo no sábado; os demais não folgam no sábado e giram de terça a sexta
     p: [['REGINALDO SILVESTRE DE SANTANA', 'AB', [1, 2, 3, 4], 1], ['ANA BEATRIZ ROCHA DE ALBUQUERQUE', 'AB', [5], 5], ['ABNER NATHANAEL SOUSA', 'AB', [1, 2, 3, 4], 2],
       ['JOHN LENNON DA SILVA OLIVEIRA', 'FC', [1, 2, 3, 4], 3], ['WEVERTON DO SOUTO GOMES', 'FC', [1, 2, 3, 4], 4],
-      ['ADRISSE KELLE NEPOMUCENO FREITAS', 'AB', [1, 2, 3, 4, 5], 1], ['ANA CAROLINA FREITAS ROCHA', 'FC', [1, 2, 3, 4, 5], 3],
-      ['LUCAS OLIVEIRA FREITAS', 'AB', [0, 1, 2, 3, 4], 2], ['KAUAN MARLON DOS SANTOS SILVA', 'FC', [0, 1, 2, 3, 4], 4, 'LUCAS OLIVEIRA FREITAS'],
+      // caixas: Adrisse e Carol giram de segunda a sexta (no sábado a folguista Melissa está de folga)
+      ['ADRISSE KELLE NEPOMUCENO FREITAS', 'AB', [0, 1, 2, 3, 4], 1], ['ANA CAROLINA FREITAS ROCHA', 'FC', [0, 1, 2, 3, 4], 3],
+      // Melissa é a folguista do caixa: folga fixa no sábado, cobre a abertura quando a Adrisse folga e o fechamento quando a Carol folga
+      ['MELISSA MARQUES AGOSTINHO', 'FC', [5], 5, [['ADRISSE KELLE NEPOMUCENO FREITAS', 'AB']], 'Folguista do caixa'],
+      ['LINDERSON LOPES DUARTE', '', [2], 2, null, 'Gerente'],
+      ['LUCAS OLIVEIRA FREITAS', 'AB', [0, 1, 2, 3, 4], 2], ['KAUAN MARLON DOS SANTOS SILVA', 'FC', [0, 1, 2, 3, 4], 4, [['LUCAS OLIVEIRA FREITAS', 'AB']]],
       ['GERMANO NATAN DE SOUSA', '', [5], 5]]
   }
 };
 function escSementeViva(sd, pess) {
   const p = {}, nk = n => norm(n).replace(/\s+/g, ' ').trim(), real = n => { const r = (pess || []).find(x => nk(x.nome) === nk(n)); return r ? r.nome : n; };
-  sd.p.forEach(([nome0, t, ciclo, d0, cobre]) => {
+  sd.p.forEach(([nome0, t, ciclo, d0, cobre, papel]) => {
     const nome = real(nome0);
     let f = ''; for (let w = 0; w < sd.C; w++) { const d = ciclo[(ciclo.indexOf(d0) + w) % ciclo.length]; f += [0, 1, 2, 3, 4, 5, 6].map(x => x === d || x === 6 ? '1' : '0').join(''); }
-    const x = { n: nome, t: 'T', f }; if (t) x.h = { c: t, l: sd.hor[t][0], a: sd.hor[t][1], fi: sd.hor[t][2], sa: sd.hor[t][3], sf: sd.hor[t][4] }; if (cobre) { x.cob = norm(real(cobre)); x.cobC = 'AB'; }
+    const x = { n: nome, t: 'T', f }; if (t) x.h = { c: t, l: sd.hor[t][0], a: sd.hor[t][1], fi: sd.hor[t][2], sa: sd.hor[t][3], sf: sd.hor[t][4] }; if (cobre) x.cobs = cobre.map(([n, c]) => [norm(real(n)), c]); if (papel) x.papel = papel;
     p[norm(nome)] = x;
   });
   return { v: 1, ini: sd.ini, C: sd.C, p, hor: sd.hor, sem: 1 };
@@ -3974,8 +3978,8 @@ function escGradeViva(E, res, ano, mes, R) {
   const linhas = ls.map(a => {
     const g = res.grupos.find(y => y.cod === a.x.t), e = escDt_(a.x.e);
     const rg = R ? escRegraTxt(escRegraDe(R, a.r)) : '';
-    const hx = a.x.h, cod = hx ? hx.c : g.cod, cob = a.x.cob && V.p[a.x.cob];
-    return { nome: a.r.nome, funcao: a.r.funcao, k: a.k, real: true, tipo: '', rg, turno: hx ? hx.l + ' ' + hx.a + '–' + hx.fi + (hx.sa && (hx.sa !== hx.a || hx.sf !== hx.fi) ? ' (sáb ' + hx.sa + '–' + hx.sf + ')' : '') : g.cod === 'T' ? '' : 'Turno ' + g.cod + (g.ini ? ' · ' + g.ini + '–' + g.fim : ''), cells: dias.map(d => { if (e && d < e) return '·'; const ci = escCicloDia_(V, d); return a.x.f[ci] === '1' ? 'F' : cob && cob.f[ci] === '1' ? a.x.cobC : cod; }), ent: a.x.e || '' };
+    const hx = a.x.h, cod = hx ? hx.c : g.cod, cobs = (a.x.cobs || (a.x.cob ? [[a.x.cob, a.x.cobC]] : [])).filter(([k]) => V.p[k]);
+    return { nome: a.r.nome, funcao: a.r.funcao, k: a.k, real: true, tipo: '', rg, turno: hx ? (a.x.papel ? a.x.papel + ' · ' : '') + hx.l + ' ' + hx.a + '–' + hx.fi + (hx.sa && (hx.sa !== hx.a || hx.sf !== hx.fi) ? ' (sáb ' + hx.sa + '–' + hx.sf + ')' : '') : g.cod === 'T' ? '' : 'Turno ' + g.cod + (g.ini ? ' · ' + g.ini + '–' + g.fim : ''), cells: dias.map(d => { if (e && d < e) return '·'; const ci = escCicloDia_(V, d); if (a.x.f[ci] === '1') return 'F'; const cb = cobs.find(([k]) => V.p[k].f[ci] === '1'); return cb ? cb[1] : cod; }), ent: a.x.e || '' };
   });
   const dem = dias.map(d => sum(res.grupos, g => g.dem[(d.getDay() + 6) % 7]));
   const cov = dias.map((d, i) => linhas.filter(x => x.cells[i] !== 'F' && x.cells[i] !== '·').length);
@@ -3983,7 +3987,8 @@ function escGradeViva(E, res, ano, mes, R) {
   const leg = []; if (V.hor) Object.keys(V.hor).forEach(c => { const x = V.hor[c]; leg.push([c, x[0] + ' (' + x[1] + '–' + x[2] + (x[3] && (x[3] !== x[1] || x[4] !== x[2]) ? '; sábado ' + x[3] + '–' + x[4] : '') + ')']); });
   if (!V.hor || E.ativos.some(a => !a.x.h)) res.grupos.forEach(g => leg.push([g.cod, g.cod === 'T' ? 'Trabalha' : 'Turno ' + g.cod + (g.ini ? ' (' + g.ini + '–' + g.fim + ')' : '')]));
   leg.push(['F', 'Folga']); if (linhas.some(x => x.ent)) leg.push(['·', 'Ainda não tinha entrado']);
-  if (E.ativos.some(a => a.x.cob)) leg.push(['', E.ativos.filter(a => a.x.cob && V.p[a.x.cob]).map(a => escPrim_(a.r.nome) + ' faz a abertura quando ' + escPrim_(V.p[a.x.cob].n) + ' folga').join(' · ')]);
+  const cobTxt = []; E.ativos.forEach(a => (a.x.cobs || (a.x.cob ? [[a.x.cob, a.x.cobC]] : [])).forEach(([k, c]) => { if (V.p[k]) cobTxt.push(escPrim_(a.r.nome) + ' faz ' + (V.hor && V.hor[c] ? 'a ' + V.hor[c][0].toLowerCase() : c) + ' quando ' + escPrim_(V.p[k].n) + ' folga'); }));
+  if (cobTxt.length) leg.push(['', cobTxt.join(' · ')]);
   return { dias, ini, fim, noMes: d => d >= ini && d <= fim, linhas, conf, dem, cov, excedentes: [], legenda: leg, vis: 'atual', viva: true };
 }
 const escPrim_ = n => String(n || '').split(' ').slice(0, 2).join(' ');
@@ -4595,7 +4600,7 @@ function escSetor(l, sec, f) {
         <input class="input" type="month" id="eMes" value="${h(f.mes)}" style="width:auto;padding:7px 10px">
         <div class="seg" id="eVis"><button data-v="atual" class="${f.vis === 'atual' ? 'on' : ''}" title="Monta a escala só com quem já está no quadro">Com o quadro atual</button><button data-v="nec" class="${f.vis === 'nec' ? 'on' : ''}" title="Mostra quantas pessoas a escala ideal pede">Simular necessário</button></div>
         ${gr ? `<select class="input" id="ePes" style="width:auto;max-width:230px;padding:7px 10px" title="Escala de uma pessoa só"><option value="">Toda a equipe</option>${gr.linhas.filter(x => x.real).map(x => `<option ${x.nome === f.pes ? 'selected' : ''}>${h(x.nome)}</option>`).join('')}</select>` : ''}
-        ${gr ? `<button class="btn" id="eXls" title="Excel">${ic('download')}</button><button class="btn" id="ePdf" title="PDF para o quadro de avisos">${ic('file')} PDF</button>` : ''}
+        ${gr ? `<button class="btn" id="eXls" title="Excel">${ic('download')}</button><button class="btn" id="ePdf" title="PDF para o quadro de avisos">${ic('file')} PDF</button><button class="btn" id="eSem" title="Horário de cada pessoa, semana por semana">${ic('calendar')} Semana a semana</button>` : ''}
       </div></div>
     ${vivaPode ? escVivaAvisos(E, ESC_SEMENTES[escParKey(l.key, sec.nome)]) : ''}
     <div id="eGrade">${gr ? escGradeHTML(grV) : `<div class="empty">${ic('calendar')}<div>A grade de folgas é montada para a escala nova.</div></div>`}</div>
@@ -4661,6 +4666,7 @@ function escSetor(l, sec, f) {
     const diasM = gr.dias.map((d, i) => [d, i]).filter(([d]) => gr.noMes(d));
     $('#eXls').onclick = () => downloadCSV(nomeArq + (f.pes ? '_' + norm(f.pes).replace(/[^A-Z0-9]+/g, '_') : ''), ['Colaborador', 'Função', 'Turno', ...diasM.map(([d]) => d.getDate() + ' ' + ESC_DIAS[(d.getDay() + 6) % 7])], grV.linhas.map(x => [x.nome, x.funcao, x.turno, ...diasM.map(([, i]) => x.cells[i])]));
     $('#ePdf').onclick = () => escPDF(grV, res, l, sec, ano, mes - 1);
+    $('#eSem').onclick = () => escSemanas(grV, E ? E.V : null, l, sec, ano, mes - 1);
   }
 }
 function openEscRegraPes(l, r) {
@@ -4715,6 +4721,41 @@ function escConfHTML(gr, res, f) {
   if (desc) it.push(`<span class="badge b-bad">${desc} posição(ões) sem pessoa</span> Plantões sem cobertura com o quadro atual.`);
   if (gr.excedentes.length && f.vis === 'nec') it.push(`<span class="badge b-info">${gr.excedentes.length} além do necessário</span> ${h(gr.excedentes.slice(0, 6).map(r => r.nome).join(', '))}${gr.excedentes.length > 6 ? '…' : ''}`);
   return `<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;font-size:12.5px">${it.map(x => `<div>${x}</div>`).join('')}</div>`;
+}
+// escala semana a semana com o horário de cada pessoa em cada dia (para imprimir ou mandar no grupo)
+function escSemanas(gr, V, l, sec, ano, mes) {
+  const esc = h, hor = (V && V.hor) || {}, legM = {}; (gr.legenda || []).forEach(([c, t]) => { legM[c] = t; });
+  const titulo = `${isAdmLoja(l) ? 'Administrativo' : l.nome} · ${sec.nome}`;
+  const sem = []; gr.dias.forEach((d, i) => { if (!gr.noMes(d)) return; const seg = new Date(d); seg.setDate(d.getDate() - (d.getDay() + 6) % 7); const k = escIso_(seg); let w = sem.find(x => x.k === k); if (!w) sem.push(w = { k, seg, dias: [] }); w.dias.push([d, i]); });
+  const br = d => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+  const celula = (x, d, c) => {
+    if (c === '·') return ['', '—', 0];
+    if (c === 'F') return ['f', d.getDay() === 0 ? 'Folga<small>domingo</small>' : 'FOLGA', 0];
+    const H = hor[c], sab = d.getDay() === 6;
+    if (H) { const a = sab && H[3] ? H[3] : H[1], fi = sab && H[4] ? H[4] : H[2]; return [c === 'FC' ? 'fc' : 'ab', `<b>${a}–${fi}</b><small>${esc(H[0])}</small>`, 1]; }
+    return ['t', `<b>Trabalha</b><small>${esc(legM[c] && legM[c] !== 'Trabalha' ? legM[c] : 'horário do setor')}</small>`, 1];
+  };
+  const blocos = sem.map((w, n) => {
+    const ds = w.dias, ult = ds[ds.length - 1][0];
+    const linhas = gr.linhas.map(x => { let dt = 0; const tds = ds.map(([d, i]) => { const [k, t, tr] = celula(x, d, x.cells[i]); dt += tr; return `<td class="${k}">${t}</td>`; }).join(''); return `<tr><td class="nm"><b>${esc(x.nome)}</b><small>${esc(x.turno || x.funcao || '')}</small></td>${tds}<td class="tt">${dt} dia(s)</td></tr>`; }).join('');
+    return `<section><h2>Semana ${n + 1} · ${br(ds[0][0])} a ${br(ult)}</h2><table><thead><tr><th class="nm">Colaborador</th>${ds.map(([d]) => `<th class="${d.getDay() === 0 ? 'dom' : ''}">${ESC_DIAS[(d.getDay() + 6) % 7]}<br>${br(d)}</th>`).join('')}<th>Trabalha</th></tr></thead><tbody>${linhas}</tbody></table></section>`;
+  }).join('');
+  const leg = (gr.legenda || []).filter(([c]) => c === '').map(([, t]) => esc(t)).join(' · ');
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Escala semana a semana · ${esc(titulo)} · ${ESC_MESES[mes]} ${ano}</title>
+  <style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#0f172a;margin:0;font-size:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .wrap{padding:14px}h1{margin:0 0 4px;font-size:17px;background:#1F3864;color:#fff;padding:10px 14px;border-radius:6px}.sub{color:#475569;margin:0 0 10px;font-size:10.5px}
+  section{page-break-inside:avoid;margin-bottom:14px}h2{font-size:12.5px;margin:0 0 5px;color:#1F3864;border-left:4px solid #f26b1d;padding-left:7px}
+  table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #cbd5e1;text-align:center;padding:4px 2px;vertical-align:middle}th{background:#1F3864;color:#fff;font-size:9.5px}th.dom{background:#9C3A3A}
+  th.nm,td.nm{width:190px;text-align:left;padding-left:7px}td.nm b{display:block;font-size:10px}td small{display:block;font-size:8.5px;color:#475569;font-weight:400}
+  td.ab{background:#E2F0D9;color:#375623}td.fc{background:#EDE4FB;color:#5B21B6}td.f{background:#f26b1d;color:#fff;font-weight:700}td.f small{color:#fff}td.t{background:#eef2f7}td.tt{width:64px;font-weight:700}
+  .leg{font-size:9.5px;color:#334155;margin:0 0 10px}.bar{position:sticky;top:0;background:#0f172a;color:#fff;padding:10px 18px;display:flex;justify-content:space-between;align-items:center}.bar button{background:#f26b1d;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700}
+  @media print{.bar{display:none}.wrap{padding:0}}</style></head><body>
+  <div class="bar"><span>Pré-visualização · escolha <b>Salvar como PDF</b></span><button onclick="window.print()">Imprimir / PDF</button></div>
+  <div class="wrap"><h1>Escala semana a semana · ${esc(titulo)} · ${ESC_MESES[mes]} de ${ano}</h1>
+  <p class="sub">${Object.keys(hor).map(c => `<b>${esc(hor[c][0])}</b>: ${hor[c][1]}–${hor[c][2]}${hor[c][3] && (hor[c][3] !== hor[c][1] || hor[c][4] !== hor[c][2]) ? ` (sábado ${hor[c][3]}–${hor[c][4]})` : ''}`).join(' · ')}${Object.keys(hor).length ? ' · intervalo de 1h' : ''}</p>${leg ? `<p class="leg">${leg}</p>` : ''}
+  ${blocos}<p class="sub">Gerado em ${new Date().toLocaleString('pt-BR').slice(0, 17)} por ${esc(S.user.nome)}</p></div></body></html>`;
+  const w = window.open('', '_blank'); if (!w) return toast('Permita pop-ups para abrir a escala', true);
+  w.document.write(html); w.document.close();
 }
 function escPDF(gr, res, l, sec, ano, mes) {
   const esc = h, logo = cfgv('logo', ''), agora = new Date();

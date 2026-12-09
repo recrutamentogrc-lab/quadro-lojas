@@ -3852,7 +3852,7 @@ const ESC_SEMENTES = {
   'CASA_CONSTRUCAO|LOJA': {
     titulo: 'Escala 5x2 combinada pelo RH (começa em 13/12/2026, loja fechada aos domingos)', ini: '2026-12-14', C: 20,
     // [nome, entrada, saída, entrada no sábado, saída no sábado] · sábado a loja funciona das 07:30 às 17:30
-    hor: { AB: ['Abertura', '07:30', '16:54', '07:30', '16:54'], FC: ['Fechamento', '10:06', '19:30', '08:06', '17:30'] },
+    hor: { AB: ['Abertura', '07:30', '16:54', '07:30', '16:54'], IN: ['Intermediário', '08:36', '18:00', '08:06', '17:30'], FC: ['Fechamento', '10:06', '19:30', '08:06', '17:30'] },
     // [nome no quadro, turno, ciclo dos dias de folga, dia da folga na 1ª semana]; a folga anda 1 dia por semana
     // consultores: a Bia folga fixo no sábado; os demais não folgam no sábado e giram de terça a sexta
     p: [['REGINALDO SILVESTRE DE SANTANA', 'AB', [1, 2, 3, 4], 1], ['ANA BEATRIZ ROCHA DE ALBUQUERQUE', 'AB', [5], 5], ['ABNER NATHANAEL SOUSA', 'AB', [1, 2, 3, 4], 2],
@@ -3862,8 +3862,9 @@ const ESC_SEMENTES = {
       // Melissa é a folguista do caixa: folga fixa no sábado, cobre a abertura quando a Adrisse folga e o fechamento quando a Carol folga
       ['MELISSA MARQUES AGOSTINHO', 'FC', [5], 5, [['ADRISSE KELLE NEPOMUCENO FREITAS', 'AB']], 'Folguista do caixa'],
       ['LINDERSON LOPES DUARTE', '', [2], 2, null, 'Gerente'],
-      ['LUCAS OLIVEIRA FREITAS', 'AB', [0, 1, 2, 3, 4], 2], ['KAUAN MARLON DOS SANTOS SILVA', 'FC', [0, 1, 2, 3, 4], 4, [['LUCAS OLIVEIRA FREITAS', 'AB']]],
-      ['GERMANO NATAN DE SOUSA', '', [5], 5]]
+      ['LUCAS OLIVEIRA FREITAS', 'AB', [0, 1, 2, 3, 4], 2], ['KAUAN MARLON DOS SANTOS SILVA', 'IN', [0, 1, 2, 3, 4], 4, [['LUCAS OLIVEIRA FREITAS', 'AB']]],
+      // Germano fecha e folga fixo no sábado; no sábado Lucas abre e Kauan fecha (08:06–17:30)
+      ['GERMANO NATAN DE SOUSA', 'FC', [5], 5]]
   }
 };
 function escSementeViva(sd, pess) {
@@ -4359,6 +4360,7 @@ function escCss() {
   .esc-tbl td.cFE{background:#FFE0B2;color:#9a3412;font-size:10px}
   .esc-tbl td.cW{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
   .esc-tbl td.cFC{background:color-mix(in srgb,#7c3aed 14%,transparent);color:#7c3aed}
+  .esc-tbl td.cIN{background:color-mix(in srgb,#d97706 16%,transparent);color:#b45309}
   .esc-tbl td.cX{color:var(--faint);font-weight:400}
   .esc-tbl td[data-sw]{cursor:pointer}
   .esc-tbl td.sel{outline:2px solid var(--accent);outline-offset:-2px}
@@ -4694,7 +4696,7 @@ function openEscRegraPes(l, r) {
     }
   });
 }
-function escCorLeg(c) { return c === 'F' ? 'background:#FCE4D6;color:#C00000' : c === 'FE' ? 'background:#FFE0B2;color:#9a3412' : c === 'FC' ? 'background:color-mix(in srgb,#7c3aed 14%,transparent);color:#7c3aed' : c === '' ? 'display:none' : 'background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)'; }
+function escCorLeg(c) { return c === 'F' ? 'background:#FCE4D6;color:#C00000' : c === 'FE' ? 'background:#FFE0B2;color:#9a3412' : c === 'FC' ? 'background:color-mix(in srgb,#7c3aed 14%,transparent);color:#7c3aed' : c === 'IN' ? 'background:color-mix(in srgb,#d97706 16%,transparent);color:#b45309' : c === '' ? 'display:none' : 'background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)'; }
 function escGradeHTML(gr) {
   const idx = gr.dias.map((d, i) => [d, i]).filter(([d]) => gr.noMes(d));
   const head = `<tr><th class="nm">Colaborador</th>${idx.map(([d]) => `<th class="${d.getDay() === 0 ? 'dom' : ''}">${ESC_DIAS[(d.getDay() + 6) % 7].slice(0, 3)}<br>${d.getDate()}</th>`).join('')}</tr>`;
@@ -4702,7 +4704,7 @@ function escGradeHTML(gr) {
   const rows = gr.linhas.map(x => {
     const sep = ultimoTurno !== null && x.turno !== ultimoTurno ? `<tr class="sep"><td class="nm"></td>${idx.map(() => '<td></td>').join('')}</tr>` : '';
     ultimoTurno = x.turno;
-    return sep + `<tr class="${x.tipo}"><td class="nm ${x.real && escEdita() ? 'pick' : ''}" ${x.real ? `data-pn="${h(x.nome)}" data-pf="${h(x.funcao)}"` : ''}><b title="${h(x.nome)}">${h(x.nome)}</b><small>${h([x.funcao, x.turno].filter(Boolean).join(' · '))}</small>${x.rg ? `<small class="rg">${h(x.rg)}</small>` : ''}</td>${idx.map(([d, i]) => { const c = x.cells[i]; const k = c === 'F' ? 'cF' : c === 'FE' ? 'cFE' : c === '·' ? 'cX' : c === 'FC' ? 'cW cFC' : 'cW'; return `<td class="c ${k} ${d.getDay() === 0 ? 'dom' : ''}" ${gr.viva && x.k && c !== '·' && escEdita() ? `data-sw="${h(x.k)}|${i}"` : ''}>${h(c)}</td>`; }).join('')}</tr>`;
+    return sep + `<tr class="${x.tipo}"><td class="nm ${x.real && escEdita() ? 'pick' : ''}" ${x.real ? `data-pn="${h(x.nome)}" data-pf="${h(x.funcao)}"` : ''}><b title="${h(x.nome)}">${h(x.nome)}</b><small>${h([x.funcao, x.turno].filter(Boolean).join(' · '))}</small>${x.rg ? `<small class="rg">${h(x.rg)}</small>` : ''}</td>${idx.map(([d, i]) => { const c = x.cells[i]; const k = c === 'F' ? 'cF' : c === 'FE' ? 'cFE' : c === '·' ? 'cX' : c === 'FC' ? 'cW cFC' : c === 'IN' ? 'cW cIN' : 'cW'; return `<td class="c ${k} ${d.getDay() === 0 ? 'dom' : ''}" ${gr.viva && x.k && c !== '·' && escEdita() ? `data-sw="${h(x.k)}|${i}"` : ''}>${h(c)}</td>`; }).join('')}</tr>`;
   }).join('');
   const cov = `<tr class="cov"><td class="nm"><b>Trabalhando / ${gr.vis === 'atual' ? 'ideal' : 'necessário'}</b></td>${idx.map(([, i]) => `<td class="${gr.cov[i] < gr.dem[i] ? (gr.vis === 'atual' ? 'abaixo' : 'falta') : ''}" title="${gr.cov[i]} de ${gr.dem[i]}">${gr.cov[i]}<span class="faint">/${gr.dem[i]}</span></td>`).join('')}</tr>`;
   return `<div class="tbl-wrap" style="max-height:70vh"><table class="esc-tbl"><thead>${head}</thead><tbody>${rows}${cov}</tbody></table></div>`;
@@ -4732,7 +4734,7 @@ function escSemanas(gr, V, l, sec, ano, mes) {
     if (c === '·') return ['', '—', 0];
     if (c === 'F') return ['f', d.getDay() === 0 ? 'Folga<small>domingo</small>' : 'FOLGA', 0];
     const H = hor[c], sab = d.getDay() === 6;
-    if (H) { const a = sab && H[3] ? H[3] : H[1], fi = sab && H[4] ? H[4] : H[2]; return [c === 'FC' ? 'fc' : 'ab', `<b>${a}–${fi}</b><small>${esc(H[0])}</small>`, 1]; }
+    if (H) { const a = sab && H[3] ? H[3] : H[1], fi = sab && H[4] ? H[4] : H[2]; return [c === 'FC' ? 'fc' : c === 'IN' ? 'in' : 'ab', `<b>${a}–${fi}</b><small>${esc(H[0])}</small>`, 1]; }
     return ['t', `<b>Trabalha</b><small>${esc(legM[c] && legM[c] !== 'Trabalha' ? legM[c] : 'horário do setor')}</small>`, 1];
   };
   const blocos = sem.map((w, n) => {
@@ -4747,7 +4749,7 @@ function escSemanas(gr, V, l, sec, ano, mes) {
   section{page-break-inside:avoid;margin-bottom:14px}h2{font-size:12.5px;margin:0 0 5px;color:#1F3864;border-left:4px solid #f26b1d;padding-left:7px}
   table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #cbd5e1;text-align:center;padding:4px 2px;vertical-align:middle}th{background:#1F3864;color:#fff;font-size:9.5px}th.dom{background:#9C3A3A}
   th.nm,td.nm{width:190px;text-align:left;padding-left:7px}td.nm b{display:block;font-size:10px}td small{display:block;font-size:8.5px;color:#475569;font-weight:400}
-  td.ab{background:#E2F0D9;color:#375623}td.fc{background:#EDE4FB;color:#5B21B6}td.f{background:#f26b1d;color:#fff;font-weight:700}td.f small{color:#fff}td.t{background:#eef2f7}td.tt{width:64px;font-weight:700}
+  td.ab{background:#E2F0D9;color:#375623}td.fc{background:#EDE4FB;color:#5B21B6}td.in{background:#FFF1D6;color:#92400E}td.f{background:#f26b1d;color:#fff;font-weight:700}td.f small{color:#fff}td.t{background:#eef2f7}td.tt{width:64px;font-weight:700}
   .leg{font-size:9.5px;color:#334155;margin:0 0 10px}.bar{position:sticky;top:0;background:#0f172a;color:#fff;padding:10px 18px;display:flex;justify-content:space-between;align-items:center}.bar button{background:#f26b1d;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700}
   @media print{.bar{display:none}.wrap{padding:0}}</style></head><body>
   <div class="bar"><span>Pré-visualização · escolha <b>Salvar como PDF</b></span><button onclick="window.print()">Imprimir / PDF</button></div>
@@ -4760,7 +4762,7 @@ function escSemanas(gr, V, l, sec, ano, mes) {
 function escPDF(gr, res, l, sec, ano, mes) {
   const esc = h, logo = cfgv('logo', ''), agora = new Date();
   const idx = gr.dias.map((d, i) => [d, i]).filter(([d]) => gr.noMes(d));
-  const cor = c => c === 'F' ? 'background:#FCE4D6;color:#C00000' : c === 'FE' ? 'background:#FFE0B2;color:#9a3412' : c === 'FC' ? 'background:#EDE4FB;color:#6D28D9' : c === 'AB' ? 'background:#E2F0D9;color:#375623' : '';
+  const cor = c => c === 'F' ? 'background:#FCE4D6;color:#C00000' : c === 'FE' ? 'background:#FFE0B2;color:#9a3412' : c === 'FC' ? 'background:#EDE4FB;color:#6D28D9' : c === 'AB' ? 'background:#E2F0D9;color:#375623' : c === 'IN' ? 'background:#FFF1D6;color:#92400E' : '';
   const titulo = `Escala ${res.alvo === '12x36' ? '12x36' : '5x2'} · ${isAdmLoja(l) ? 'Administrativo' : l.nome} · ${sec.nome}`;
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(titulo)} · ${ESC_MESES[mes]} ${ano}</title>
   <style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#0f172a;margin:0;font-size:9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}

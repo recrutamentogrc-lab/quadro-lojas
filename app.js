@@ -3851,13 +3851,15 @@ function escMinimo5x2(dem, N, opt) {
 const ESC_SEMENTES = {
   'CASA_CONSTRUCAO|LOJA': {
     titulo: 'Escala 5x2 combinada pelo RH (começa em 13/12/2026, loja fechada aos domingos, folgas fixas)', ini: '2026-12-14', C: 1,
-    // [nome, entrada, saída, entrada no sábado, saída no sábado] · sábado a loja funciona das 07:30 às 17:30
-    hor: { AB: ['Abertura', '07:30', '16:54', '07:30', '16:54'], AD: ['Horário adm', '08:00', '17:24', '08:00', '17:24'], IN: ['Intermediário', '08:36', '18:00', '08:06', '17:30'], FC: ['Fechamento', '10:06', '19:30', '08:06', '17:30'], GE: ['Gerência', '09:00', '18:24', '09:00', '18:24'] },
+    // [nome, entrada, saída, entrada no sábado, saída no sábado, saída para o almoço] · sábado a loja funciona das 07:30 às 17:30
+    // pedido do Linderson (10/12/2026): abertura almoça às 11:30 e fechamento às 12:30; Ewerton passa para intermediário das 09:00 às 18:24
+    hor: { AB: ['Abertura', '07:30', '16:54', '07:30', '16:54', '11:30'], AD: ['Horário adm', '08:00', '17:24', '08:00', '17:24'], IN: ['Intermediário', '08:36', '18:00', '08:06', '17:30'], IM: ['Intermediário', '09:00', '18:24', '08:06', '17:30'], FC: ['Fechamento', '10:06', '19:30', '08:06', '17:30', '12:30'], GE: ['Gerência', '09:00', '18:24', '09:00', '18:24'] },
     // [nome no quadro, turno, dia da folga fixa (0=seg … 5=sáb; o domingo é sempre folga), quem ele cobre na folga [[nome, turno]], papel]
     p: [['LINDERSON LOPES DUARTE', 'GE', [2], 2, null, 'Gerente'],
       ['ANA BEATRIZ ROCHA DE ALBUQUERQUE', 'AB', [5], 5], ['REGINALDO SILVESTRE DE SANTANA', 'AB', [1], 1], ['ABNER NATHANAEL SOUSA', 'AB', [2], 2],
-      ['JOHN LENNON DA SILVA OLIVEIRA', 'FC', [3], 3], ['WEVERTON DO SOUTO GOMES', 'FC', [4], 4],
-      ['ADRISSE KELLE NEPOMUCENO FREITAS', 'AD', [1], 1], ['ANA CAROLINA FREITAS ROCHA', 'FC', [3], 3],
+      ['JOHN LENNON DA SILVA OLIVEIRA', 'FC', [3], 3], ['WEVERTON DO SOUTO GOMES', 'IM', [4], 4],
+      // caixa: Adrisse abre às 07:30; Carol fecha (10:06) e, no dia da folga da Adrisse, entra abrindo
+      ['ADRISSE KELLE NEPOMUCENO FREITAS', 'AB', [1], 1], ['ANA CAROLINA FREITAS ROCHA', 'FC', [3], 3, [['ADRISSE KELLE NEPOMUCENO FREITAS', 'AB']]],
       // Melissa: folguista do caixa, folga no sábado; nos dias de folga da Adrisse e da Carol ela faz o fechamento
       ['MELISSA MARQUES AGOSTINHO', 'AD', [5], 5, [['ADRISSE KELLE NEPOMUCENO FREITAS', 'FC'], ['ANA CAROLINA FREITAS ROCHA', 'FC']], 'Folguista do caixa'],
       ['LUCAS OLIVEIRA FREITAS', 'AB', [2], 2], ['KAUAN MARLON DOS SANTOS SILVA', 'IN', [4], 4, [['LUCAS OLIVEIRA FREITAS', 'AB']]],
@@ -3869,7 +3871,7 @@ function escSementeViva(sd, pess) {
   sd.p.forEach(([nome0, t, ciclo, d0, cobre, papel]) => {
     const nome = real(nome0);
     let f = ''; for (let w = 0; w < sd.C; w++) { const d = ciclo[(ciclo.indexOf(d0) + w) % ciclo.length]; f += [0, 1, 2, 3, 4, 5, 6].map(x => x === d || x === 6 ? '1' : '0').join(''); }
-    const x = { n: nome, t: 'T', f }; if (t) x.h = { c: t, l: sd.hor[t][0], a: sd.hor[t][1], fi: sd.hor[t][2], sa: sd.hor[t][3], sf: sd.hor[t][4] }; if (cobre) x.cobs = cobre.map(([n, c]) => [norm(real(n)), c]); if (papel) x.papel = papel;
+    const x = { n: nome, t: 'T', f }; if (t) x.h = { c: t, l: sd.hor[t][0], a: sd.hor[t][1], fi: sd.hor[t][2], sa: sd.hor[t][3], sf: sd.hor[t][4], al: sd.hor[t][5] || '' }; if (cobre) x.cobs = cobre.map(([n, c]) => [norm(real(n)), c]); if (papel) x.papel = papel;
     p[norm(nome)] = x;
   });
   return { v: 1, ini: sd.ini, C: sd.C, p, hor: sd.hor, sem: 1 };
@@ -3977,12 +3979,12 @@ function escGradeViva(E, res, ano, mes, R) {
     const g = res.grupos.find(y => y.cod === a.x.t), e = escDt_(a.x.e);
     const rg = R ? escRegraTxt(escRegraDe(R, a.r)) : '';
     const hx = a.x.h, cod = hx ? hx.c : g.cod, cobs = (a.x.cobs || (a.x.cob ? [[a.x.cob, a.x.cobC]] : [])).filter(([k]) => V.p[k]);
-    return { nome: a.r.nome, funcao: a.r.funcao, k: a.k, real: true, tipo: '', rg, turno: hx ? (a.x.papel ? a.x.papel + ' · ' : '') + hx.l + ' ' + hx.a + '–' + hx.fi + (hx.sa && (hx.sa !== hx.a || hx.sf !== hx.fi) ? ' (sáb ' + hx.sa + '–' + hx.sf + ')' : '') : g.cod === 'T' ? '' : 'Turno ' + g.cod + (g.ini ? ' · ' + g.ini + '–' + g.fim : ''), cells: dias.map(d => { if (e && d < e) return '·'; const ci = escCicloDia_(V, d); if (a.x.f[ci] === '1') return 'F'; const cb = cobs.find(([k]) => V.p[k].f[ci] === '1'); return cb ? cb[1] : cod; }), ent: a.x.e || '' };
+    return { nome: a.r.nome, funcao: a.r.funcao, k: a.k, real: true, tipo: '', rg, turno: hx ? (a.x.papel ? a.x.papel + ' · ' : '') + hx.l + ' ' + hx.a + '–' + hx.fi + (hx.sa && (hx.sa !== hx.a || hx.sf !== hx.fi) ? ' (sáb ' + hx.sa + '–' + hx.sf + ')' : '') + (hx.al ? ' · almoço ' + hx.al : '') : g.cod === 'T' ? '' : 'Turno ' + g.cod + (g.ini ? ' · ' + g.ini + '–' + g.fim : ''), cells: dias.map(d => { if (e && d < e) return '·'; const ci = escCicloDia_(V, d); if (a.x.f[ci] === '1') return 'F'; const cb = cobs.find(([k]) => V.p[k].f[ci] === '1'); return cb ? cb[1] : cod; }), ent: a.x.e || '' };
   });
   const dem = dias.map(d => sum(res.grupos, g => g.dem[(d.getDay() + 6) % 7]));
   const cov = dias.map((d, i) => linhas.filter(x => x.cells[i] !== 'F' && x.cells[i] !== '·').length);
   const conf = E.quebr.map(q => ({ l: linhas.findIndex(x => x.k === q.k), t: q.msg }));
-  const leg = []; if (V.hor) Object.keys(V.hor).forEach(c => { const x = V.hor[c]; leg.push([c, x[0] + ' (' + x[1] + '–' + x[2] + (x[3] && (x[3] !== x[1] || x[4] !== x[2]) ? '; sábado ' + x[3] + '–' + x[4] : '') + ')']); });
+  const leg = []; if (V.hor) Object.keys(V.hor).forEach(c => { const x = V.hor[c]; leg.push([c, x[0] + ' (' + x[1] + '–' + x[2] + (x[3] && (x[3] !== x[1] || x[4] !== x[2]) ? '; sábado ' + x[3] + '–' + x[4] : '') + (x[5] ? '; almoço ' + x[5] : '') + ')']); });
   if (!V.hor || E.ativos.some(a => !a.x.h)) res.grupos.forEach(g => leg.push([g.cod, g.cod === 'T' ? 'Trabalha' : 'Turno ' + g.cod + (g.ini ? ' (' + g.ini + '–' + g.fim + ')' : '')]));
   leg.push(['F', 'Folga']); if (linhas.some(x => x.ent)) leg.push(['·', 'Ainda não tinha entrado']);
   const cobTxt = []; E.ativos.forEach(a => (a.x.cobs || (a.x.cob ? [[a.x.cob, a.x.cobC]] : [])).forEach(([k, c]) => { if (V.p[k]) cobTxt.push(escPrim_(a.r.nome) + ' faz ' + (V.hor && V.hor[c] ? V.hor[c][0].toLowerCase() : c) + ' quando ' + escPrim_(V.p[k].n) + ' folga'); }));
@@ -3994,6 +3996,7 @@ function escVivaAvisos(E, sd) {
   if (!E) return escEdita() ? `<div class="esc-viva">${sd ? `<div style="border-color:var(--acc)"><span><b>${ic('calendar')} ${h(sd.titulo)}</b><br><span class="faint">Folgas e horários que o RH combinou para cada pessoa (abertura e fechamento), em rodízio de ${sd.C} semanas: a folga de cada um anda 1 dia por semana.</span></span><button class="btn primary sm" id="vSem">${ic('check')} Aplicar esta escala</button></div>` : ''}<div><span><b>${ic('calendar')} Fixar como escala viva</b><br><span class="faint">Hoje esta escala é recalculada sempre que algo muda no setor. Fixada, cada pessoa passa a ter folgas que se repetem em ciclo, a escala continua igual de um mês para o outro, e quem entrar depois é encaixado sem mexer em ninguém.</span></span><button class="btn primary sm" id="vFix">${ic('check')} Fixar esta escala</button></div></div>` : '';
   const V = E.V, em = V.em ? new Date(V.em) : null, it = [];
   it.push(`<div><span><b>${ic('check')} Escala viva</b> · ciclo de ${E.C} semana(s)${em && !isNaN(em) ? ' · atualizada em ' + em.toLocaleDateString('pt-BR') : ''}${V.por ? ' por ' + h(V.por) : ''}</span>${escEdita() ? `${sd ? `<button class="btn sm" id="vSem" title="Volta para a escala combinada pelo RH">${ic('calendar')} Reaplicar a combinada</button>` : ''}<button class="btn sm" id="vRef" title="Monta tudo de novo: as folgas de todos podem mudar">${ic('refresh')} Refazer</button><button class="btn sm ghost" id="vDel" title="Volta a recalcular sempre">Desfixar</button>` : ''}</div>`);
+  if (sd && JSON.stringify(V.hor || {}) !== JSON.stringify(sd.hor)) it.push(`<div style="border-color:var(--acc)"><span><span class="badge b-warn">Horários atualizados</span> A escala combinada do RH mudou (turnos, horários ou almoço). Aplique para atualizar <b>sem mexer nas folgas</b> de ninguém.</span>${escEdita() ? `<button class="btn primary sm" id="vHor">${ic('check')} Atualizar horários</button>` : ''}</div>`);
   if (E.novos.length) it.push(`<div style="border-color:var(--warn)"><span><span class="badge b-warn">${E.novos.length} novo(s)</span> Entraram no quadro e ainda não estão na escala: <b>${h(E.novos.map(r => escPrim_(r.nome)).join(', '))}</b>. O encaixe não mexe em mais ninguém.</span>${escEdita() ? `<button class="btn primary sm" id="vEnc">${ic('plus')} Encaixar na escala</button>` : ''}</div>`);
   if (E.saidas.length) it.push(`<div><span><span class="badge b-info">${E.saidas.length} saída(s)</span> Saíram do quadro: <b>${h(E.saidas.map(k => escPrim_(E.V.p[k].n)).join(', '))}</b>. As folgas ficam guardadas: quem entrar no lugar herda sem mexer no resto da equipe.</span></div>`);
   if (E.quebr.length) it.push(`<div style="border-color:var(--bad)"><span><span class="badge b-bad">Regra mudou</span> ${h(E.quebr.map(q => escPrim_(q.r.nome) + ': ' + q.msg).join(' · '))}</span>${escEdita() ? `<button class="btn sm" id="vReq">${ic('refresh')} Reencaixar só ${E.quebr.length > 1 ? 'essas pessoas' : 'essa pessoa'}</button>` : ''}</div>`);
@@ -4023,6 +4026,7 @@ function escVivaEventos(l, sec, res, R, E, gr) {
   if ($('#vFix')) $('#vFix').onclick = ev => run(ev.currentTarget, async () => { await montar(); toast('Escala fixada: a partir de agora ela é viva'); route(true); });
   if ($('#vSem')) $('#vSem').onclick = async ev => { const bt = ev.currentTarget; if (E && !await confirmBox('Voltar para a escala combinada pelo RH? As trocas de folga feitas depois serão desfeitas.', 'Reaplicar')) return; run(bt, async () => { const sd = ESC_SEMENTES[escParKey(l.key, sec.nome)]; if (!sd) return; await salvar(escSementeViva(sd, res.dad.pessoas)); toast('Escala combinada aplicada'); route(true); }); };
   if (!E) return;
+  if ($('#vHor')) $('#vHor').onclick = ev => run(ev.currentTarget, async () => { const sd = ESC_SEMENTES[escParKey(l.key, sec.nome)]; if (!sd) return; const N = escSementeViva(sd, res.dad.pessoas), V2 = JSON.parse(JSON.stringify(E.V)); V2.hor = sd.hor; Object.keys(V2.p).forEach(k => { const n = N.p[k]; if (!n) return; if (n.h) V2.p[k].h = n.h; else delete V2.p[k].h; if (n.cobs) V2.p[k].cobs = n.cobs; else delete V2.p[k].cobs; delete V2.p[k].cob; delete V2.p[k].cobC; if (n.papel) V2.p[k].papel = n.papel; }); await salvar(V2); toast('Horários atualizados; as folgas continuam as mesmas'); route(true); });
   if ($('#vRef')) $('#vRef').onclick = async ev => { if (!await confirmBox('Montar a escala viva de novo? <b>As folgas de todos podem mudar.</b> Para incluir só quem entrou, use “Encaixar na escala”.', 'Refazer', true)) return; run(ev.currentTarget, async () => { await montar(); toast('Escala refeita'); route(true); }); };
   if ($('#vDel')) $('#vDel').onclick = async () => { if (!await confirmBox('Desfixar a escala? Ela volta a ser recalculada sempre que algo mudar no setor.', 'Desfixar', true)) return; escParEnviar(key, null); toast('Escala desfixada'); route(true); };
   if ($('#vEnc')) $('#vEnc').onclick = ev => run(ev.currentTarget, async () => {
@@ -4693,7 +4697,7 @@ function openEscRegraPes(l, r) {
     }
   });
 }
-function escCorLeg(c) { return c === 'F' ? 'background:#FCE4D6;color:#C00000' : c === 'FE' ? 'background:#FFE0B2;color:#9a3412' : c === 'FC' ? 'background:color-mix(in srgb,#7c3aed 14%,transparent);color:#7c3aed' : c === 'IN' ? 'background:color-mix(in srgb,#d97706 16%,transparent);color:#b45309' : c === '' ? 'display:none' : 'background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)'; }
+function escCorLeg(c) { return c === 'F' ? 'background:#FCE4D6;color:#C00000' : c === 'FE' ? 'background:#FFE0B2;color:#9a3412' : c === 'FC' ? 'background:color-mix(in srgb,#7c3aed 14%,transparent);color:#7c3aed' : c === 'IN' || c === 'IM' ? 'background:color-mix(in srgb,#d97706 16%,transparent);color:#b45309' : c === '' ? 'display:none' : 'background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)'; }
 function escGradeHTML(gr) {
   const idx = gr.dias.map((d, i) => [d, i]).filter(([d]) => gr.noMes(d));
   const head = `<tr><th class="nm">Colaborador</th>${idx.map(([d]) => `<th class="${d.getDay() === 0 ? 'dom' : ''}">${ESC_DIAS[(d.getDay() + 6) % 7].slice(0, 3)}<br>${d.getDate()}</th>`).join('')}</tr>`;
@@ -4731,7 +4735,7 @@ function escSemanas(gr, V, l, sec, ano, mes) {
     if (c === '·') return ['', '—', 0];
     if (c === 'F') return ['f', d.getDay() === 0 ? 'Folga<small>domingo</small>' : 'FOLGA', 0];
     const H = hor[c], sab = d.getDay() === 6;
-    if (H) { const a = sab && H[3] ? H[3] : H[1], fi = sab && H[4] ? H[4] : H[2]; return [c === 'FC' ? 'fc' : c === 'IN' ? 'in' : 'ab', `<b>${a}–${fi}</b><small>${esc(H[0])}</small>`, 1]; }
+    if (H) { const a = sab && H[3] ? H[3] : H[1], fi = sab && H[4] ? H[4] : H[2]; return [c === 'FC' ? 'fc' : c === 'IN' || c === 'IM' ? 'in' : 'ab', `<b>${a}–${fi}</b><small>${esc(H[0])}${H[5] ? ' · almoço ' + H[5] : ''}</small>`, 1]; }
     return ['t', `<b>Trabalha</b><small>${esc(legM[c] && legM[c] !== 'Trabalha' ? legM[c] : 'horário do setor')}</small>`, 1];
   };
   const blocos = sem.map((w, n) => {
@@ -4759,7 +4763,7 @@ function escSemanas(gr, V, l, sec, ano, mes) {
 function escPDF(gr, res, l, sec, ano, mes) {
   const esc = h, logo = cfgv('logo', ''), agora = new Date();
   const idx = gr.dias.map((d, i) => [d, i]).filter(([d]) => gr.noMes(d));
-  const cor = c => c === 'F' ? 'background:#FCE4D6;color:#C00000' : c === 'FE' ? 'background:#FFE0B2;color:#9a3412' : c === 'FC' ? 'background:#EDE4FB;color:#6D28D9' : c === 'AB' ? 'background:#E2F0D9;color:#375623' : c === 'IN' ? 'background:#FFF1D6;color:#92400E' : '';
+  const cor = c => c === 'F' ? 'background:#FCE4D6;color:#C00000' : c === 'FE' ? 'background:#FFE0B2;color:#9a3412' : c === 'FC' ? 'background:#EDE4FB;color:#6D28D9' : c === 'AB' ? 'background:#E2F0D9;color:#375623' : c === 'IN' || c === 'IM' ? 'background:#FFF1D6;color:#92400E' : '';
   const titulo = `Escala ${res.alvo === '12x36' ? '12x36' : '5x2'} · ${isAdmLoja(l) ? 'Administrativo' : l.nome} · ${sec.nome}`;
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(titulo)} · ${ESC_MESES[mes]} ${ano}</title>
   <style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#0f172a;margin:0;font-size:9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}

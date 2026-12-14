@@ -14,6 +14,7 @@ const PERFIS = { ADMIN: 'Administrador', EDITOR: 'Editor (gestão)', RECRUTADOR:
 const GATED = { saveRow: 1, abrirVaga: 1, preencherVaga: 1, addPosicao: 1, removerPosicao: 1, addContratacao: 1, saveContratacao: 1, alocar: 1, desligar: 1, marcarDesligadoContr: 1, desligarLote: 1, contrBulkSet: 1, cruzarContr: 1, setPadrao: 1, setVagaInfo: 'etapas', setVagaInfoLote: 'etapas' , movimentar: 1 };
 const GATED_EDITOR = { setPadrao: 1, addPosicao: 1 };
 const MOTIVOS_REQ = ['Demissão', 'Troca', 'Transferência', 'Licença maternidade', 'Licença INSS', 'Vaga em aberto (já existe no quadro)', 'Aumento de quadro', 'Temporário / sazonal', 'Abertura de loja', 'Outro'];
+const MOTIVOS_DESIST = ['Não compareceu no primeiro dia', 'Desistiu antes de iniciar', 'Conseguiu outra oportunidade', 'Salário ou benefícios', 'Horário ou escala', 'Distância ou transporte', 'Documentação pendente', 'Inapto no ASO', 'Motivos pessoais ou familiares', 'Sem retorno do candidato', 'Contratação duplicada', 'Outro'];
 const TIPOS_DESL = ['Pedido de demissão', 'Dispensa sem justa causa', 'Dispensa por justa causa', 'Término de contrato de experiência', 'Acordo entre as partes', 'Término de contrato (aprendiz/estágio)', 'Outro'];
 const DEF_OPC = {
   situacao: ['OK', 'VAGA', 'EM AVISO', 'TROCA', 'ANÁLISE'],
@@ -166,7 +167,7 @@ function confirmBox(msg, okLabel = 'Confirmar', danger) {
 
 /* ---------------- gravação otimista ---------------- */
 const OTIMISTA = { saveRow: 1, abrirVaga: 1, setVagaInfo: 1, alocar: 1, desligar: 1, marcarDesligadoContr: 1, saveContratacao: 1, preencherVaga: 1 };
-const PEND_MS = 150000; // mantém a alteração na tela até a publicação no Firebase chegar
+const PEND_MS = 600000; // mantém a alteração na tela até a publicação no Firebase chegar
 const PEND = [];
 const LOTE_PEND = { desligarLote: 1, setVagaInfoLote: 1, contrBulkSet: 1 };
 const MUDA_LINHAS = { moverLinha: 1, setPadrao: 1, addPosicao: 1, removerPosicao: 1, addContratacao: 1, movimentar: 1 }; // ações que mudam a numeração das linhas
@@ -3261,6 +3262,7 @@ function hcmExpCarregar_(forcar) {
 }
 function afterBoot() {
   if (liveBooted) return; liveBooted = true;
+  setTimeout(dpCarregar_, 3000); setInterval(dpCarregar_, 30 * 60000);
   setTimeout(() => hcmExpCarregar_(), 2500);
   startPolling(); initOneSignal(); carregarAcessoSel(); carregarAcessoMob(); carregarAcessoEsc(); carregarFotos(); filaStart_();
   if (isAdmin() && !DEMO) setTimeout(() => usersBuscar_().catch(() => {}), 4000); // deixa a aba Acessos pronta
@@ -5927,6 +5929,25 @@ function diasBadge(d) {
   if (d == null) return '<span class="faint">—</span>';
   return `<span class="badge ${d > 30 ? 'b-bad' : d > 15 ? 'b-warn' : 'b-ok'}">${d} d</span>`;
 }
+// filtro com seleção múltipla (valor salvo como 'A||B||C'; vazio = todos)
+const msVals = s => String(s || '').split('||').filter(Boolean);
+const msTem = (s, v) => !s || msVals(s).includes(v);
+function multiSelHTML(id, label, values, cur, allLabel = 'Todos') {
+  const sel = msVals(cur).filter(v => values.includes(v));
+  const txt = !sel.length ? allLabel : sel.length === 1 ? sel[0] : sel.length + ' selecionados';
+  return `<div class="msel" id="${id}" data-label="${h(label)}"><button type="button" class="input msel-b ${sel.length ? 'on' : ''}" title="${h(label)}${sel.length ? ': ' + h(sel.join(', ')) : ''}">${h(label)}: ${h(txt)} ${ic('chevron')}</button><div class="msel-p hidden"><div class="msel-top"><input class="input" placeholder="Buscar" data-msq><button type="button" class="btn sm ghost" data-msclr>Limpar</button></div><div class="msel-l">${values.map(v => `<label><input type="checkbox" value="${h(v)}" ${sel.includes(v) ? 'checked' : ''}> <span>${h(v)}</span></label>`).join('')}</div></div></div>`;
+}
+function multiSelBind(id, onChange) {
+  const box = $('#' + id); if (!box) return;
+  const p = $('.msel-p', box), b = $('.msel-b', box), lbl = box.dataset.label;
+  const val = () => $$('input[type=checkbox]', box).filter(c => c.checked).map(c => c.value);
+  const pinta = () => { const v = val(); b.classList.toggle('on', !!v.length); b.innerHTML = `${h(lbl)}: ${h(!v.length ? 'Todos' : v.length === 1 ? v[0] : v.length + ' selecionados')} ${ic('chevron')}`; };
+  const fora = e => { if (!box.contains(e.target)) { p.classList.add('hidden'); document.removeEventListener('mousedown', fora); } };
+  b.onclick = () => { const abre = p.classList.contains('hidden'); $$('.msel-p').forEach(x => x.classList.add('hidden')); if (abre) { p.classList.remove('hidden'); const q = $('[data-msq]', p); q.value = ''; $$('label', p).forEach(l => l.style.display = ''); setTimeout(() => q.focus(), 0); document.addEventListener('mousedown', fora); } };
+  $('[data-msq]', p).oninput = e => { const q = norm(e.target.value); $$('label', p).forEach(l => { l.style.display = !q || norm(l.textContent).includes(q) ? '' : 'none'; }); };
+  $('[data-msclr]', p).onclick = () => { $$('input[type=checkbox]', p).forEach(c => c.checked = false); pinta(); onChange(''); };
+  $$('input[type=checkbox]', p).forEach(c => c.onchange = () => { pinta(); onChange(val().join('||')); });
+}
 function selectHTML(id, label, values, cur, allLabel = 'Todos') {
   return `<select class="input" id="${id}" title="${h(label)}"><option value="">${h(label)}: ${allLabel}</option>${values.map(v => `<option ${v === cur ? 'selected' : ''} value="${h(v)}">${h(v)}</option>`).join('')}</select>`;
 }
@@ -6286,8 +6307,8 @@ function pgLoja(l) {
   </div>`}
   <div class="toolbar">
     <div class="input-icon search">${ic('search')}<input class="input" id="fq" placeholder="Buscar nome ou função" value="${h(f.q || '')}" style="width:100%"></div>
-    ${selectHTML('fSetor', 'Setor', l.setores.map(x => x.nome), f.setor)}
-    ${selectHTML('fFunc', 'Função', uniq(l.rows.map(r => r.funcao)).sort(), f.func, 'Todas')}
+    ${multiSelHTML('fSetor', 'Setor', l.setores.map(x => x.nome), f.setor)}
+    ${multiSelHTML('fFunc', 'Função', uniq(l.rows.map(r => r.funcao)).filter(Boolean).sort(), f.func, 'Todas')}
     ${selectHTML('fContr', 'Contrato', uniq(l.rows.map(r => r.contrato)).sort(), f.contr)}
     ${selectHTML('fTag', 'Tag', uniq(l.rows.flatMap(r => r.tags)).sort(), f.tag, 'Todas')}
     <span class="spacer"></span>
@@ -6307,7 +6328,7 @@ function pgLoja(l) {
   const filt = () => {
     const q = norm(f.q);
     const sf = (SIT.find(x => x[0] === (f.sit || '')) || SIT[0])[2];
-    return l.rows.filter(r => (!adm || !f.sen || (f.sen === '__none' ? (r.nome && senOf(r) === SEN_NADA) : (r.nome && senOf(r).k === f.sen))) && (!q || norm(r.nome).includes(q) || norm(r.funcao).includes(q)) && (!f.setor || r.setor === f.setor) && (!f.func || r.funcao === f.func) && (!f.contr || r.contrato === f.contr) && (!f.tag || r.tags.includes(f.tag)) && sf(r));
+    return l.rows.filter(r => (!adm || !f.sen || (f.sen === '__none' ? (r.nome && senOf(r) === SEN_NADA) : (r.nome && senOf(r).k === f.sen))) && (!q || norm(r.nome).includes(q) || norm(r.funcao).includes(q)) && msTem(f.setor, r.setor) && msTem(f.func, r.funcao) && (!f.contr || r.contrato === f.contr) && (!f.tag || r.tags.includes(f.tag)) && sf(r));
   };
   const drawChips = () => {
     $('#sitChips').innerHTML = SIT.map(([k, t, fn]) => { const n = l.rows.filter(fn).length; return (k && !n) ? '' : `<span class="chip ${(f.sit || '') === k ? 'on' : ''}" data-k="${k}">${t} <span class="n">${n}</span></span>`; }).join('') + (Object.values(f).some(Boolean) ? `<span class="chip" id="clr">${ic('eraser')} Limpar filtros</span>` : '');
@@ -6410,7 +6431,9 @@ function pgLoja(l) {
     }
   };
   const bind = (id, k) => { const el = $('#' + id); el.oninput = el.onchange = () => { f[k] = el.value; saveF(); drawChips(); draw(); }; };
-  bind('fq', 'q'); bind('fSetor', 'setor'); bind('fFunc', 'func'); bind('fContr', 'contr'); bind('fTag', 'tag');
+  bind('fq', 'q'); bind('fContr', 'contr'); bind('fTag', 'tag');
+  multiSelBind('fSetor', v => { f.setor = v; saveF(); drawChips(); draw(); });
+  multiSelBind('fFunc', v => { f.func = v; saveF(); drawChips(); draw(); });
   $('#exp').onclick = () => exportCSV('quadro_' + l.key.toLowerCase() + (f.sit === 'treino' || /TREINAMENTO/.test(norm(f.tag)) ? '_treino' : ''), ['Loja', 'Setor', 'QT', 'Colaborador', 'Função', 'Contrato', 'Situação', 'Tag', 'Tempo de empresa'], filt().map(r => [l.nome, r.setor, fmt(r.qt), r.nome, r.funcao, r.contrato, r.situacao, r.tag, r.tempo]));
   if ($('#lReq')) $('#lReq').onclick = () => openRequisicao({ loja: l.key });
   if ($('#selTog')) $('#selTog').onclick = () => { SEL.on[fk] = !SEL.on[fk]; if (!SEL.on[fk]) SEL.set.clear(); route(true); };
@@ -7010,10 +7033,16 @@ function pgExp() {
     ${selectHTML('eLoja', 'Loja', uniq(E.map(e => e._loja)).sort(), f.loja, 'Todas')}
     <select class="input" id="eTipo"><option value="">Vencimento: 30 e 90 dias</option><option value="30" ${f.tipo === '30' ? 'selected' : ''}>Só 1º período (30 dias)</option><option value="90" ${f.tipo === '90' ? 'selected' : ''}>Só 2º período (90 dias)</option></select>
     <span class="spacer"></span>
+    ${!isGestor() && (S.data.lojas || []).some(l => canEdit(l.key)) ? `<button class="btn primary" id="eProgB" title="Programar o desligamento de um colaborador">${ic('clock')} Programar desligamento</button>` : ''}
     <button class="btn" id="eExp" title="Exportar Excel / PDF">${ic('download')}</button>
   </div>
+  <div id="eProg">${dpSecaoHTML()}</div>
   <div class="chips" id="eChips" style="margin-bottom:14px"></div>
   <div id="eBody"></div>`;
+  if ($('#eProgB')) $('#eProgB').onclick = () => openProgDesl();
+  $$('#eProg [data-pdx]').forEach(b => b.onclick = () => { const x = dpLista_().find(y => y.id === b.dataset.pdx); if (x) dpDesligarAgora(x); });
+  $$('#eProg [data-pde]').forEach(b => b.onclick = () => { const x = dpLista_().find(y => y.id === b.dataset.pde); if (x) openProgDesl(x); });
+  const progDe = e => dpAtivos().find(x => norm(x.nome) === norm(e.nome));
   const J = [['exp', 'Em experiência', e => e._exp], ['7', 'Até 7 dias', e => e._exp && e._dias <= 7], ['15', 'Até 15 dias', e => e._exp && e._dias <= 15], ['30', 'Até 30 dias', e => e._exp && e._dias <= 30], ['conc', 'Concluídos', e => !e._exp && !e._deslig && e.venc90 && e.venc90 !== '-'], ['desl', 'Desligados', e => e._deslig], ['all', 'Ativos (todos)', e => !e._deslig]];
   const filt = () => { const q = norm(f.q); const jf = (J.find(x => x[0] === f.jan) || J[0])[2]; return E.filter(e => jf(e) && (!q || norm(e.nome + ' ' + e.cargo).includes(q)) && (!f.loja || e._loja === f.loja) && (!f.tipo || e._prox === f.tipo)); };
   const drawChips = () => { $('#eChips').innerHTML = J.map(([k, t, fn]) => `<span class="chip ${f.jan === k ? 'on' : ''}" data-k="${k}">${t} <span class="n">${E.filter(fn).length}</span></span>`).join(''); $$('#eChips .chip').forEach(c => c.onclick = () => { f.jan = c.dataset.k; saveF(); drawChips(); draw(); }); };
@@ -7027,8 +7056,9 @@ function pgExp() {
     { t: '2º venc. (90d)', k: 'venc90', r: e => `${h(e.venc90)}<br>${stB(e.st90, e._d90)}`, sort: e => e._d90 },
     { t: 'Próximo', k: '_dias', r: e => e._exp ? `<span class="badge ${e._dias <= 7 ? 'b-bad' : e._dias <= 15 ? 'b-warn' : 'b-info'}">${e._dias === 0 ? 'HOJE' : e._dias + ' dias'}</span> <span class="faint" style="font-size:11px">${e._prox}d</span>` : '<span class="faint">—</span>' },
     { t: 'Tempo de empresa', k: 'tempo' },
-    { t: 'Fonte', k: '_fonte', r: e => e._fonte === 'HCM' ? '<span class="badge b-info">HCM</span>' : '<span class="badge">Planilha</span>' }
-  ], filt().sort((a, b) => (a._dias == null ? 1e9 : a._dias) - (b._dias == null ? 1e9 : b._dias)));
+    { t: 'Fonte', k: '_fonte', r: e => e._fonte === 'HCM' ? '<span class="badge b-info">HCM</span>' : '<span class="badge">Planilha</span>' },
+    { t: 'Desligamento', k: '_pd', nosort: true, r: e => { const x = progDe(e); return x ? `<span class="badge ${dpCls(x)}" title="${h(x.motivo || '')}">${ic('door')} ${h(isoToBR(x.data))}</span>` : (e._exp && !isGestor() && canEdit(e._loja) ? '<span class="faint" style="font-size:11.5px">Programar</span>' : ''); } }
+  ], filt().sort((a, b) => (a._dias == null ? 1e9 : a._dias) - (b._dias == null ? 1e9 : b._dias)), e => { if (isGestor() || !canEdit(e._loja)) return; const x = progDe(e); if (x) openProgDesl(x); else openProgDesl({ nome: e.nome, admissao: e.admissao }); });
   const bind = (id, k) => { const el = $('#' + id); el.oninput = el.onchange = () => { f[k] = el.value; saveF(); draw(); }; };
   bind('eq', 'q'); bind('eLoja', 'loja'); bind('eTipo', 'tipo');
   $('#eExp').onclick = () => exportCSV('experiencias', ['Loja', 'Colaborador', 'Cargo', 'Admissão', 'Venc. 30', 'Status 30', 'Venc. 90', 'Status 90', 'Dias p/ próximo', 'Tempo de empresa'], filt().map(e => [e.loja, e.nome, e.cargo, e.admissao, e.venc30, e.st30, e.venc90, e.st90, e._dias == null ? '' : e._dias, e.tempo]));
@@ -7396,7 +7426,7 @@ function setupBell() {
 }
 function updateBell() {
   const n = $('#bellN'); if (!n) return;
-  const u = S.notif.unread || 0;
+  const u = (S.notif.unread || 0) + dpAlerta().length;
   n.textContent = u > 9 ? '9+' : u; n.classList.toggle('hidden', !u);
   const mb = $('#mbBell'); if (mb) { mb.textContent = u > 9 ? '9+' : u; mb.classList.toggle('hidden', !u); }
 }
@@ -7417,7 +7447,7 @@ function renderBellPanel() {
   const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
   p.innerHTML = `<div class="bp-h"><b>Notificações</b><span style="display:flex;gap:4px;align-items:center"><button class="btn sm ghost" id="bpSom" title="${somOn_() ? 'Som ligado · clique para desligar' : 'Som desligado · clique para ligar'}">${somOn_() ? '🔔 Som' : '🔕 Mudo'}</button>${S.notif.unread ? `<button class="btn sm ghost" id="bpRead">${ic('check')} Marcar como lidas</button>` : ''}</span></div>
     ${perm === 'default' ? `<div class="bp-perm"><span>${ic('bell')} Receba alertas no celular e no computador</span><button class="btn sm primary" id="bpPerm">Ativar</button></div>` : ''}
-    ${isAdmin() && S.notif.pendentes ? `<a class="bp-item hot" href="#/aprovacoes"><div class="ai" style="background:var(--warn-bg);color:var(--warn)">${ic('clock')}</div><div><b>${S.notif.pendentes} aprovação(ões) pendente(s)</b><span>Toque para revisar</span></div></a>` : ''}
+    ${isAdmin() && S.notif.pendentes ? `<a class="bp-item hot" href="#/aprovacoes"><div class="ai" style="background:var(--warn-bg);color:var(--warn)">${ic('clock')}</div><div><b>${S.notif.pendentes} aprovação(ões) pendente(s)</b><span>Toque para revisar</span></div></a>` : ''}${dpBellHTML()}
     <div class="bp-list">${it.length ? it.map(n => { const x = NOTIF_IC[n.tipo] || ['bell', 'c-slate']; return `<a class="bp-item ${n.nova ? 'new' : ''} ${x[1]}" href="${h(n.link || '#/inicio')}"><div class="ai" style="background:color-mix(in srgb,var(--kc) 15%,transparent);color:var(--kc)">${ic(x[0])}</div><div><b>${h(n.titulo)}</b><span>${h(n.texto)}</span><span class="faint">${h(n.autor || '')} · ${h(n.data)}</span></div></a>`; }).join('') : `<div class="empty" style="padding:26px">${ic('bell')}<div>Nenhuma notificação</div></div>`}</div>`;
   const so = $('#bpSom', p); if (so) so.onclick = e => { e.stopPropagation(); try { localStorage.setItem('grc_som', somOn_() ? '0' : '1'); } catch (er) {} if (somOn_()) tocarSom_(); renderBellPanel(); };
   const r = $('#bpRead', p); if (r) r.onclick = async e => { e.stopPropagation(); try { S.notif = await api('marcarLidas', {}, { silent: true }); updateBell(); renderBellPanel(); } catch (er) { toast(er.message, true); } };
@@ -7628,23 +7658,127 @@ function openRequisicao(pre = {}) {
 /* =====================================================================
  * DESLIGAMENTO
  * ===================================================================== */
-function openDesligar(l, r) {
+function openDesligar(l, r, pre) {
+  pre = pre || {};
   modal({
     title: 'Desligar colaborador', icon: 'door',
     body: `<div class="card" style="background:var(--surface2);display:flex;gap:12px;align-items:center;padding:14px;margin-bottom:16px">${avatar(r.nome, '', 'soft')}<div><b>${h(r.nome)}</b><div class="muted" style="font-size:12.5px">${h(r.funcao)} · ${h(r.setor)} · ${h(l.nome)}${r.tempo ? ' · ' + h(r.tempo) : ''}</div></div></div>
       <div class="row2">
-        <div class="field"><label>Data do desligamento</label><input class="input" type="date" id="dsD" value="${isoD(new Date())}"></div>
-        <div class="field"><label>Tipo</label><select class="input" id="dsT">${TIPOS_DESL.map(t => `<option>${t}</option>`).join('')}</select></div>
+        <div class="field"><label>Data do desligamento</label><input class="input" type="date" id="dsD" value="${h(pre.data && pre.data < todayISO() ? pre.data : todayISO())}"></div>
+        <div class="field"><label>Tipo</label><select class="input" id="dsT">${TIPOS_DESL.map(t => `<option ${t === pre.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       </div>
       <div class="field"><label>Responsável pela nova seleção</label><input class="input" id="dsR" value="${h(S.user.nome)}"></div>
-      <div class="field"><label>Observação</label><textarea class="input" id="dsO" placeholder="Opcional"></textarea></div>
+      <div class="field"><label>Motivo do desligamento *</label><textarea class="input" id="dsO" placeholder="Ex.: não se adaptou à função, faltas, pediu para sair...">${h(pre.motivo || '')}</textarea></div>
+      ${pre.id ? '' : `<div class="muted" style="font-size:12.5px;margin:-4px 0 10px">Ainda não é o dia? Use <b>Programar</b> para escolher a data: o sistema avisa a partir de 10 dias antes, todos os dias, até a data.</div>`}
       <div class="badge b-warn" style="white-space:normal;padding:10px 12px;line-height:1.5;display:block">O nome sai do quadro da loja, a posição vira <b>VAGA</b> e o colaborador deixa de aparecer em contratações pendentes e contratos de experiência. O registro fica no histórico de desligamentos.</div>`,
-    foot: `<button class="btn" data-close>Cancelar</button><button class="btn danger" id="dsOk">${ic('door')} Confirmar desligamento</button>`,
-    onMount: m => $('#dsOk', m.el).onclick = e => run(e.currentTarget, async () => {
+    foot: `${pre.id ? '' : `<button class="btn" id="dsProg" style="margin-right:auto">${ic('clock')} Programar</button>`}<button class="btn" data-close>Cancelar</button><button class="btn danger" id="dsOk">${ic('door')} Confirmar desligamento</button>`,
+    onMount: m => {
+      const pg = $('#dsProg', m.el); if (pg) pg.onclick = () => { m.close(); openProgDesl({ nome: r.nome, loja: l.key, setor: r.setor, funcao: r.funcao, tipo: $('#dsT', m.el).value, motivo: $('#dsO', m.el).value.trim() }); };
+      $('#dsOk', m.el).onclick = e => run(e.currentTarget, async () => {
+      if (!$('#dsO', m.el).value.trim()) { $('#dsO', m.el).focus(); throw new Error('Informe o motivo do desligamento.'); }
+      if ($('#dsD', m.el).value > todayISO()) { $('#dsD', m.el).focus(); throw new Error('Para uma data futura, use o botão Programar.'); }
       await api('desligar', { loja: l.key, row: r.row, expect: expectOf(r), setor: r.setor, dataDesligamento: $('#dsD', m.el).value, tipo: $('#dsT', m.el).value, responsavel: $('#dsR', m.el).value, obs: $('#dsO', m.el).value });
       m.close(); toast('Colaborador desligado e vaga aberta'); S.hl = r.row; bgReload();
-    })
+      if (pre.id) dpSalvar_(Object.assign({}, pre, { status: 'Concluído' })).catch(er => console.warn('deslProg', er));
+    });
+    }
   });
+}
+/* =====================================================================
+ * DESLIGAMENTO PROGRAMADO — data + motivo (principalmente fim de experiência).
+ * Avisa (sino, som e balão do sistema) a partir de 10 dias antes, todos os dias, até a data.
+ * ===================================================================== */
+let DPROG = null;
+const dpLista_ = () => { if (!DPROG) DPROG = ls.get('grc_dprog', []) || []; return DPROG; };
+const dpDias = x => Math.round((new Date(x.data + 'T00:00:00') - new Date(todayISO() + 'T00:00:00')) / 864e5);
+const dpVejo = x => isAdmin() || isDP() || canEdit(x.loja);
+const dpAtivos = () => dpLista_().filter(x => x.status !== 'Concluído' && dpVejo(x));
+const dpAlerta = () => S.user && !isGestor() ? dpAtivos().filter(x => dpDias(x) <= 10) : [];
+const dpFalta = x => { const d = dpDias(x); return d < 0 ? `Atrasado ${-d} dia(s)` : d === 0 ? 'Hoje' : d === 1 ? 'Amanhã' : `Faltam ${d} dias`; };
+const dpCls = x => { const d = dpDias(x); return d <= 3 ? 'b-bad' : d <= 10 ? 'b-warn' : 'b-info'; };
+function dpCarregar_() {
+  if (!S.user || DEMO || isGestor()) return;
+  api('deslProg', { op: 'listar' }, { silent: true }).then(j => { DPROG = j.itens || []; ls.set('grc_dprog', DPROG); updateBell(); dpAvisar_(); if (/^#\/experiencias/.test(location.hash) && !$('.overlay')) route(true); }).catch(e => console.warn('deslProg', e));
+}
+async function dpSalvar_(item, op) {
+  const j = await api('deslProg', op === 'remover' ? { op, id: item.id } : { op: 'salvar', item }, { silent: true });
+  DPROG = j.itens || []; ls.set('grc_dprog', DPROG); updateBell();
+  if (/^#\/experiencias/.test(location.hash) && !$('.overlay')) route(true);
+  return j;
+}
+function dpAvisar_() {
+  const k = 'grc_dpav_' + todayISO(), vistos = ls.get(k, []);
+  const novos = dpAlerta().filter(x => !vistos.includes(x.id));
+  if (!novos.length) return;
+  ls.set(k, vistos.concat(novos.map(x => x.id)));
+  tocarSom_();
+  novos.forEach(x => localNotify('Desligamento programado · ' + x.nome, `${dpFalta(x)} · ${isoToBR(x.data)}${x.motivo ? ' · ' + x.motivo : ''}`, '#/experiencias'));
+  toast(`${novos.length === 1 ? novos[0].nome + ': desligamento programado' : novos.length + ' desligamentos programados'} para os próximos dias. Veja em Experiências.`);
+}
+const dpBellHTML = () => dpAlerta().sort((a, b) => a.data.localeCompare(b.data)).map(x => `<a class="bp-item new hot" href="#/experiencias"><div class="ai" style="background:var(--bad-bg);color:var(--bad)">${ic('door')}</div><div><b>Desligamento programado · ${h(x.nome)}</b><span>${h(dpFalta(x))} · ${h(isoToBR(x.data))}${x.motivo ? ' · ' + h(x.motivo) : ''}</span><span class="faint">${h(LOJA_NOMES[x.loja] || x.loja || '')}${x.funcao ? ' · ' + h(x.funcao) : ''}</span></div></a>`).join('');
+// pessoas que podem ser programadas (quadro das lojas que o usuário edita)
+function dpPessoas_() {
+  const out = [];
+  (S.data.lojas || []).forEach(l => { if (!canEdit(l.key)) return; (l.rows || []).forEach(r => { if (r.nome) out.push({ nome: r.nome, loja: l.key, setor: r.setor, funcao: r.funcao }); }); });
+  return out;
+}
+function dpAcharQuadro_(x) {
+  const l = lojaBy(x.loja); if (!l) return null;
+  const n = norm(x.nome); const r = (l.rows || []).find(y => y.nome && norm(y.nome) === n);
+  return r ? { l, r } : null;
+}
+function openProgDesl(pre) {
+  pre = pre || {};
+  const P = dpPessoas_(), E = S.data.experiencias || [];
+  const expDe = nome => E.find(e => norm(e.nome) === norm(nome) && e._exp);
+  const sugData = nome => { const e = expDe(nome); if (!e) return ''; const d = parseBR(e._prox === '30' ? e.venc30 : e.venc90); return d ? isoD(d) : ''; };
+  const ed = !!pre.id;
+  modal({
+    title: ed ? 'Editar desligamento programado' : 'Programar desligamento', icon: 'clock',
+    body: `<p class="muted" style="margin-top:0">Registre a data e o motivo. O sistema avisa no sino, com som e balão no computador, <b>a partir de 10 dias antes</b> e todos os dias até a data. No dia, é só clicar em <b>Desligar agora</b>.</p>
+      <div class="field"><label>Colaborador *</label><input class="input" id="pdN" list="pdL" value="${h(pre.nome || '')}" placeholder="Digite o nome" ${ed ? 'readonly' : ''}><datalist id="pdL">${P.map(x => `<option value="${h(x.nome)}">${h((LOJA_NOMES[x.loja] || x.loja) + ' · ' + x.funcao)}</option>`).join('')}</datalist></div>
+      <div class="muted" id="pdInfo" style="font-size:12.5px;margin:-6px 0 10px"></div>
+      <div class="row2"><div class="field"><label>Data do desligamento *</label><input class="input" type="date" id="pdD" value="${h(pre.data || sugData(pre.nome) || '')}"></div>
+      <div class="field"><label>Tipo</label><select class="input" id="pdT">${TIPOS_DESL.map(t => `<option ${t === (pre.tipo || 'Término de contrato de experiência') ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+      <div class="field"><label>Motivo *</label><textarea class="input" id="pdM" rows="2" placeholder="Ex.: não será efetivado ao fim da experiência (baixo desempenho, faltas...)">${h(pre.motivo || '')}</textarea></div>`,
+    foot: `${ed ? `<button class="btn danger ghost" id="pdDel" style="margin-right:auto">${ic('trash')} Remover</button>` : ''}<button class="btn" data-close>Cancelar</button><button class="btn primary" id="pdOk">${ic('check')} Salvar</button>`,
+    onMount: m => {
+      let cur = Object.assign({}, pre);
+      const info = () => {
+        const nm = $('#pdN', m.el).value.trim(), p = P.find(x => norm(x.nome) === norm(nm));
+        if (p && !ed) cur = Object.assign(cur, { loja: p.loja, setor: p.setor, funcao: p.funcao });
+        const e = expDe(nm);
+        if (e && !cur.admissao) cur.admissao = e.admissao;
+        $('#pdInfo', m.el).innerHTML = cur.loja ? `${h(LOJA_NOMES[cur.loja] || cur.loja)} · ${h(cur.setor || '')} · ${h(cur.funcao || '')}${e ? ` · Experiência: 1º venc. ${h(e.venc30)} · 2º venc. ${h(e.venc90)}` : ''}` : (nm ? '<span style="color:var(--warn)">Escolha um nome da lista (colaboradores do quadro).</span>' : '');
+        if (e && !$('#pdD', m.el).value) $('#pdD', m.el).value = sugData(nm);
+      };
+      $('#pdN', m.el).oninput = info; info();
+      const del = $('#pdDel', m.el);
+      if (del) del.onclick = e => run(e.currentTarget, async () => { await dpSalvar_(pre, 'remover'); m.close(); toast('Desligamento programado removido'); });
+      $('#pdOk', m.el).onclick = e => run(e.currentTarget, async () => {
+        const nome = $('#pdN', m.el).value.trim(), data = $('#pdD', m.el).value, motivo = $('#pdM', m.el).value.trim();
+        if (!nome || !cur.loja) { $('#pdN', m.el).focus(); throw new Error('Escolha o colaborador na lista.'); }
+        if (!data) { $('#pdD', m.el).focus(); throw new Error('Informe a data do desligamento.'); }
+        if (!motivo) { $('#pdM', m.el).focus(); throw new Error('Informe o motivo.'); }
+        const j = await dpSalvar_(Object.assign({}, cur, { nome, data, motivo, tipo: $('#pdT', m.el).value, status: 'Programado' }));
+        m.close(); toast(`Desligamento de ${nome} programado para ${isoToBR(data)}`);
+        ls.set('grc_dpav_' + todayISO(), (ls.get('grc_dpav_' + todayISO(), []) || []).filter(id => id !== (j.item || {}).id));
+        dpAvisar_();
+      });
+    }
+  });
+}
+function dpDesligarAgora(x) {
+  const q = dpAcharQuadro_(x);
+  if (!q) return modal({ title: 'Colaborador não encontrado no quadro', icon: 'alert', body: `<p class="muted" style="margin-top:0">${h(x.nome)} não está mais no quadro de ${h(LOJA_NOMES[x.loja] || x.loja)}. Se já foi desligado, marque este registro como concluído.</p>`, foot: `<button class="btn" data-close>Fechar</button><button class="btn primary" id="pdC">${ic('check')} Marcar como concluído</button>`, onMount: m => $('#pdC', m.el).onclick = e => run(e.currentTarget, async () => { await dpSalvar_(Object.assign({}, x, { status: 'Concluído' })); m.close(); toast('Marcado como concluído'); }) });
+  if (!canEdit(q.l.key)) return toast('Você não tem permissão para editar esta loja.', true);
+  openDesligar(q.l, q.r, x);
+}
+function dpSecaoHTML() {
+  const L = dpAtivos().sort((a, b) => a.data.localeCompare(b.data));
+  if (!L.length) return '';
+  return `<div class="card" style="margin-bottom:16px"><div class="card-h" style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b>${ic('door')} Desligamentos programados</b><span class="badge">${L.length}</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Colaborador</th><th>Loja</th><th>Data</th><th>Situação</th><th>Tipo</th><th>Motivo</th><th>Programado por</th><th></th></tr></thead><tbody>${L.map(x => `<tr><td><div class="cell-person">${avatar(x.nome, '', 'sm soft')}<div><b>${h(x.nome)}</b><div class="faint" style="font-size:11.5px">${h(x.funcao || '')}</div></div></div></td><td>${lojaPill(x.loja)}</td><td>${h(isoToBR(x.data))}</td><td><span class="badge ${dpCls(x)}">${h(dpFalta(x))}</span></td><td>${h(x.tipo || '')}</td><td style="max-width:260px;white-space:normal">${h(x.motivo || '')}</td><td>${h(x.criadoPor || '')}</td><td style="white-space:nowrap"><button class="btn sm danger" data-pdx="${h(x.id)}">${ic('door')} Desligar agora</button> <button class="btn sm ghost" data-pde="${h(x.id)}" title="Editar">${ic('edit')}</button></td></tr>`).join('')}</tbody></table></div></div>`;
 }
 /* =====================================================================
  * RECRUTAMENTO — controle de seleções / entrevistas (aba liberada por usuário)
@@ -8566,10 +8700,13 @@ function openMarcarDesl(list, done) {
     title: 'Marcar como desligado', icon: 'door',
     body: `<p class="muted" style="margin-top:0">Use para quem foi contratado mas já saiu da empresa. O status na aba CONTRATAÇÕES passa a ser <b>Desligado</b> e a pessoa deixa de aparecer como pendente.</p>
       <div class="alist" style="max-height:200px;margin-bottom:12px">${list.map(r => `<div class="aitem">${avatar(r[S.ck.colab], '', 'sm soft')}<div><b>${h(r[S.ck.colab])}</b><span>${h(r[S.ck.funcao])} · ${h(LOJA_NOMES[r._loja] || r[S.ck.loja])} · ${h(r[S.ck.data])}</span></div></div>`).join('')}</div>
-      <div class="row2"><div class="field"><label>Data do desligamento</label><input class="input" type="date" id="mdD" value="${isoD(new Date())}"></div><div class="field"><label>Tipo</label><select class="input" id="mdT">${TIPOS_DESL.map(t => `<option>${t}</option>`).join('')}</select></div></div>`,
+      <div class="row2"><div class="field"><label>Data do desligamento</label><input class="input" type="date" id="mdD" value="${isoD(new Date())}"></div><div class="field"><label>Tipo</label><select class="input" id="mdT">${TIPOS_DESL.map(t => `<option>${t}</option>`).join('')}</select></div></div>
+      <div class="field"><label>Motivo do desligamento *</label><textarea class="input" id="mdM" rows="2" placeholder="Ex.: não se adaptou à função, faltas, pediu para sair..."></textarea></div>`,
     foot: `<button class="btn" data-close>Cancelar</button><button class="btn danger" id="mdOk">Confirmar</button>`,
     onMount: m => $('#mdOk', m.el).onclick = e => run(e.currentTarget, async () => {
-      await api('marcarDesligadoContr', { rows: list.map(r => ({ row: r.row, nome: r[S.ck.colab] })), dataDesligamento: $('#mdD', m.el).value, tipo: $('#mdT', m.el).value });
+      const mot = $('#mdM', m.el).value.trim();
+      if (!mot) { $('#mdM', m.el).focus(); throw new Error('Informe o motivo do desligamento.'); }
+      await api('marcarDesligadoContr', { rows: list.map(r => ({ row: r.row, nome: r[S.ck.colab] })), dataDesligamento: $('#mdD', m.el).value, tipo: $('#mdT', m.el).value, obs: mot });
       m.close(); toast('Registro(s) atualizado(s)'); if (done) done(); bgReload();
     })
   });
@@ -9463,17 +9600,22 @@ function openExcluirContr(lista, done) {
     title: `Excluir ${lista.length} contratação(ões)`, icon: 'trash',
     body: `<p class="muted" style="margin-top:0">Use quando a pessoa <b>desistiu na contratação</b>. Ela some do sistema e <b>não entra nos desligamentos</b>. Na planilha, a linha fica com o status <b>Excluído</b>, só como registro.${K.envio && lista.some(r => /ENVIADO/.test(envioDP(r))) ? ' A admissão já enviada ao DP também é <b>excluída da Central</b>.' : ''}</p>
       <div class="alist" style="max-height:240px;margin-bottom:12px">${itens.map(({ r, pos }) => `<div class="aitem">${avatar(r[K.colab], '', 'sm soft')}<div><b>${h(r[K.colab])}</b><span>${h(r[K.funcao] || '')} · ${h(LOJA_NOMES[r._loja] || r[K.loja] || '')} · ${h(r[K.data] || '')}</span>${pos.length ? `<span style="display:block;color:var(--warn);margin-top:2px">${ic('alert')} Está no quadro: ${pos.map(p => h(p.setor + ' · ' + p.funcao)).join(', ')}</span>` : ''}</div></div>`).join('')}</div>
+      <div class="row2"><div class="field"><label>Motivo da desistência *</label><select class="input" id="exM"><option value="">Selecione</option>${MOTIVOS_DESIST.map(t => `<option>${h(t)}</option>`).join('')}</select></div><div class="field"><label>Observação</label><input class="input" id="exO" placeholder="Detalhe, se houver"></div></div>
       ${nPos ? `<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="exQ" checked> Tirar do quadro também (${nPos} posição(ões) voltam a ficar vagas)</label>` : ''}`,
     foot: `<button class="btn" data-close>Cancelar</button><button class="btn danger" id="exOk">${ic('trash')} Excluir</button>`,
     onMount: m => $('#exOk', m.el).onclick = e => run(e.currentTarget, async () => {
+      const mot = $('#exM', m.el).value, obs = $('#exO', m.el).value.trim();
+      if (!mot) { $('#exM', m.el).focus(); throw new Error('Informe o motivo da desistência.'); }
+      if (mot === 'Outro' && !obs) { $('#exO', m.el).focus(); throw new Error('Descreva o motivo na observação.'); }
+      const motivo = 'Desistência: ' + mot + (obs ? ' — ' + obs : '');
       const tirar = nPos && $('#exQ', m.el).checked;
-      const j = await api('contrBulkSet', { rows: lista.map(r => ({ row: r.row, nome: r[K.colab] })), campo: K.status, valor: 'Excluído' });
+      const j = await api('contrBulkSet', { rows: lista.map(r => ({ row: r.row, nome: r[K.colab] })), campo: K.status, valor: 'Excluído', motivo });
       let nq = 0;
       if (tirar) for (const { pos } of itens) for (const p of pos) {
         try { await api('saveRow', { loja: p.loja, row: p.row, expect: expectOf(p), data: { nome: '', funcao: p.funcao, contrato: p.contrato, situacao: 'VAGA', tag: '', qt: '' } }); nq++; } catch (er) { toast(`Não foi possível tirar ${p.nome} do quadro: ${er.message}`, true); }
       }
       // some da tela na hora
-      if (!j.pendente) { lista.forEach(r => { r[K.status] = 'Excluído'; }); derive(); updateShell(); route(true); }
+      if (!j.pendente) { lista.forEach(r => { r[K.status] = 'Excluído'; r.MOTIVO = motivo; }); derive(); updateShell(); route(true); }
       m.close(); if (done) done();
       if (!j.pendente) toast(`${lista.length} contratação(ões) excluída(s)${nq ? ` · ${nq} posição(ões) do quadro liberada(s)` : ''}`);
       bgReload();
@@ -9608,7 +9750,7 @@ const LOCAL = {
   saveRow: p => { const r = findRow(p.loja, p.row); if (!r) return; const d = p.data; Object.assign(r, { nome: d.nome, funcao: d.funcao || r.funcao, contrato: d.contrato, situacao: String(d.situacao || '').toUpperCase(), tag: d.tag }); if (d.qt) r.qt = +d.qt; },
   setVagaInfo: p => { const r = findRow(p.loja, p.row); if (!r) return; r.info = Object.assign({ etapa: 'Aberta', abertura: todayISO(), hist: [] }, r.info || {}, p.data); },
   setVagaInfoLote: p => (p.itens || []).forEach(it => { const r = findRow(it.loja, it.row); if (r) r.info = Object.assign({ etapa: 'Aberta', abertura: todayISO(), hist: [] }, r.info || {}, p.data); }),
-  marcarDesligadoContr: p => (p.rows || []).forEach(x => { const c = (S.data.contratacoes.rows || []).find(y => y.row === x.row); if (c) { if (S.ck.status) c[S.ck.status] = 'Desligado'; (S.data.desligados = S.data.desligados || []).push({ nome: c[S.ck.colab], loja: lojaKey(c[S.ck.loja]), funcao: c[S.ck.funcao], data: p.dataDesligamento || todayISO(), tipo: p.tipo || '', origem: 'Contratações' }); } }),
+  marcarDesligadoContr: p => (p.rows || []).forEach(x => { const c = (S.data.contratacoes.rows || []).find(y => y.row === x.row); if (c) { if (S.ck.status) c[S.ck.status] = 'Desligado'; if (p.obs) c.MOTIVO = p.obs; (S.data.desligados = S.data.desligados || []).push({ nome: c[S.ck.colab], loja: lojaKey(c[S.ck.loja]), funcao: c[S.ck.funcao], data: p.dataDesligamento || todayISO(), tipo: p.tipo || '', origem: 'Contratações' }); } }),
   contrBulkSet: p => (p.rows || []).forEach(x => { const c = (S.data.contratacoes.rows || []).find(y => y.row === x.row); if (c) c[p.campo] = p.valor; }),
   saveContratacao: p => { const c = (S.data.contratacoes.rows || []).find(y => y.row === p.row); if (c) Object.keys(p.data).forEach(k => { c[k] = k === S.ck.data && /^\d{4}-/.test(p.data[k]) ? isoToBR(p.data[k]) : p.data[k]; }); },
   addContratacao: (p, j) => { const d = {}; Object.keys(p.data).forEach(k => d[k] = k === S.ck.data && /^\d{4}-/.test(p.data[k]) ? isoToBR(p.data[k]) : p.data[k]); d.row = j.row || +p.novoRow || 99999; if (S.ck.status) d[S.ck.status] = j.alocado ? (p.statusAlocado || 'Alocado') : 'Pendente'; S.data.contratacoes.rows.push(d); if (p.vaga && j.alocado) localFill(Object.assign({}, p.vaga, { nome: p.data[S.ck.colab] })); }
@@ -10267,7 +10409,7 @@ async function openCruzar(btn) {
     onMount: m => $('#crOk', m.el).onclick = e => run(e.currentTarget, async () => {
       const escolha = {}; $$('[data-aloc]', m.el).forEach(s => { if (s.value) escolha[s.dataset.aloc] = +s.value; });
       const feito = [], erros = [];
-      if (dups.length) { await api('contrBulkSet', { rows: dups.map(x => ({ row: x.r.row, nome: x.r[K.colab] })), campo: K.status, valor: 'Excluído' }); dups.forEach(x => { x.r[K.status] = 'Excluído'; }); feito.push(dups.length + ' duplicada(s) excluída(s)'); }
+      if (dups.length) { await api('contrBulkSet', { rows: dups.map(x => ({ row: x.r.row, nome: x.r[K.colab] })), campo: K.status, valor: 'Excluído', motivo: 'Desistência: Contratação duplicada' }); dups.forEach(x => { x.r[K.status] = 'Excluído'; }); feito.push(dups.length + ' duplicada(s) excluída(s)'); }
       if (A.length || D.length) { const r = await api('cruzarContr', {}); if (!r.pendente) feito.push(`${(r.alocados || []).length} marcada(s) como alocada(s), ${(r.desligados || []).length} como desligada(s)`); }
       const statusOpc = (S.data.contratacoes.opcoes || {})[K.status] || [], stAl = statusOpc.find(x => /ALOCAD/i.test(x)) || 'Alocado';
       let na = 0;

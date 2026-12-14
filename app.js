@@ -7673,7 +7673,7 @@ function openDesligar(l, r, pre) {
       <div class="badge b-warn" style="white-space:normal;padding:10px 12px;line-height:1.5;display:block">O nome sai do quadro da loja, a posição vira <b>VAGA</b> e o colaborador deixa de aparecer em contratações pendentes e contratos de experiência. O registro fica no histórico de desligamentos.</div>`,
     foot: `${pre.id ? '' : `<button class="btn" id="dsProg" style="margin-right:auto">${ic('clock')} Programar</button>`}<button class="btn" data-close>Cancelar</button><button class="btn danger" id="dsOk">${ic('door')} Confirmar desligamento</button>`,
     onMount: m => {
-      const pg = $('#dsProg', m.el); if (pg) pg.onclick = () => { m.close(); openProgDesl({ nome: r.nome, loja: l.key, setor: r.setor, funcao: r.funcao, tipo: $('#dsT', m.el).value, motivo: $('#dsO', m.el).value.trim() }); };
+      const pg = $('#dsProg', m.el); if (pg) pg.onclick = () => { m.close(); const t = $('#dsT', m.el).value, xx = dpExpDatas_(r.nome); openProgDesl({ nome: r.nome, loja: l.key, setor: r.setor, funcao: r.funcao, tipo: xx && xx.prox && t === TIPOS_DESL[0] ? TIPO_EXP : t, motivo: $('#dsO', m.el).value.trim() }); };
       $('#dsOk', m.el).onclick = e => run(e.currentTarget, async () => {
       if (!$('#dsO', m.el).value.trim()) { $('#dsO', m.el).focus(); throw new Error('Informe o motivo do desligamento.'); }
       if ($('#dsD', m.el).value > todayISO()) { $('#dsD', m.el).focus(); throw new Error('Para uma data futura, use o botão Programar.'); }
@@ -7727,40 +7727,70 @@ function dpAcharQuadro_(x) {
   const n = norm(x.nome); const r = (l.rows || []).find(y => y.nome && norm(y.nome) === n);
   return r ? { l, r } : null;
 }
+const TIPO_EXP = 'Término de contrato de experiência';
+// admissão e vencimentos da experiência (30 e 90 dias) do colaborador: Experiências e, se não achar, Contratações
+function dpExpDatas_(nome) {
+  const n = norm(nome); if (!n) return null;
+  const E = (S.data.experiencias || []).filter(e => norm(e.nome) === n);
+  const e = E.find(x => x._exp) || E[0];
+  let adm = e ? parseBR(e.admissao) : null;
+  if (!adm) {
+    const K = S.ck || {}, C = ((S.data.contratacoes || {}).rows || []).filter(r => norm(r[K.colab]) === n && r[K.status] !== 'Excluído').map(r => parseBR(r[K.data])).filter(Boolean).sort((x, y) => y - x);
+    adm = C[0] || null;
+  }
+  if (!adm) return null;
+  const soma = d => { const x = new Date(adm); x.setDate(x.getDate() + d); return x; };
+  const v30 = e && parseBR(e.venc30) || soma(29), v90 = e && parseBR(e.venc90) || soma(89);
+  const hoje = todayISO(), i30 = isoD(v30), i90 = isoD(v90);
+  return { loja: e ? e._loja : '', cargo: e ? e.cargo : '', admissao: adm.toLocaleDateString('pt-BR'), v30: i30, v90: i90, prox: i30 >= hoje ? i30 : i90 >= hoje ? i90 : '' };
+}
 function openProgDesl(pre) {
   pre = pre || {};
-  const P = dpPessoas_(), E = S.data.experiencias || [];
-  const expDe = nome => E.find(e => norm(e.nome) === norm(nome) && e._exp);
-  const sugData = nome => { const e = expDe(nome); if (!e) return ''; const d = parseBR(e._prox === '30' ? e.venc30 : e.venc90); return d ? isoD(d) : ''; };
+  const P = dpPessoas_();
   const ed = !!pre.id;
   modal({
     title: ed ? 'Editar desligamento programado' : 'Programar desligamento', icon: 'clock',
     body: `<p class="muted" style="margin-top:0">Registre a data e o motivo. O sistema avisa no sino, com som e balão no computador, <b>a partir de 10 dias antes</b> e todos os dias até a data. No dia, é só clicar em <b>Desligar agora</b>.</p>
       <div class="field"><label>Colaborador *</label><input class="input" id="pdN" list="pdL" value="${h(pre.nome || '')}" placeholder="Digite o nome" ${ed ? 'readonly' : ''}><datalist id="pdL">${P.map(x => `<option value="${h(x.nome)}">${h((LOJA_NOMES[x.loja] || x.loja) + ' · ' + x.funcao)}</option>`).join('')}</datalist></div>
       <div class="muted" id="pdInfo" style="font-size:12.5px;margin:-6px 0 10px"></div>
-      <div class="row2"><div class="field"><label>Data do desligamento *</label><input class="input" type="date" id="pdD" value="${h(pre.data || sugData(pre.nome) || '')}"></div>
-      <div class="field"><label>Tipo</label><select class="input" id="pdT">${TIPOS_DESL.map(t => `<option ${t === (pre.tipo || 'Término de contrato de experiência') ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+      <div class="field"><label>Tipo</label><select class="input" id="pdT">${TIPOS_DESL.map(t => `<option ${t === (pre.tipo || TIPO_EXP) ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div id="pdVenc" class="chips" style="margin:-4px 0 10px"></div>
+      <div class="field"><label>Data do desligamento *</label><input class="input" type="date" id="pdD" value="${h(pre.data || '')}"></div>
       <div class="field"><label>Motivo *</label><textarea class="input" id="pdM" rows="2" placeholder="Ex.: não será efetivado ao fim da experiência (baixo desempenho, faltas...)">${h(pre.motivo || '')}</textarea></div>`,
     foot: `${ed ? `<button class="btn danger ghost" id="pdDel" style="margin-right:auto">${ic('trash')} Remover</button>` : ''}<button class="btn" data-close>Cancelar</button><button class="btn primary" id="pdOk">${ic('check')} Salvar</button>`,
     onMount: m => {
-      let cur = Object.assign({}, pre);
+      let cur = Object.assign({}, pre), auto = !pre.data;
+      const dEl = $('#pdD', m.el), tEl = $('#pdT', m.el);
+      dEl.oninput = () => { auto = false; pintaVenc(); };
+      let X = null;
+      function pintaVenc() {
+        const box = $('#pdVenc', m.el);
+        if (tEl.value !== TIPO_EXP) { box.innerHTML = ''; return; }
+        if (!X) { box.innerHTML = $('#pdN', m.el).value.trim() ? `<span class="faint" style="font-size:12.5px;color:var(--warn)">Admissão não encontrada em Experiências nem em Contratações. Informe a data.</span>` : ''; return; }
+        const hoje = todayISO();
+        box.innerHTML = [['v30', '1º vencimento (30 dias)'], ['v90', '2º vencimento (90 dias)']].map(([k, t]) => `<span class="chip ${dEl.value === X[k] ? 'on' : ''}" data-v="${X[k]}" title="${X[k] < hoje ? 'Data já passou' : ''}">${t}: <b>${h(isoToBR(X[k]))}</b>${X[k] < hoje ? ' <span class="faint">(passou)</span>' : ''}</span>`).join('');
+        $$('.chip', box).forEach(c => c.onclick = () => { dEl.value = c.dataset.v; auto = false; pintaVenc(); });
+      }
+      const aplica = () => { if (tEl.value === TIPO_EXP && X && auto) dEl.value = X.prox || X.v90; pintaVenc(); };
       const info = () => {
         const nm = $('#pdN', m.el).value.trim(), p = P.find(x => norm(x.nome) === norm(nm));
         if (p && !ed) cur = Object.assign(cur, { loja: p.loja, setor: p.setor, funcao: p.funcao });
-        const e = expDe(nm);
-        if (e && !cur.admissao) cur.admissao = e.admissao;
-        $('#pdInfo', m.el).innerHTML = cur.loja ? `${h(LOJA_NOMES[cur.loja] || cur.loja)} · ${h(cur.setor || '')} · ${h(cur.funcao || '')}${e ? ` · Experiência: 1º venc. ${h(e.venc30)} · 2º venc. ${h(e.venc90)}` : ''}` : (nm ? '<span style="color:var(--warn)">Escolha um nome da lista (colaboradores do quadro).</span>' : '');
-        if (e && !$('#pdD', m.el).value) $('#pdD', m.el).value = sugData(nm);
+        X = dpExpDatas_(nm);
+        if (X) { cur.admissao = X.admissao; if (!p && !ed && X.loja) cur = Object.assign(cur, { loja: X.loja, setor: cur.setor || '', funcao: X.cargo || cur.funcao || '' }); }
+        $('#pdInfo', m.el).innerHTML = cur.loja ? h([LOJA_NOMES[cur.loja] || cur.loja, cur.setor, cur.funcao, X ? 'Admissão: ' + X.admissao : ''].filter(Boolean).join(' · ')) : (nm ? '<span style="color:var(--warn)">Escolha um nome da lista (colaboradores do quadro).</span>' : '');
+        aplica();
       };
-      $('#pdN', m.el).oninput = info; info();
+      tEl.onchange = () => { if (tEl.value === TIPO_EXP) auto = true; aplica(); };
+      $('#pdN', m.el).oninput = () => { auto = auto || !dEl.value; info(); };
+      info();
       const del = $('#pdDel', m.el);
       if (del) del.onclick = e => run(e.currentTarget, async () => { await dpSalvar_(pre, 'remover'); m.close(); toast('Desligamento programado removido'); });
       $('#pdOk', m.el).onclick = e => run(e.currentTarget, async () => {
-        const nome = $('#pdN', m.el).value.trim(), data = $('#pdD', m.el).value, motivo = $('#pdM', m.el).value.trim();
+        const nome = $('#pdN', m.el).value.trim(), data = dEl.value, motivo = $('#pdM', m.el).value.trim();
         if (!nome || !cur.loja) { $('#pdN', m.el).focus(); throw new Error('Escolha o colaborador na lista.'); }
-        if (!data) { $('#pdD', m.el).focus(); throw new Error('Informe a data do desligamento.'); }
+        if (!data) { dEl.focus(); throw new Error('Informe a data do desligamento.'); }
         if (!motivo) { $('#pdM', m.el).focus(); throw new Error('Informe o motivo.'); }
-        const j = await dpSalvar_(Object.assign({}, cur, { nome, data, motivo, tipo: $('#pdT', m.el).value, status: 'Programado' }));
+        const j = await dpSalvar_(Object.assign({}, cur, { nome, data, motivo, tipo: tEl.value, status: 'Programado' }));
         m.close(); toast(`Desligamento de ${nome} programado para ${isoToBR(data)}`);
         ls.set('grc_dpav_' + todayISO(), (ls.get('grc_dpav_' + todayISO(), []) || []).filter(id => id !== (j.item || {}).id));
         dpAvisar_();

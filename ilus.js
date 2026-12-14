@@ -88,5 +88,30 @@
     <path d="M44 156 h212 l-14 14 h-184 Z" fill="${A2}"/>
     ${pessoa(262, 104, O, P2, '#3b2a20', .8)}`, 'Ilustração do sistema');
 
+  // Agenda de entrevista (candidato): videochamada no notebook, calendário, relógio e balão — partes animadas por CSS (.ag-f1/.ag-f2/.ag-f3/.ag-pisca/.ag-acena)
+  I.entrevista = svg('0 0 320 230', `
+    ${chao(165, 214, 132)}
+    <circle cx="168" cy="104" r="86" fill="${W}" opacity=".16"/>
+    <g class="ag-f1"><rect x="14" y="40" width="70" height="66" rx="10" fill="${W}"/><rect x="14" y="40" width="70" height="18" rx="9" fill="${O}"/><rect x="14" y="50" width="70" height="8" fill="${O}"/>
+      <circle cx="30" cy="36" r="4" fill="${H}"/><circle cx="68" cy="36" r="4" fill="${H}"/>
+      <rect x="24" y="66" width="10" height="8" rx="2" fill="${A3}"/><rect x="38" y="66" width="10" height="8" rx="2" fill="${A3}"/><rect x="52" y="66" width="10" height="8" rx="2" fill="${A3}"/><rect x="66" y="66" width="8" height="8" rx="2" fill="${A3}"/>
+      <rect x="24" y="80" width="10" height="8" rx="2" fill="${A3}"/><rect x="52" y="80" width="10" height="8" rx="2" fill="${A3}"/><rect x="66" y="80" width="8" height="8" rx="2" fill="${A3}"/>
+      <circle cx="43" cy="84" r="9" fill="${V}"/><path d="M38.5 84 l3 3 6-6" fill="none" stroke="${W}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g class="ag-f2"><circle cx="282" cy="62" r="24" fill="${W}"/><circle cx="282" cy="62" r="19" fill="none" stroke="${A2}" stroke-width="3"/>
+      <path d="M282 50 v12 l8 5" fill="none" stroke="${O}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="282" cy="62" r="2.6" fill="${H}"/></g>
+    <rect x="86" y="62" width="164" height="112" rx="12" fill="${H}"/>
+    <rect x="94" y="70" width="148" height="96" rx="7" fill="${A3}"/>
+    <clipPath id="agTela"><rect x="94" y="70" width="148" height="96" rx="7"/></clipPath>
+    <g clip-path="url(#agTela)"><circle cx="168" cy="160" r="60" fill="${A2}" opacity=".55"/>
+      ${pessoa(168, 88, O, P, H, .86)}
+      <g class="ag-acena"><path d="M188 132 C200 124 204 112 202 100" fill="none" stroke="${O}" stroke-width="9" stroke-linecap="round"/><circle cx="202" cy="97" r="6" fill="${P}"/></g></g>
+    <rect x="206" y="76" width="30" height="22" rx="4" fill="${W}" stroke="${A2}" stroke-width="1.5"/><circle cx="221" cy="84" r="4" fill="${P2}"/><path d="M212 98 c2 -7 16 -7 18 0 z" fill="${A}"/>
+    <circle cx="104" cy="80" r="3.4" fill="#ef4444" class="ag-pisca"/>
+    <path d="M70 174 h196 l-12 16 h-172 Z" fill="${A2}"/><rect x="148" y="174" width="40" height="5" rx="2.5" fill="${A}"/>
+    <g class="ag-f3"><rect x="108" y="18" width="72" height="34" rx="14" fill="${W}"/><path d="M128 50 l-6 12 16 -12" fill="${W}"/>
+      <text x="144" y="41" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="800" fill="${A}">Olá! 👋</text></g>
+    <g fill="${W}" class="ag-pisca"><path d="M256 120 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3 z"/><path d="M48 136 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z"/></g>
+    <g fill="${O2}" class="ag-pisca ag-pisca2"><path d="M300 150 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z"/><path d="M200 14 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z"/></g>`, 'Ilustração de entrevista online');
+
   window.GRC_ILUS = I;
 })();

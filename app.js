@@ -587,7 +587,9 @@ async function renderFicha(codigo) {
 }
 /* ---------------- RH: fichas recebidas ---------------- */
 const podeFichas = () => !!(S.user && (isAdmin() || S.user.podeFichas));
-const fichaUrl_ = c => { const base = cfgv('siteUrl', '') || (location.origin + location.pathname); return base.replace(/\/+$/, '') + '/ficha.html?ficha=' + c; };
+// endereço base dos links enviados a candidatos: sempre o site oficial (troca o antigo github.io)
+function siteBase_() { const u = cfgv('siteUrl', '') || (location.origin + location.pathname); return /github\.io/i.test(u) ? 'https://rh.rcentersupermercado.com.br/' : u; }
+const fichaUrl_ = c => { const base = siteBase_(); return base.replace(/\/+$/, '') + '/ficha.html?ficha=' + c; };
 const fichasCache_ = () => { if (!S.fichas) S.fichas = ls.get('grc_fichas', null); return S.fichas; };
 const fichasSet_ = j => { S.fichas = { fichas: j.fichas || (S.fichas || {}).fichas || [], links: j.links || (S.fichas || {}).links || [], recrutadores: j.recrutadores || (S.fichas || {}).recrutadores || [] }; ls.set('grc_fichas', S.fichas); };
 const fichasNovas = () => ((fichasCache_() || {}).fichas || []).filter(x => !x.visto).length;
@@ -1709,15 +1711,18 @@ function agGcal_(dia, hh, rec) {
 async function renderAgenda(codigo) {
   document.documentElement.dataset.theme = 'light';
   document.title = 'Vem ser GRC · Agende sua entrevista';
-  $('#root').innerHTML = `<div class="loader"><div style="text-align:center"><div class="spin" style="margin:0 auto 14px"></div><div class="muted">Abrindo…</div></div></div>`;
+  if (AG_LINKS_[codigo] && location.hostname === 'rh.rcentersupermercado.com.br') { try { history.replaceState(null, '', '/agende-' + AG_LINKS_[codigo]); } catch (e) {} }
+  const ILU = (window.GRC_ILUS && window.GRC_ILUS.entrevista) || '';
+  $('#root').innerHTML = `<div class="ag-load"><div class="ag-load-ilus">${ILU}</div><div class="ag-load-txt">Preparando a sua agenda<span>.</span><span>.</span><span>.</span></div></div>`;
   const RC = 'https://www.rcentersupermercado.com.br/img/', img = (f, alt, cls) => `<img src="${RC}grupo/${f}" alt="${h(alt)}" class="${cls || ''}" onerror="this.style.display='none'">`;
-  const LK = 'grc_agenda_' + codigo;
-  let st = {}; try { st = JSON.parse(localStorage.getItem(LK) || '{}'); } catch (e) {}
-  const salvar = () => { try { localStorage.setItem(LK, JSON.stringify(st)); } catch (e) {} };
+  // nada fica salvo no aparelho: cada abertura do link começa em branco (e apaga o que versões antigas guardaram)
+  try { Object.keys(localStorage).filter(k => k.indexOf('grc_agenda_') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  let st = {};
+  const salvar = () => {};
   let info = null, erro = '';
   const carregar = async () => { try { const j = await sendRaw_('agendaInfo', { codigo }); if (j && j.ok) { info = j; erro = ''; } else erro = (j && j.error) || 'Link inválido.'; } catch (e) { erro = e.message; } };
   await carregar();
-  $('#root').innerHTML = `<div class="fx tx ag">
+  $('#root').innerHTML = `<div class="fx tx ag"><div class="ag-fundo" aria-hidden="true"><i></i><i></i><i></i></div>
     <header class="fx-top"><div class="fx-wrap">${img('grupo-r-center-branco.webp', 'Grupo R Center', 'fx-logo')}<span class="tx-xp">📅 Entrevista online</span></div></header>
     <div class="fx-wrap"><div class="tx-main" id="agM"></div></div>
     <footer class="fx-rodape"><div class="fx-wrap">${img('grupo-r-center-branco.webp', 'Grupo R Center', 'fx-logo-sm')}<span>© ${new Date().getFullYear()} Grupo R Center · Indo além por você</span></div></footer>
@@ -1725,9 +1730,9 @@ async function renderAgenda(codigo) {
   const M = $('#agM');
   if (!info) { M.innerHTML = `<div class="fx-card tx-card"><div class="fx-card-h"><h2>Link indisponível</h2></div><div class="badge b-bad" style="display:flex;padding:10px 12px;white-space:normal">${h(erro)}</div><p class="muted">Peça um novo link ao RH.</p></div>`; return; }
   // campos da ficha (usados no agendamento e, se faltar, depois da confirmação)
-  const fichaCampos = () => `<div class="field"><label>Nome completo da mãe</label><input class="input" name="mae" required value="${h(st.mae || '')}" placeholder="Como está no documento"></div>
-          <div class="row2"><div class="field"><label>CPF</label><input class="input" name="cpf" required inputmode="numeric" maxlength="14" value="${h(st.cpf ? cpfFmt(st.cpf) : '')}" placeholder="000.000.000-00"><small id="agCpf" class="fi-cpf"></small></div>
-          <div class="field"><label>Data de nascimento</label><input class="input" name="nasc" type="date" required value="${h(st.nasc || '')}"></div></div>
+  const cpfCampos = () => `<div class="row2"><div class="field"><label>Seu CPF <small class="muted">(do candidato)</small></label><input class="input" name="cpf" required inputmode="numeric" maxlength="14" autocomplete="off" value="${h(st.cpf ? cpfFmt(st.cpf) : '')}" placeholder="000.000.000-00"><small id="agCpf" class="fi-cpf"></small></div>
+          <div class="field"><label>Sua data de nascimento</label><input class="input" name="nasc" type="date" required autocomplete="off" value="${h(st.nasc || '')}"></div></div>`;
+  const fichaCampos = () => `<div class="field"><label>Nome completo da sua mãe</label><input class="input" name="mae" required autocomplete="off" value="${h(st.mae || '')}" placeholder="Como está no documento dela"></div>
           <div class="fi-sec">Fardamento</div>
           <div class="fi-farda">${[['blusa', 'Blusa', FICHA_BLUSA], ['calca', 'Calça', FICHA_CALCA], ['bota', 'Bota / calçado', FICHA_BOTA]].map(([nm, lb, ops]) => `<div class="field"><label>${lb}</label><select class="input" name="${nm}" required><option value="">—</option>${ops.map(o => `<option ${String(st[nm] || '') === String(o) ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`).join('')}</div>`;
   const cpfMascara = f => { if (f.cpf) f.cpf.oninput = () => { const d = f.cpf.value.replace(/\D/g, '').slice(0, 11); f.cpf.value = d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/(\d{3})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3-$4'); const m = $('#agCpf'); m.className = 'fi-cpf ' + (d.length === 11 ? (cpfOk_(d) ? 'ok' : 'bad') : ''); m.textContent = d.length === 11 ? (cpfOk_(d) ? '✓ CPF válido' : 'CPF inválido. Confira os números.') : ''; }; };
@@ -1743,13 +1748,21 @@ async function renderAgenda(codigo) {
   };
   const rotDia = d => d === info.hoje ? 'Hoje' : AG_SEM_[agDt_(d).getDay()].replace('-feira', '').replace(/^./, c => c.toUpperCase());
   // confirmação já feita neste aparelho
-  const telaOk = () => {
+  const confete = () => {
+    try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+    const cx = document.createElement('div'), cores = ['#ff7a2f', '#5b7fd6', '#34d399', '#ffc53d', '#a9c1f5', '#ff5a8a'];
+    cx.className = 'ag-confete';
+    for (let i = 0; i < 70; i++) { const c = document.createElement('i'); c.style.cssText = `left:${Math.random() * 100}%;background:${cores[i % cores.length]};animation-delay:${Math.random() * .6}s;animation-duration:${2.2 + Math.random() * 1.6}s;--x:${(Math.random() * 160 - 80).toFixed(0)}px;--r:${(Math.random() * 720).toFixed(0)}deg;${i % 3 ? '' : 'border-radius:50%;'}`; cx.appendChild(c); }
+    document.body.appendChild(cx); setTimeout(() => cx.remove(), 4600);
+  };
+  const telaOk = (festa) => {
     const m = st.marcado;
+    if (festa) confete();
     M.innerHTML = `<div class="fx-card tx-card ag-ok">
-      <div class="ag-ok-ic">✅</div><h2>Entrevista agendada!</h2>${m.ficha ? '<div class="ag-fi-ok">📄 Sua ficha também foi enviada ao RH.</div>' : ''}
+      <div class="ag-ok-ic"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27 l7 7 15-16"/></svg></div><h2>Entrevista agendada!</h2>${m.ficha ? '<div class="ag-fi-ok">📄 Sua ficha também foi enviada ao RH.</div>' : ''}
       ${info.foto ? `<img class="ag-ok-foto" src="${h(info.foto)}" alt="${h(m.rec)}">` : ''}
       <div class="ag-quando"><span>📅</span><div><b>${h(agExt_(m.dia).replace(/^./, c => c.toUpperCase()))}</b><small>das ${m.h} às ${agFim_(m.h, m.dia)} · Google Meet · com ${h(m.rec)}</small></div></div>
-      ${info.ficha && !m.ficha ? `<form id="agFi" class="ag-fi-falta"><div class="ag-passo"><i>📄</i><b>Falta só a sua ficha</b></div><p class="ag-fi-txt">Preencha exatamente como está nos seus documentos para o RH já receber os seus dados.</p>${fichaCampos()}<div id="agErr" class="badge b-bad hidden" style="display:flex;padding:10px 12px;margin-bottom:14px;white-space:normal"></div><button class="btn primary block fx-btn" type="submit">Enviar minha ficha ✔</button></form>` : ''}
+      ${info.ficha && !m.ficha ? `<form id="agFi" class="ag-fi-falta"><div class="ag-passo"><i>📄</i><b>Falta só a sua ficha</b></div><p class="ag-fi-txt">Preencha exatamente como está nos seus documentos para o RH já receber os seus dados.</p>${cpfCampos()}${fichaCampos()}<div id="agErr" class="badge b-bad hidden" style="display:flex;padding:10px 12px;margin-bottom:14px;white-space:normal"></div><button class="btn primary block fx-btn" type="submit">Enviar minha ficha ✔</button></form>` : ''}
       ${m.meet ? `<div class="ag-meet"><small>🎥 Link da sua entrevista (Google Meet)</small><a href="${h(m.meet)}" target="_blank" rel="noopener">${h(m.meet.replace('https://', ''))}</a><a class="btn primary block fx-btn" href="${h(m.meet)}" target="_blank" rel="noopener">Entrar na entrevista</a><span>Guarde este link. Ele também foi enviado para o seu e-mail <b>${h(m.email)}</b>.</span></div>` : `<p>Você receberá o <b>convite com o link do Google Meet</b> no e-mail <b>${h(m.email)}</b>. Confira também a caixa de spam e as promoções.</p>`}
       <div class="tx-dicas">
         <div><i>⏰</i><span><b>Entre 5 minutos antes</b>Teste a câmera e o áudio com antecedência.</span></div>
@@ -1776,30 +1789,33 @@ async function renderAgenda(codigo) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   let sel = { dia: null, h: null };
-  const tela = () => {
+  const tela = (anim = true) => {
     if (st.marcado && st.marcado.dia >= info.hoje) return telaOk();
     const dias = info.dias;
     if (!sel.dia || !dias.find(d => d.dia === sel.dia)) sel.dia = (dias.find(d => d.horarios.some(x => x.livre)) || dias[0]).dia;
     const D = dias.find(d => d.dia === sel.dia), livres = D.horarios.filter(x => x.livre).length;
     if (sel.h && !(D.horarios.find(x => x.h === sel.h) || {}).livre) sel.h = null;
-    const bt = x => `<button class="ag-h ${x.livre ? '' : 'off'} ${sel.h === x.h ? 'sel' : ''}" data-h="${x.h}" ${x.livre ? '' : 'disabled'}>${x.h}</button>`;
-    M.innerHTML = `<section class="fx-hero tx-hero"><div class="fx-hero-txt"><small>#indoalemporvoce</small><h1>Agende sua <b>entrevista</b></h1><p class="fx-plus">ONLINE · GOOGLE MEET · ${agPasso_((dias.find(d => d.horarios.some(x => x.livre)) || dias[0] || {}).dia)} MINUTOS</p><p>Escolha o melhor horário para conversar com <b>${h(info.rec)}</b>, do RH do Grupo R Center.</p></div></section>
+    let ix = 0;
+    const bt = x => `<button class="ag-h ${x.livre ? '' : 'off'} ${sel.h === x.h ? 'sel' : ''}" style="--i:${ix++}" data-h="${x.h}" ${x.livre ? '' : 'disabled'}>${x.h}</button>`;
+    M.className = 'tx-main' + (anim ? ' ag-anim' : '');
+    M.innerHTML = `<section class="fx-hero tx-hero ag-hero"><div class="ag-bolhas" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="fx-hero-txt"><small>#indoalemporvoce</small><h1>Agende sua <b>entrevista</b></h1><p class="fx-plus"><span>💻 Online</span><span>🎥 Google Meet</span><span>⏱️ ${agPasso_((dias.find(d => d.horarios.some(x => x.livre)) || dias[0] || {}).dia)} min</span></p><p>Escolha o melhor horário para conversar com <b>${h(info.rec)}</b>, do RH do Grupo R Center. É rapidinho!</p></div><div class="ag-hero-ilus">${ILU}</div></section>
       <div class="ag-quem">${info.foto ? `<img src="${h(info.foto)}" alt="${h(info.rec)}">` : `<span class="ag-ini">${h(info.rec.split(' ').map(x => x[0]).slice(0, 2).join(''))}</span>`}<div><small>Você vai conversar com</small><b>${h(info.rec)}</b><span>Recrutamento e Seleção · Grupo R Center</span></div></div>
       <div class="fx-card tx-card ag-card">
         <div class="ag-passo"><i>1</i><b>Escolha o dia</b></div>
-        <div class="ag-dias">${dias.map(d => { const n = d.horarios.filter(x => x.livre).length; return `<button class="ag-dia ${d.dia === sel.dia ? 'sel' : ''}" data-d="${d.dia}"><small>${rotDia(d.dia)}</small><b>${agDdMm_(d.dia)}</b><em>${n ? n + ' horário' + (n > 1 ? 's' : '') : 'lotado'}</em></button>`; }).join('')}</div>
+        <div class="ag-dias">${dias.map((d, di) => { const n = d.horarios.filter(x => x.livre).length; return `<button class="ag-dia ${d.dia === sel.dia ? 'sel' : ''}" style="--i:${di}" data-d="${d.dia}"><small>${rotDia(d.dia)}</small><b>${agDdMm_(d.dia)}</b><em>${n ? n + ' horário' + (n > 1 ? 's' : '') : 'lotado'}</em></button>`; }).join('')}</div>
         <div class="ag-passo"><i>2</i><b>Escolha o horário</b><span>${livres ? livres + ' livre' + (livres > 1 ? 's' : '') : ''}</span></div>
         ${livres ? `<div class="ag-turno">☀️ Manhã</div><div class="ag-hs">${D.horarios.filter(x => x.h < '12:00').map(bt).join('')}</div><div class="ag-turno">🌤️ Tarde</div><div class="ag-hs">${D.horarios.filter(x => x.h >= '13:00').map(bt).join('')}</div>`
         : `<div class="ag-vazio">Não há mais horários livres neste dia.${dias.length > 1 ? ' Escolha o outro dia acima.' : ''}</div>`}
         <form id="agF" class="${sel.h ? '' : 'hidden'}">
           <div class="ag-passo"><i>3</i><b>Seus dados</b></div>
           <div class="ag-resumo">📅 <b>${h(agExt_(sel.dia).replace(/^./, c => c.toUpperCase()))}</b> às <b>${sel.h || ''}</b></div>
-          <div class="field"><label>Nome completo</label><input class="input" name="nome" required autocomplete="name" value="${h(st.nome || '')}" placeholder="Como está no documento"></div>
-          <div class="row2"><div class="field"><label>WhatsApp</label><input class="input" name="tel" required inputmode="tel" value="${h(st.tel || '')}" placeholder="(85) 90000-0000"></div>
-          <div class="field"><label>E-mail <small class="muted">(o convite chega aqui)</small></label><input class="input" name="email" type="email" required autocomplete="email" value="${h(st.email || '')}" placeholder="seuemail@gmail.com"></div></div>
-          <div class="field"><label>Vaga de interesse (opcional)</label><input class="input" name="vaga" maxlength="80" value="${h(st.vaga || '')}" placeholder="Ex.: Operador de caixa"></div>
+          <div class="field"><label>Seu nome completo</label><input class="input" name="nome" required autocomplete="off" value="${h(st.nome || '')}" placeholder="Como está no seu documento"></div>
+          ${info.ficha ? cpfCampos() : ''}
+          <div class="row2"><div class="field"><label>Seu WhatsApp</label><input class="input" name="tel" required inputmode="tel" autocomplete="off" value="${h(st.tel || '')}" placeholder="(85) 90000-0000"></div>
+          <div class="field"><label>Seu e-mail <small class="muted">(o convite chega aqui)</small></label><input class="input" name="email" type="email" required autocomplete="off" value="${h(st.email || '')}" placeholder="seuemail@gmail.com"></div></div>
+          <div class="field"><label>Vaga de interesse (opcional)</label><input class="input" name="vaga" maxlength="80" autocomplete="off" value="${h(st.vaga || '')}" placeholder="Ex.: Operador de caixa"></div>
           ${info.ficha ? `<div class="ag-passo"><i>4</i><b>Ficha do candidato</b></div>
-          <p class="ag-fi-txt">Preencha exatamente como está nos seus documentos. Assim o RH já recebe a sua ficha junto com o agendamento.</p>
+          <p class="ag-fi-txt">Preencha exatamente como está nos documentos. Assim o RH já recebe a sua ficha junto com o agendamento.</p>
           ${fichaCampos()}` : ''}
           <div id="agErr" class="badge b-bad hidden" style="display:flex;padding:10px 12px;margin-bottom:14px;white-space:normal"></div>
           <button class="btn primary block fx-btn" type="submit">${info.ficha ? 'Confirmar entrevista e enviar ficha ✔' : 'Confirmar agendamento ✔'}</button>
@@ -1808,7 +1824,7 @@ async function renderAgenda(codigo) {
         ${sel.h ? '' : '<p class="tx-dica" style="margin:14px 0 0">💡 Toque em um horário livre para continuar.</p>'}
       </div>`;
     $$('.ag-dia', M).forEach(b => b.onclick = () => { sel = { dia: b.dataset.d, h: null }; tela(); });
-    $$('.ag-h:not(.off)', M).forEach(b => b.onclick = () => { sel.h = b.dataset.h; tela(); const f = $('#agF'); if (f) setTimeout(() => f.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); });
+    $$('.ag-h:not(.off)', M).forEach(b => b.onclick = () => { sel.h = b.dataset.h; tela(false); const f = $('#agF'); if (f) setTimeout(() => f.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); });
     const f = $('#agF');
     f.tel.oninput = () => { f.tel.value = telFmt(f.tel.value.replace(/\D/g, '').slice(0, 11)); };
     cpfMascara(f);
@@ -1836,7 +1852,7 @@ async function renderAgenda(codigo) {
           if (j && j.ocupado) { await carregar(); sel.h = null; tela(); toast(j.error, true); return; }
           throw new Error((j && j.error) || 'Não foi possível agendar.');
         }
-        st.marcado = { dia: j.dia, h: j.h, rec: j.rec, email: d.email, meet: j.meet || '', ficha: !!fi }; delete st.fichaOk; salvar(); telaOk();
+        st.marcado = { dia: j.dia, h: j.h, rec: j.rec, email: d.email, meet: j.meet || '', ficha: !!fi }; delete st.fichaOk; salvar(); telaOk(true);
       } catch (e2) { b.disabled = false; b.textContent = info.ficha ? 'Confirmar entrevista e enviar ficha ✔' : 'Confirmar agendamento ✔'; falha(e2.message); }
     };
   };
@@ -1845,7 +1861,10 @@ async function renderAgenda(codigo) {
 
 /* ---------------- AGENDA DE ENTREVISTAS: tela do RH ---------------- */
 const podeAgenda = () => !!(S.user && (isAdmin() || S.user.podeAgenda));
-const agendaUrl_ = c => { const base = cfgv('siteUrl', '') || (location.origin + location.pathname); return base.replace(/\/+$/, '') + '/agenda.html?agenda=' + c; };
+// links oficiais por recrutador (página /agende-<nome> tem a foto e o título para o WhatsApp); se o código mudar, cai no link antigo automaticamente
+const AG_LINKS_ = {'3b513a6a01764a': 'aleff', '426a61983ea646': 'gustavo', '02f06c5f8ead42': 'juliana', '22eefea0e93f46': 'guilherme'};
+const AG_SITE_ = 'https://rh.rcentersupermercado.com.br';
+const agendaUrl_ = c => { if (AG_LINKS_[c]) return AG_SITE_ + '/agende-' + AG_LINKS_[c]; const base = siteBase_(); return base.replace(/\/+$/, '').replace(/\/index\.html$/, '') + '/agenda.html?agenda=' + c; };
 const agendaNovos = () => ((S.agenda && S.agenda.dias) || []).reduce((n, d) => n + Object.values(d.s || {}).filter(o => o && o.visto === false && o.st === 'marcado').length, 0);
 function compartilharAgenda_(c) {
   const txt = `Olá! Para agendar a sua entrevista online com o RH do ${cfgv('empresa', CFG.EMPRESA || 'Grupo R Center')}, escolha o melhor horário e preencha a sua ficha pelo link abaixo (leva poucos minutos; tenha o seu CPF em mãos).\n\nA entrevista dura cerca de ${agPasso_(new Date().toLocaleDateString('sv-SE'))} minutos e será pelo Google Meet. O convite com o link será enviado para o seu e-mail.\n\n${agendaUrl_(c)}`;
@@ -2318,7 +2337,7 @@ function openAgendaLinkOutro(o) {
 
 /* ---------------- RH: resultados dos testes ---------------- */
 const podeTestes = () => !!(S.user && (isAdmin() || S.user.podeTestes));
-const testeUrl_ = c => { const base = cfgv('siteUrl', '') || (location.origin + location.pathname); return base.replace(/\/+$/, '') + '/teste.html?teste=' + c; };
+const testeUrl_ = c => { const base = siteBase_(); return base.replace(/\/+$/, '') + '/teste.html?teste=' + c; };
 const testesCache_ = () => { if (!S.testes) S.testes = ls.get('grc_testes', null); return S.testes; };
 const testesSet_ = j => { const c = S.testes || {}; S.testes = { testes: j.testes || c.testes || [], links: j.links || c.links || [], recrutadores: j.recrutadores || c.recrutadores || [] }; ls.set('grc_testes', S.testes); };
 const testesNovos = () => ((testesCache_() || {}).testes || []).filter(x => !x.visto).length;
@@ -2691,7 +2710,7 @@ function openTesteLinks(done) {
   });
 }
 // administrador: gera e gerencia os links de convite
-function conviteUrl_(c) { const base = cfgv('siteUrl', '') || (location.origin + location.pathname); return base.replace(/\/+$/, '') + '/?convite=' + c; }
+function conviteUrl_(c) { const base = siteBase_(); return base.replace(/\/+$/, '') + '/?convite=' + c; }
 function compartilharConvite_(c, lojaNome, setores) {
   const url = conviteUrl_(c), txt = `Olá! Segue o link para você criar seu acesso ao Quadro de Lojas (${lojaNome}${setores && setores.length ? ' · ' + setores.join(', ') : ''}): ${url}`;
   if (navigator.share) { navigator.share({ title: 'Acesso ao Quadro de Lojas', text: txt }).catch(() => {}); return; }
@@ -4794,7 +4813,7 @@ function escPDF(gr, res, l, sec, ano, mes) {
  * RH: cadastro, histórico por dia, resumo do mês, link e acesso. Tudo no banco (Firebase), sem planilha.
  * ===================================================================== */
 const podeAlmoco = () => !!(S.user && (isAdmin() || isDP() || S.user.podeAlmoco));
-const almUrl_ = t => (cfgv('siteUrl', '') || (location.origin + location.pathname)).replace(/index\.html$/, '').replace(/\/+$/, '') + '/?almoco=' + t;
+const almUrl_ = t => (siteBase_()).replace(/index\.html$/, '').replace(/\/+$/, '') + '/?almoco=' + t;
 const almFinUrl_ = t => almUrl_('x').replace(/\?almoco=x$/, '?almfin=' + t);
 const almExt_ = iso => { const d = parseISO(iso); return d ? d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase()) : ''; };
 const almOrd_ = L => L.slice().sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));

@@ -1922,9 +1922,10 @@ async function pgAgenda() {
     v.innerHTML = `
     <div class="toolbar">
       <button class="btn icon" id="arAnt" title="Semana anterior">${ic('chevl')}</button>
-      <b class="ar-sem">${agDdMm_(ini)} a ${agDdMm_(agSomaF_(ini, A.sab ? 5 : 4))}</b>
+      <b class="ar-sem" id="arSemL" title="Escolher outra data no calendário" style="cursor:pointer">${agDdMm_(ini)} a ${agDdMm_(agSomaF_(ini, A.sab ? 5 : 4))}</b>
       <button class="btn icon" id="arProx" title="Próxima semana" style="transform:scaleX(-1)">${ic('chevl')}</button>
       <button class="btn" id="arHoje">Hoje</button>
+      <span style="position:relative;display:inline-flex"><button class="btn" id="arCalB" title="Abrir o calendário e ir para qualquer data">${ic('calendar')} Calendário</button><input type="date" id="arCal" value="${h(f.dia)}" min="${agSomaF_(hojeL, -60)}" tabindex="-1" aria-hidden="true" style="position:absolute;left:0;bottom:0;width:100%;height:0;opacity:0;pointer-events:none;border:0;padding:0"></span>
       <button class="btn icon ghost" id="arRef" title="Atualizar">${ic('refresh')}</button>
       <button class="btn" id="arRel" title="Relatório: marcadas, realizadas, faltas, canceladas · PDF e Excel">${ic('trend')} Relatório</button>
       <span class="spacer"></span>
@@ -1946,6 +1947,9 @@ async function pgAgenda() {
     $('#arAnt').onclick = () => ir(agSomaF_(agSegunda_(f.dia), -7));
     $('#arProx').onclick = () => ir(agSomaF_(agSegunda_(f.dia), 7));
     $('#arHoje').onclick = () => ir(new Date().toLocaleDateString('sv-SE'));
+    const cal = $('#arCal'), abreCal = () => { cal.value = f.dia; try { cal.showPicker(); } catch (e) { cal.style.pointerEvents = 'auto'; cal.focus(); cal.click(); } };
+    $('#arCalB').onclick = abreCal; $('#arSemL').onclick = abreCal;
+    cal.onchange = () => { const d = cal.value; if (!d) return; if (d < agSomaF_(hojeL, -60)) return toast('A agenda mostra até 60 dias para trás.', true); ir(d); };
     $('#arRef').onclick = e => run(e.currentTarget, () => buscar());
     $('#arRel').onclick = () => openAgendaRelatorio();
     $$('.ar-day').forEach(b => b.onclick = () => ir(b.dataset.d));

@@ -1962,3 +1962,14 @@ body:has(.app)::after{content:"";position:fixed;inset:-10%;pointer-events:none;z
 .lm-i{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--border);border-radius:12px}
 .lm-i>div{flex:1;min-width:0}.lm-i b{display:block;font-size:13.5px}.lm-i small{color:var(--muted);font-size:11.5px}
 .lm-i .btn.ok{border-color:var(--ok);color:var(--ok)}
+/* atalhos do menu dentro da página */
+.subtabs-grp{display:flex;align-items:center;gap:10px;margin-bottom:10px;min-width:0}
+.subtabs-lbl{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);flex:none}
+.subtabs-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px;min-width:0}
+.subtabs-row a{flex:none;display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:99px;border:1px solid var(--border2);background:var(--surface);color:var(--muted);font-size:12.8px;font-weight:650;text-decoration:none;white-space:nowrap;transition:.15s}
+.subtabs-row a:hover{color:var(--text);border-color:var(--accent)}
+.subtabs-row a.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.subtabs-row a .cnt{font-size:10.5px;padding:1px 6px;border-radius:99px;background:var(--surface2);color:var(--muted)}
+.subtabs-row a .cnt.hot{background:#ff5a14;color:#fff}
+.subtabs-row a.on .cnt{background:rgba(255,255,255,.25);color:#fff}
+@media(max-width:760px){.subtabs-lbl{display:none}}

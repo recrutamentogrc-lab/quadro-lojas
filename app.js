@@ -5926,9 +5926,19 @@ function dpForm(aba, r) {
 /* sub-abas de páginas agrupadas (Agenda | Fichas de candidatos) */
 function subTabs_(page) {
   const el = $('#subTabs'); if (!el) return;
+  // 1) atalhos do menu: as outras páginas do mesmo menu de cima, a um clique
+  let grupo = '';
+  const at = $('#sbNav .nav.active'), g = at && at.closest('.sb-grp');
+  const itens = g ? $$('.nav', g).filter(x => !/^(navAdm|navNovaLoja)$/.test(x.id)) : [];
+  if (g && g.previousElementSibling) grupo = g.previousElementSibling.dataset.g || '';
+  const G = itens.length > 1 ? `<div class="subtabs-grp"><span class="subtabs-lbl">${h(grupo)}</span><div class="subtabs-row">${itens.map((x, i) => { const lbl = ($('.lbl', x) || {}).textContent || x.title || ''; const cnt = $('.cnt', x); return `<a href="${x.getAttribute('href') || '#'}" data-sti="${i}" class="${x.classList.contains('active') ? 'on' : ''}"><span>${h(lbl)}</span>${cnt && cnt.textContent ? `<span class="cnt ${cnt.classList.contains('hot') ? 'hot' : ''}">${h(cnt.textContent)}</span>` : ''}</a>`; }).join('')}</div></div>` : '';
+  // 2) sub-abas da página (Agenda | Fichas de candidatos)
   const T = (page === 'agenda' || page === 'fichas') && podeAgenda() && podeFichas() ? [['agenda', '/agenda', 'calendar', 'Agenda', agendaNovos()], ['fichas', '/fichas', 'file', 'Fichas de candidatos', fichasNovas()]] : null;
-  el.classList.toggle('hidden', !T);
-  el.innerHTML = T ? `<div class="seg subtabs-in">${T.map(([k, href, i, t, n]) => `<a href="#${href}" class="${k === page ? 'on' : ''}">${ic(i)}<span>${t}</span>${n ? `<span class="cnt hot">${n}</span>` : ''}</a>`).join('')}</div>` : '';
+  const P = T ? `<div class="seg subtabs-in">${T.map(([k, href, i, t, n]) => `<a href="#${href}" class="${k === page ? 'on' : ''}">${ic(i)}<span>${t}</span>${n ? `<span class="cnt hot">${n}</span>` : ''}</a>`).join('')}</div>` : '';
+  el.classList.toggle('hidden', !G && !P);
+  el.innerHTML = G + P;
+  // itens que não são páginas (abrem uma janela): repassa o clique ao item original do menu
+  $$('[data-sti]', el).forEach(a => { const orig = itens[+a.dataset.sti]; if (orig && !orig.dataset.nav) a.onclick = e => { e.preventDefault(); orig.click(); }; });
 }
 /* ---------------- router ---------------- */
 function route(keep) {

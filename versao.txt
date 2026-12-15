@@ -1,1 +1,1 @@
-versao: agenda com lembrete para o candidato (2026-12-15)
+versao: atalhos do menu dentro de cada pagina (2026-12-15)

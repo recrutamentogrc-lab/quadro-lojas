@@ -1973,3 +1973,27 @@ body:has(.app)::after{content:"";position:fixed;inset:-10%;pointer-events:none;z
 .subtabs-row a .cnt.hot{background:#ff5a14;color:#fff}
 .subtabs-row a.on .cnt{background:rgba(255,255,255,.25);color:#fff}
 @media(max-width:760px){.subtabs-lbl{display:none}}
+/* ciclos de admissão */
+.cic-faixa{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;border-radius:12px;background:var(--acc-bg);color:var(--text);text-decoration:none;font-size:12.8px;border:1px solid color-mix(in srgb,var(--accent) 25%,transparent)}
+.cic-faixa svg{width:16px;height:16px;color:var(--accent);flex:none}
+.cic-top{display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:16px 20px}
+.cic-top>div:first-child{flex:1;min-width:220px}.cic-top small{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.cic-top b{display:block;font-size:22px}.cic-top span{color:var(--muted);font-size:13px}
+.cic-kpi{text-align:center;min-width:110px}.cic-kpi b{font-size:28px;color:var(--accent)}.cic-kpi span{font-size:11.5px}
+.cic-ciclos{display:flex;gap:6px;overflow-x:auto;padding:14px 0 6px;scrollbar-width:thin}
+.cic-ciclos .chip{flex:none}.cic-ciclos .chip.pass:not(.on){opacity:.55}
+.cic-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:8px}
+@media(max-width:1000px){.cic-grid{grid-template-columns:1fr}}
+.cic-tl{display:flex;flex-direction:column;gap:4px}
+.cic-e{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;border:1px solid transparent}
+.cic-e.hoje{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 40%,transparent)}
+.cic-e.ok{opacity:.6}
+.cic-d{width:46px;text-align:center;flex:none}.cic-d b{display:block;font-size:15px}.cic-d small{font-size:11px;color:var(--muted);text-transform:capitalize}
+.cic-i{width:34px;height:34px;border-radius:10px;background:var(--acc-bg);color:var(--accent);display:grid;place-items:center;flex:none}.cic-i svg{width:17px;height:17px}
+.cic-t{flex:1;min-width:0}.cic-t b{display:block;font-size:13.5px}.cic-t span{font-size:12px;color:var(--muted)}
+.cic-donos{display:flex;flex-direction:column;gap:6px}
+.cic-dono{display:flex;align-items:center;gap:8px}.cic-dono .loja-pill{min-width:150px}.cic-dono small{color:var(--muted);font-size:11.5px;min-width:60px}
+.cic-dono select{flex:1;padding:6px 10px}
+.cic-pd{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}.cic-pd:last-child{border:0}
+.cic-pd>div{flex:1}.cic-pd b{display:block}.cic-pd small{color:var(--muted);font-size:11.5px}
+.cic-fb{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}.cic-fb span{flex:1}.cic-fb:last-child{border:0}

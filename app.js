@@ -5999,7 +5999,7 @@ function subTabs_(page) {
   // 2) sub-abas da página (Agenda | Fichas de candidatos)
   const T = (page === 'agenda' || page === 'fichas') && podeAgenda() && podeFichas() ? [['agenda', '/agenda', 'calendar', 'Agenda', agendaNovos()], ['fichas', '/fichas', 'file', 'Fichas de candidatos', fichasNovas()]] : null;
   const P = T ? `<div class="seg subtabs-in">${T.map(([k, href, i, t, n]) => `<a href="#${href}" class="${k === page ? 'on' : ''}">${ic(i)}<span>${t}</span>${n ? `<span class="cnt hot">${n}</span>` : ''}</a>`).join('')}</div>` : '';
-  const F = grupo && /recrut/i.test(grupo) ? cicFaixaHTML() : '';
+  const F = grupo && /recrut/i.test(grupo) && page !== 'ciclos' ? cicFaixaHTML() : '';
   el.classList.toggle('hidden', !G && !P && !F);
   el.innerHTML = G + F + P;
   // itens que não são páginas (abrem uma janela): repassa o clique ao item original do menu
@@ -7974,11 +7974,24 @@ function pgCiclos() {
     <div id="cicB"></div>`;
     const B = $('#cicB');
     if (f.tab === 'rot') {
-      B.innerHTML = `<div class="cic-et">${CIC_ETAPAS.map(e => { const d = cicSoma_(adm, e.o), it = CIC_CHK[e.k] || [], fe = it.filter((_, i) => C[e.k + '.' + i]).length, st = it.length && fe === it.length ? 'ok' : d === hoje ? 'hoje' : d < hoje ? 'atr' : ''; return `<div class="cic-ec ${st} ${aberta === e.k ? 'open' : ''}" data-e="${e.k}">
-        <button class="cic-eh"><span class="cic-d"><b>${cicBR_(d).slice(0, 5)}</b><small>${cicSem_(d)}</small></span><span class="cic-i">${st === 'ok' ? ic('check') : ic(e.ic)}</span><span class="cic-t"><b>${h(e.t)}</b><small>${h(e.d)}</small></span>${CIC_FER[d] ? `<span class="badge b-bad">Feriado</span>` : ''}${d === hoje ? '<span class="badge b-warn">Hoje</span>' : ''}<span class="cic-n">${fe}/${it.length}</span></button>
-        <div class="cic-eb">${it.map((t, i) => { const k = e.k + '.' + i, q = C[k]; return `<label class="cic-ck ${q ? 'on' : ''}"><input type="checkbox" data-k="${k}" ${q ? 'checked' : ''} ${ed ? '' : 'disabled'}><span>${h(t)}</span>${q ? `<small>${h(q)}</small>` : ''}</label>`; }).join('')}${CIC_FER[d] ? `<div class="cic-fer">⚠️ ${cicBR_(d)} é feriado (${h(CIC_FER[d])}). Antecipe ou adie esta etapa.</div>` : ''}</div></div>`; }).join('')}</div>
+      // visual: estrada das fases + um cartão por dia do ciclo; o dia escolhido mostra o checklist grande embaixo
+      const FASE = { prep: ['Atração e triagem', '#3b82f6'], on: ['Entrevista online', '#8b5cf6'], pres: ['Liderança e filtros', '#f97316'], fech: ['Fechamento', '#16a34a'], adm: ['Admissão', '#eab308'] };
+      const EXT = { ini: ['🚀', 'Início', 'prep'], tri: ['🔎', 'Triagem', 'prep'], tri2: ['📨', 'Convites', 'prep'], on1: ['💻', 'Online', 'on'], on2: ['💻', 'Online', 'on'], lid: ['🤝', 'Liderança', 'pres'], esc: ['🛡️', 'Escavador + Sub', 'pres'], fb: ['💬', 'Feedbacks', 'fech'], aso: ['🩺', 'ASO e docs', 'fech'], adm: ['🎉', 'Admissão', 'adm'] };
+      const est = e => { const d = cicSoma_(adm, e.o), it = CIC_CHK[e.k] || [], fe = it.filter((_, i) => C[e.k + '.' + i]).length; return { d, it, fe, ok: it.length && fe === it.length, hoje: d === hoje, atr: d < hoje && fe < it.length, fer: CIC_FER[d] }; };
+      if (!CIC_ETAPAS.some(e => e.k === aberta)) aberta = (CIC_ETAPAS.find(e => cicSoma_(adm, e.o) === hoje) || CIC_ETAPAS.find(e => !est(e).ok) || CIC_ETAPAS[0]).k;
+      const fases = Object.keys(FASE).map(k => [k, CIC_ETAPAS.filter(e => EXT[e.k][2] === k)]);
+      const E = CIC_ETAPAS.find(e => e.k === aberta), X = est(E), fx = FASE[EXT[E.k][2]];
+      B.innerHTML = `
+        <div class="cv-road">${fases.map(([k, L2]) => { const tot = L2.reduce((n, e) => n + (CIC_CHK[e.k] || []).length, 0), fe = L2.reduce((n, e) => n + est(e).fe, 0); return `<div class="cv-fase" style="--fc:${FASE[k][1]};flex:${L2.length}"><b>${FASE[k][0]}</b><span>${fe}/${tot}</span><i style="width:${tot ? fe / tot * 100 : 0}%"></i></div>`; }).join('')}</div>
+        <div class="cv-dias">${CIC_ETAPAS.map(e => { const y = est(e), x = EXT[e.k], c = FASE[x[2]][1]; return `<button class="cv-dia ${aberta === e.k ? 'sel' : ''} ${y.ok ? 'ok' : ''} ${y.hoje ? 'hoje' : ''} ${y.atr ? 'atr' : ''} ${y.fer ? 'fer' : ''}" data-e="${e.k}" style="--fc:${c}"><span class="cv-sem">${cicSem_(y.d)}</span><b class="cv-num">${cicBR_(y.d).slice(0, 5)}</b><span class="cv-emo">${y.ok ? '✅' : x[0]}</span><span class="cv-tit">${h(x[1])}</span><span class="cv-dots">${y.it.map((_, i) => `<i class="${C[e.k + '.' + i] ? 'on' : ''}"></i>`).join('')}</span>${y.hoje ? '<em class="cv-tag">HOJE</em>' : y.fer ? '<em class="cv-tag fer">FERIADO</em>' : y.atr ? '<em class="cv-tag atr">ATRASADO</em>' : ''}</button>`; }).join('')}</div>
+        <div class="cv-det card" style="--fc:${fx[1]}">
+          <div class="cv-det-h"><span class="cv-det-e">${EXT[E.k][0]}</span><div><small>${h(fx[0])} · ${h(new Date(X.d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }))}</small><b>${h(E.t)}</b><span>${h(E.d)}</span></div><div class="cv-ring" style="--p:${X.it.length ? X.fe / X.it.length * 100 : 0}"><b>${X.fe}/${X.it.length}</b></div></div>
+          ${X.fer ? `<div class="cic-fer">⚠️ ${cicBR_(X.d)} é feriado (${h(X.fer)}). Antecipe ou adie esta etapa.</div>` : ''}
+          <div class="cv-chk">${X.it.map((t, i) => { const k = E.k + '.' + i, q = C[k]; return `<label class="cv-ck ${q ? 'on' : ''}"><input type="checkbox" data-k="${k}" ${q ? 'checked' : ''} ${ed ? '' : 'disabled'}><span class="cv-box">${q ? '✓' : ''}</span><span class="cv-txt">${h(t)}${q ? `<small>${h(q)}</small>` : ''}</span></label>`; }).join('')}</div>
+        </div>
         <div class="card mt"><div class="card-h"><h3>${ic('edit')} Anotações do ciclo</h3></div><textarea class="input" id="cicNota" rows="3" ${ed ? '' : 'readonly'} placeholder="Ex.: vagas prioritárias, datas combinadas com a liderança, ajustes...">${h((D.ciclos.notas || {})[adm] || '')}</textarea>${ed ? `<div style="text-align:right;margin-top:8px"><button class="btn sm" id="cicNotaOk">Salvar anotação</button></div>` : ''}</div>`;
-      $$('.cic-eh', B).forEach(b => b.onclick = () => { const k = b.parentElement.dataset.e; aberta = aberta === k ? '-' : k; $$('.cic-ec', B).forEach(x => x.classList.toggle('open', x.dataset.e === aberta)); });
+      $$('.cv-dia', B).forEach(b => b.onclick = () => { aberta = b.dataset.e; draw(); });
+      const sel = $('.cv-dia.sel', B); if (sel) sel.scrollIntoView({ inline: 'center', block: 'nearest' });
       $$('[data-k]', B).forEach(cb => cb.onchange = () => {
         const k = cb.dataset.k, on = cb.checked, M = (CIC.ciclos.checks = CIC.ciclos.checks || {}), m = (M[adm] = M[adm] || {}), antes = m[k];
         if (on) m[k] = (S.user.nome || '').split(' - ')[0] + ' · agora'; else delete m[k];

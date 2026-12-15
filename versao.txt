@@ -1,1 +1,1 @@
-versao: ciclos so para quem tiver acesso; permissoes por modulo em Admin (2026-12-15)
+versao: permissoes abrem na hora (2026-12-15)

@@ -9619,20 +9619,24 @@ async function admPerm(body) {
   body.innerHTML = `<div class="card"><div class="card-h"><h3>${ic('key')} Permissões por módulo</h3></div><p class="muted" style="margin:0 0 12px;font-size:12.5px">Marque quem pode usar cada módulo. A alteração é salva na hora e vale no próximo acesso da pessoa (ou ao atualizar a página). A Escala 5x2 e a Mobilidade têm a liberação por loja dentro da própria tela.</p><div id="pmB"><div class="sk" style="height:260px"></div></div></div>`;
   let users = usersCache_() || [];
   try { if (!users.length) users = await usersBuscar_(); } catch (e) {}
-  const ids = {}, falhou = {};
-  await Promise.all(PERM_MODS.map(([k, , g]) => api(g, {}, { silent: true }).then(j => { ids[k] = (j.ids || []).map(String); }).catch(() => { falhou[k] = 1; ids[k] = []; })));
+  // abre na hora com a última leitura guardada e atualiza em seguida
+  const cache = ls.get('grc_perm', null);
+  const ids = cache ? Object.assign({}, cache) : {}, falhou = {};
   const U = users.filter(u => u.ativo !== false).sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
-  const M = PERM_MODS.filter(([k]) => !falhou[k]);
+  let M = PERM_MODS;
+  const buscar = () => Promise.all(PERM_MODS.map(([k, , g]) => api(g, {}, { silent: true }).then(j => { ids[k] = (j.ids || []).map(String); delete falhou[k]; }).catch(() => { falhou[k] = 1; ids[k] = ids[k] || []; }))).then(() => { ls.set('grc_perm', ids); M = PERM_MODS.filter(([k]) => !falhou[k] || (cache && cache[k])); if ($('#pmB')) draw(); });
   const draw = () => {
+    PERM_MODS.forEach(([k]) => { ids[k] = ids[k] || []; });
     $('#pmB').innerHTML = `<div class="tbl-wrap"><table class="tbl pm-tbl"><thead><tr><th>Usuário</th>${M.map(([k, t, , , d]) => `<th title="${h(d)}">${h(t)}</th>`).join('')}</tr></thead><tbody>${U.map(u => `<tr><td><div class="cell-person">${avatar(u.nome, u.foto, 'sm')}<div><b>${h(u.nome)}</b><div class="muted" style="font-size:11px">${h(PERFIS[u.perfil] || u.perfil)}</div></div></div></td>${M.map(([k]) => `<td class="pm-c"><label class="pm-sw"><input type="checkbox" data-m="${k}" data-u="${h(u.id)}" ${ids[k].includes(String(u.id)) ? 'checked' : ''}><span></span></label></td>`).join('')}</tr>`).join('')}</tbody></table></div>${Object.keys(falhou).length ? `<p class="faint" style="font-size:12px;margin-top:8px">Não foi possível carregar: ${PERM_MODS.filter(([k]) => falhou[k]).map(x => x[1]).join(', ')}.</p>` : ''}`;
     $$('#pmB [data-m]').forEach(cb => cb.onchange = async () => {
       const k = cb.dataset.m, id = cb.dataset.u, mod = PERM_MODS.find(x => x[0] === k), antes = ids[k].slice();
       ids[k] = cb.checked ? uniq([...ids[k], id]) : ids[k].filter(x => x !== id);
-      try { await api(mod[3], { ids: ids[k] }, { silent: true }); toast(`${mod[1]}: ${cb.checked ? 'liberado para' : 'retirado de'} ${(U.find(u => String(u.id) === id) || {}).nome || 'usuário'}`); usersBuscar_().catch(() => {}); }
+      try { await api(mod[3], { ids: ids[k] }, { silent: true }); ls.set('grc_perm', ids); toast(`${mod[1]}: ${cb.checked ? 'liberado para' : 'retirado de'} ${(U.find(u => String(u.id) === id) || {}).nome || 'usuário'}`); usersBuscar_().catch(() => {}); }
       catch (e) { ids[k] = antes; cb.checked = !cb.checked; toast('Não foi possível salvar: ' + e.message, true); }
     });
   };
-  draw();
+  if (cache) draw();
+  buscar();
 }
 async function pgAdmin() {
   setTitle('Acessos e configurações', 'Usuários, perfis, identidade visual, aprovações e notificações');

@@ -1957,3 +1957,8 @@ body:has(.app)::after{content:"";position:fixed;inset:-10%;pointer-events:none;z
 @keyframes chatEntra{from{opacity:0;transform:translateX(40px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes chatTreme{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @media(max-width:700px){.chat-side{width:120px}.chat-fab{bottom:84px}.chat-box{bottom:150px}}
+/* agenda: lembretes */
+.lm-l{display:flex;flex-direction:column;gap:6px}
+.lm-i{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--border);border-radius:12px}
+.lm-i>div{flex:1;min-width:0}.lm-i b{display:block;font-size:13.5px}.lm-i small{color:var(--muted);font-size:11.5px}
+.lm-i .btn.ok{border-color:var(--ok);color:var(--ok)}

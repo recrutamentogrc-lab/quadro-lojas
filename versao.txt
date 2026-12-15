@@ -1,1 +1,1 @@
-versao: vagas em cards, filtros multiplos em todas as telas, chat do RH (2026-12-15)
+versao: agenda com lembrete para o candidato (2026-12-15)

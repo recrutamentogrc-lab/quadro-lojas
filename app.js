@@ -1940,6 +1940,7 @@ async function pgAgenda() {
     <div class="card ar-diac">
       <div class="ar-dh"><div><b>${h(agExt_(D.dia).replace(/^./, c => c.toUpperCase()))}</b><small>${D.feriado && !D.ferAberto ? 'Feriado: ' + h(D.feriado) + ' · o link não oferece este dia' : D.feriado && D.fechado ? 'Feriado (' + h(D.feriado) + ') aberto, mas o dia está fechado' : D.fechado ? 'Dia fechado: o link não oferece horários neste dia' : (D.feriado ? '🎉 ' + h(D.feriado) + ' (aberto) · ' : '') + qtd(D) + ' entrevista(s) · ' + HD.filter(hh => !D.s[hh] || D.s[hh].st === 'cancelado').length + ' horário(s) livre(s)'}</small></div>
         ${D.feriado && D.dia >= hoje && (meu || isAdmin()) ? `<button class="btn sm ${D.ferAberto ? '' : 'primary'}" id="arFer" title="${D.ferAberto ? 'Volta a fechar o feriado no link do candidato' : 'Libera os horários deste feriado no link do candidato'}">${D.ferAberto ? '🔒 Fechar o feriado' : ic('check') + ' Abrir este feriado'}</button>` : ''}
+        ${D.dia >= hoje && Object.values(D.s || {}).some(o => o && o.st === 'marcado') ? `<button class="btn sm" id="arLem" title="Mensagens de lembrete com horário e link do Meet para os candidatos deste dia">🔔 Lembretes (${Object.values(D.s || {}).filter(o => o && o.st === 'marcado').length})</button>` : ''}
         ${(!D.feriado || D.ferAberto) && agDt_(D.dia).getDay() !== 0 && (agDt_(D.dia).getDay() !== 6 || A.sab) ? `<button class="btn sm" id="arFech">${D.fechado ? ic('check') + ' Abrir o dia' : '🔒 Fechar o dia'}</button>` : ''}</div>
       <div class="ar-cols"><div>${turnoH('m')}${HD.filter(x => x < '12:00').map(slot).join('')}</div><div>${turnoH('t')}${HD.filter(x => x >= '13:00').map(slot).join('')}</div></div>
     </div>
@@ -1955,6 +1956,7 @@ async function pgAgenda() {
     cal.onchange = () => { const d = cal.value; if (!d) return; if (d < agSomaF_(hojeL, -60)) return toast('A agenda mostra até 60 dias para trás.', true); ir(d); };
     $('#arRef').onclick = e => run(e.currentTarget, () => buscar());
     $('#arRel').onclick = () => openAgendaRelatorio();
+    if ($('#arLem')) $('#arLem').onclick = () => openAgendaLembrete(A.rec, D.dia, Object.keys(D.s || {}).sort());
     agBuscaBind_(A, ir);
     $$('.ar-day').forEach(b => b.onclick = () => ir(b.dataset.d));
     if ($('#arLink')) $('#arLink').onclick = () => openAgendaLink();
@@ -2157,6 +2159,34 @@ function agMsgConfirma_(rec, o, dia, hh) {
   const prim = s => String(s || '').split(' ')[0].toLowerCase().replace(/^./, c => c.toUpperCase());
   return `Olá, ${prim(o.nome)}! Aqui é ${recNome}, do RH do Grupo R Center.\n\nSua entrevista online está *confirmada* para ${agExt_(dia)}, às ${hh} (duração de cerca de ${agPasso_(dia)} minutos).\n\n🎥 Link da videochamada (Google Meet):\n${o.meet || '(gerando o link...)'}\n\nRecomendamos entrar alguns minutos antes, em um lugar tranquilo e com boa conexão.${o.email ? ' O convite também foi enviado para o seu e-mail.' : ''}\n\nAté breve!`;
 }
+// lembrete no dia da entrevista: mensagem pronta (já copiada) com o horário e o link do Meet
+function agMsgLembrete_(rec, o, dia, hh) {
+  const recNome = (((S.agenda.recs || []).find(r => r.rec === rec) || S.agenda.meu || {}).nome || (S.user || {}).nome || '').split(' - ')[0];
+  const prim = s => String(s || '').split(' ')[0].toLowerCase().replace(/^./, c => c.toUpperCase());
+  const hoje = new Date().toLocaleDateString('sv-SE'), quando = dia === hoje ? '*hoje*' : dia === agSomaF_(hoje, 1) ? '*amanhã*' : '*' + agExt_(dia) + '*';
+  return `Olá, ${prim(o.nome)}! Tudo bem? Aqui é ${recNome}, do RH do Grupo R Center.\n\nPassando para lembrar da sua entrevista online ${quando}, às *${hh}*.\n\n🎥 Link da videochamada (Google Meet):\n${o.meet || '(link será enviado em seguida)'}\n\nRecomendamos entrar alguns minutos antes, em um lugar tranquilo e com boa conexão. Se tiver algum imprevisto, é só avisar por aqui.\n\nAté logo!`;
+}
+function openAgendaLembrete(rec, dia, hrs) {
+  const D = (S.agenda.dias || []).find(x => x.dia === dia); if (!D) return;
+  const L = hrs.map(hh => ({ hh, o: D.s[hh] })).filter(x => x.o && x.o.st === 'marcado');
+  if (!L.length) return toast('Nenhuma entrevista marcada para lembrar.', true);
+  const msg = x => agMsgLembrete_(rec, x.o, dia, x.hh);
+  if (L.length === 1) copiar_(msg(L[0]), 'Lembrete copiado. É só colar no WhatsApp do candidato.');
+  modal({
+    title: L.length === 1 ? 'Lembrete · ' + L[0].o.nome : `Lembretes · ${L.length} entrevista(s)`, icon: 'bell', wide: L.length > 1,
+    body: L.length === 1 ? `<p class="muted" style="margin-top:0">${L[0].o.meet ? 'A mensagem já foi copiada.' : '⚠️ Esta entrevista ainda não tem link do Meet.'} Se quiser, ajuste o texto antes de mandar.</p><textarea class="input" id="lmT0" rows="12">${h(msg(L[0]))}</textarea>`
+      : `<p class="muted" style="margin-top:0">Copie a mensagem de cada candidato ou mande direto no WhatsApp.</p><div class="lm-l">${L.map((x, i) => `<div class="lm-i"><div><b>${h(x.hh)} · ${h(x.o.nome)}</b><small>${x.o.tel ? h(telFmt(x.o.tel)) : 'sem WhatsApp'}${x.o.meet ? '' : ' · ⚠️ sem link do Meet'}</small></div><button class="btn sm" data-cp="${i}">${ic('copy')} Copiar</button>${x.o.tel ? `<button class="btn sm primary" data-wa="${i}">${ic('share')} WhatsApp</button>` : ''}</div>`).join('')}</div>`,
+    foot: L.length === 1 ? `<button class="btn" data-close>Fechar</button><button class="btn" id="lmCp">${ic('copy')} Copiar de novo</button>${L[0].o.tel ? `<button class="btn primary" id="lmWa">${ic('share')} Mandar no WhatsApp</button>` : ''}` : `<button class="btn" data-close>Fechar</button>`,
+    onMount: m => {
+      const txt = i => L.length === 1 ? $('#lmT0', m.el).value : msg(L[i]);
+      const wa = i => window.open('https://wa.me/55' + String(L[i].o.tel).replace(/\D/g, '') + '?text=' + encodeURIComponent(txt(i)), '_blank');
+      if ($('#lmCp', m.el)) $('#lmCp', m.el).onclick = () => copiar_(txt(0), 'Lembrete copiado');
+      if ($('#lmWa', m.el)) $('#lmWa', m.el).onclick = () => wa(0);
+      $$('[data-cp]', m.el).forEach(b => b.onclick = () => { copiar_(txt(+b.dataset.cp), 'Lembrete de ' + L[+b.dataset.cp].o.nome.split(' ')[0] + ' copiado'); b.classList.add('ok'); });
+      $$('[data-wa]', m.el).forEach(b => b.onclick = () => wa(+b.dataset.wa));
+    }
+  });
+}
 function openAgendaConfirma(rec, dia, hh, esperar) {
   const pega = () => { const D = (S.agenda.dias || []).find(x => x.dia === dia); return D && D.s[hh]; };
   modal({
@@ -2246,7 +2276,7 @@ function openAgendaItem(rec, D, hh, done) {
       <div class="faint" style="font-size:12px">${o.origem === 'candidato' ? 'Escolhido pelo candidato no link' : 'Marcado pelo RH'} · ${dtHr_(o.em)}${o.alt ? ' · última alteração: ' + h(o.alt) : ''}</div></div>
       <div class="field" style="margin-top:12px"><label>Situação</label><div class="ar-sts">${['marcado', 'realizada', 'faltou'].map(s => `<button class="btn sm ${o.st === s ? 'primary' : ''}" data-st="${s}">${AG_ST_[s][0]}</button>`).join('')}</div></div>
       <div class="field"><label>Observações da entrevista</label><textarea class="input" id="aiObs" rows="3" placeholder="Anotações sobre o candidato...">${h(o.obs || '')}</textarea></div>`,
-    foot: `<button class="btn ghost" id="aiCan" style="margin-right:auto;color:var(--bad)">${ic('x')} Cancelar e liberar horário</button><button class="btn" id="aiMsg">${ic('share')} Mensagem</button><button class="btn" id="aiMv">${ic('swap')} Remarcar</button><button class="btn" id="aiCp">${ic('copy')} Copiar dados</button><button class="btn primary" id="aiOk">Salvar</button>`,
+    foot: `<button class="btn ghost" id="aiCan" style="margin-right:auto;color:var(--bad)">${ic('x')} Cancelar e liberar horário</button>${o.st === 'marcado' ? `<button class="btn" id="aiLem" title="Copiar a mensagem de lembrete com o horário e o link do Meet">🔔 Lembrete</button>` : ''}<button class="btn" id="aiMsg">${ic('share')} Mensagem</button><button class="btn" id="aiMv">${ic('swap')} Remarcar</button><button class="btn" id="aiCp">${ic('copy')} Copiar dados</button><button class="btn primary" id="aiOk">Salvar</button>`,
     onMount: m => {
       let st = o.st;
       $$('[data-st]', m.el).forEach(b => b.onclick = () => { st = b.dataset.st; $$('[data-st]', m.el).forEach(x => x.classList.toggle('primary', x === b)); });
@@ -2255,6 +2285,7 @@ function openAgendaItem(rec, D, hh, done) {
       $('#aiCp', m.el).onclick = () => copiar_(convite, 'Dados copiados para criar o convite');
       $('#aiMv', m.el).onclick = () => { m.close(); openAgendaMover(rec, D, hh, done); };
       $('#aiMsg', m.el).onclick = () => { m.close(); openAgendaConfirma(rec, D.dia, hh); };
+      if ($('#aiLem', m.el)) $('#aiLem', m.el).onclick = () => { m.close(); openAgendaLembrete(rec, D.dia, [hh]); };
       if ($('#aiCpL', m.el)) $('#aiCpL', m.el).onclick = () => copiar_(o.meet, 'Link do Meet copiado');
       if ($('#aiGer', m.el)) $('#aiGer', m.el).onclick = e => run(e.currentTarget, async () => { const j = await api('agendaMeet', { rec, dia: D.dia, h: hh }); agTroca_(j.dia); m.close(); done(); openAgendaConfirma(rec, D.dia, hh); });
       $('#aiOk', m.el).onclick = () => { const item = { st, obs: $('#aiObs', m.el).value }; m.close(); agSalvar_({ rec, dia: D.dia, h: hh, item }, d => { d.s[hh] = agItem_(d.s[hh], item); }, done); toast('Salvo'); };

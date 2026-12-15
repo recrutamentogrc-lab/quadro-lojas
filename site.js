@@ -61,6 +61,9 @@
   function nomeGrupo(n) {
     const t = n.toLowerCase();
     if (t.includes('vis')) return 'Início';
+    if (t.includes('departamento')) return 'Dep. Pessoal';
+    if (t.includes('cargos')) return 'Cargos';
+    if (t.includes('administra')) return 'Admin';
     return n.charAt(0).toUpperCase() + n.slice(1).toLowerCase().replace('e salários', 'e salários');
   }
 

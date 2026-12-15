@@ -1,1 +1,1 @@
-versao: agenda com busca por candidato; agenda e fichas na mesma aba (2026-12-15)
+versao: menu de cima mais limpo (2026-12-15)

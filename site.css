@@ -95,3 +95,11 @@ html.site-desk .content{padding-top:18px}
 .tn-link.active::after,.tn-dd.active>.tn-link::after{content:"";position:absolute;left:14px;right:14px;bottom:-14px;height:3px;border-radius:3px 3px 0 0;background:#ff7a2f}
 .tn-dd>.tn-link{position:relative}
 .tn-dd.active>.tn-link{box-shadow:none}
+/* menu de cima mais limpo: sem números nos itens principais, só um ponto quando há algo novo */
+.tn-menu{gap:4px}
+.tn-link{padding:0 14px}
+.tn-cnt{font-size:0;width:7px;height:7px;padding:0;border-radius:50%;background:#ff7a2f;display:inline-block;margin-left:-2px}
+.tn-cnt:not(.hot){display:none}
+.tn-btn svg.i{width:13px;height:13px;opacity:.55}
+@media (max-width:1300px){.tn-link{padding:0 11px;font-size:13px}}
+@media (max-width:1140px){.tn-cnt.hot{display:inline-block}.tn-link{padding:0 9px}}

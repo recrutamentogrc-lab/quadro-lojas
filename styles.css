@@ -1997,3 +1997,12 @@ body:has(.app)::after{content:"";position:fixed;inset:-10%;pointer-events:none;z
 .cic-pd{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}.cic-pd:last-child{border:0}
 .cic-pd>div{flex:1}.cic-pd b{display:block}.cic-pd small{color:var(--muted);font-size:11.5px}
 .cic-fb{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}.cic-fb span{flex:1}.cic-fb:last-child{border:0}
+/* permissões por módulo */
+.pm-tbl th{font-size:11.5px;white-space:normal;min-width:86px;text-align:center}.pm-tbl th:first-child{text-align:left}
+.pm-c{text-align:center}
+.pm-sw{position:relative;display:inline-block;width:36px;height:20px;cursor:pointer}
+.pm-sw input{opacity:0;width:0;height:0}
+.pm-sw span{position:absolute;inset:0;border-radius:99px;background:var(--surface3);transition:.2s}
+.pm-sw span::after{content:'';position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.pm-sw input:checked+span{background:var(--ok)}
+.pm-sw input:checked+span::after{transform:translateX(16px)}

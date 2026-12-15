@@ -3655,7 +3655,7 @@ function updateShell() {
     ${navItem('/vagas', ic('briefcase'), 'Vagas', `<span class="cnt hot">${S.tot.vagas}</span><span class="badge-mini"></span>`)}
     ${navItem('/contratacoes', ic('userplus'), 'Contratações', nC ? `<span class="cnt">${nC}</span>` : '')}
     ${podeAgenda() || podeFichas() ? (() => { const n = (podeAgenda() ? agendaNovos() : 0) + (podeFichas() ? fichasNovas() : 0); return `<a class="nav" href="#${podeAgenda() ? '/agenda' : '/fichas'}" data-nav="${podeAgenda() ? '/agenda' : '/fichas'}" data-nav2="${podeAgenda() && podeFichas() ? '/fichas' : ''}" title="Agenda e fichas de candidatos">${ic('calendar')}<span class="lbl">${podeAgenda() && podeFichas() ? 'Agenda e fichas' : podeAgenda() ? 'Agenda' : 'Fichas de candidatos'}</span>${n ? `<span class="cnt hot">${n}</span>` : ''}</a>`; })() : ''}
-    ${isRhTime() ? navItem('/ciclos', ic('calendar'), 'Ciclos de admissão', '<span class="new">2027</span>') : ''}
+    ${podeCiclos() ? navItem('/ciclos', ic('calendar'), 'Ciclos de admissão', '<span class="new">2027</span>') : ''}
     ${podeTestes() ? navItem('/testes', ic('check'), 'Testes', testesNovos() ? `<span class="cnt hot">${testesNovos()}</span>` : '<span class="new">novo</span>') : ''}
     ${temMob() ? navItem('/mobilidade', ic('car'), 'Mobilidade') : ''}
     ${!isAdmin() && S.user.podeConvidar ? `<a class="nav" href="#" id="navConv" title="Links de convite">${ic('link')}<span class="lbl">Links de convite</span></a>` : ''}
@@ -5975,7 +5975,7 @@ function route(keep) {
     else if (page === 'fichas' && podeFichas()) pgFichas();
     else if (page === 'testes' && podeTestes()) pgTestes();
     else if (page === 'agenda' && podeAgenda()) pgAgenda();
-    else if (page === 'ciclos' && isRhTime()) pgCiclos();
+    else if (page === 'ciclos' && podeCiclos()) pgCiclos();
     else if (page === 'aprovacoes' && isAdmin()) pgAprov();
     else if (page === 'cotas' && !isGestor()) pgCotas();
     else if (page === 'real' && !isGestor()) pgReal();
@@ -7841,6 +7841,7 @@ const CIC_FB = [
 // feriados de 2027 (nacionais, Ceará e Fortaleza) para avisar quando uma etapa cair neles
 const CIC_FER = { '2027-01-01': 'Confraternização', '2027-02-08': 'Carnaval', '2027-02-09': 'Carnaval', '2027-03-19': 'São José (CE)', '2027-03-25': 'Data Magna do Ceará', '2027-03-26': 'Sexta-feira Santa', '2027-04-21': 'Tiradentes', '2027-05-01': 'Dia do Trabalho', '2027-05-27': 'Corpus Christi', '2027-08-15': 'N. Sra. da Assunção (Fortaleza)', '2027-09-07': 'Independência', '2027-10-12': 'N. Sra. Aparecida', '2027-11-02': 'Finados', '2027-11-15': 'Proclamação da República', '2027-11-20': 'Consciência Negra', '2027-12-25': 'Natal' };
 let CIC = null;
+const podeCiclos = () => !!(S.user && (S.user.podeCiclos || (DEMO && isAdmin())));
 const cicDados_ = () => { if (!CIC) CIC = ls.get('grc_ciclos', null) || { ciclos: { donos: {}, inicio: '2027-01-12', notas: {} }, recrutadores: [] }; return CIC; };
 const cicSoma_ = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
 const cicLista_ = () => { const ini = cicDados_().ciclos.inicio || '2027-01-12'; const L = []; for (let i = 0; i < 26; i++) L.push(cicSoma_(ini, 14 * i)); return L; };
@@ -7855,20 +7856,20 @@ function cicAtual_() {
   return { adm, etapa, prox, comecou: hoje >= cicSoma_(adm, -13), hoje };
 }
 function cicFaixaHTML() {
-  if (!isRhTime()) return '';
+  if (!podeCiclos()) return '';
   const c = cicAtual_();
   const txt = !c.comecou && c.adm === cicLista_()[0] ? `Ciclos quinzenais: o 1º processo começa em <b>${cicBR_(cicSoma_(c.adm, -13))}</b> (admissão ${cicBR_(c.adm)})` : `Ciclo da admissão <b>${cicBR_(c.adm)}</b> · ${c.etapa ? 'Hoje: <b>' + h(c.etapa.t) + '</b>' : 'Hoje: sem etapa marcada'}${c.prox ? ` · Próxima: ${h(c.prox.t)} (${cicBR_(cicSoma_(c.adm, c.prox.o))})` : ''}`;
   return `<a class="cic-faixa" href="#/ciclos">${ic('calendar')}<span>${txt}</span></a>`;
 }
 function cicCarregar_() {
-  if (!S.user || DEMO || !isRhTime()) return Promise.resolve(cicDados_());
+  if (!S.user || DEMO || !podeCiclos()) return Promise.resolve(cicDados_());
   return api('ciclos', {}, { silent: true }).then(j => { CIC = { ciclos: j.ciclos, recrutadores: j.recrutadores || [] }; ls.set('grc_ciclos', CIC); return CIC; });
 }
 function pgCiclos() {
   setTitle('Ciclos de admissão', 'Recrutamento quinzenal · etapas, divisão das lojas e feedbacks');
   const v = $('#view'), f = getF('ciclos'), L = cicLista_(), c = cicAtual_();
   if (!f.adm || !L.includes(f.adm)) f.adm = c.adm;
-  const ed = isAdmin();
+  const ed = podeCiclos();
   const draw = () => {
     const D = cicDados_(), donos = D.ciclos.donos || {}, recs = uniq([...(D.recrutadores || []), ...Object.values(donos)]).sort();
     const lojas = S.data.lojas.filter(l => !isAdmLoja(l));
@@ -9603,17 +9604,48 @@ function usersCache_() { if (!usersMem || usersMem.k !== usersK_()) { const c = 
 function usersSet_(us) { if (!Array.isArray(us)) return; usersMem = { k: usersK_(), us }; ls.set(usersK_(), us); }
 async function usersBuscar_() { const us = (await api('listUsers', {}, { silent: true })).users || []; usersSet_(us); return us; }
 
+// todas as liberações por módulo num lugar só: marca/desmarca e já salva
+const PERM_MODS = [
+  ['ciclos', 'Ciclos de admissão', 'cicloAcesso', 'setCicloAcesso', 'Calendário quinzenal, divisão das lojas e feedbacks. Não vem liberado para administradores.'],
+  ['fichas', 'Fichas de candidatos', 'fichaAcesso', 'setFichaAcesso', 'Também libera a agenda de entrevistas.'],
+  ['testes', 'Testes de seleção', 'testeAcesso', 'setTesteAcesso', 'Também libera a agenda de entrevistas.'],
+  ['selecoes', 'Seleções presenciais', 'selecoesAcesso', 'setSelecoesAcesso', ''],
+  ['convites', 'Links de convite', 'convitesAcesso', 'setConvitesAcesso', ''],
+  ['pesq', 'Cargos e salários', 'pesqAcesso', 'setPesqAcesso', 'Tabela e pesquisa salarial.'],
+  ['epi', 'Fichas de EPI', 'epiAcesso', 'setEpiAcesso', ''],
+  ['alm', 'Controle de almoço', 'almAcesso', 'setAlmAcesso', '']
+];
+async function admPerm(body) {
+  body.innerHTML = `<div class="card"><div class="card-h"><h3>${ic('key')} Permissões por módulo</h3></div><p class="muted" style="margin:0 0 12px;font-size:12.5px">Marque quem pode usar cada módulo. A alteração é salva na hora e vale no próximo acesso da pessoa (ou ao atualizar a página). A Escala 5x2 e a Mobilidade têm a liberação por loja dentro da própria tela.</p><div id="pmB"><div class="sk" style="height:260px"></div></div></div>`;
+  let users = usersCache_() || [];
+  try { if (!users.length) users = await usersBuscar_(); } catch (e) {}
+  const ids = {}, falhou = {};
+  await Promise.all(PERM_MODS.map(([k, , g]) => api(g, {}, { silent: true }).then(j => { ids[k] = (j.ids || []).map(String); }).catch(() => { falhou[k] = 1; ids[k] = []; })));
+  const U = users.filter(u => u.ativo !== false).sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+  const M = PERM_MODS.filter(([k]) => !falhou[k]);
+  const draw = () => {
+    $('#pmB').innerHTML = `<div class="tbl-wrap"><table class="tbl pm-tbl"><thead><tr><th>Usuário</th>${M.map(([k, t, , , d]) => `<th title="${h(d)}">${h(t)}</th>`).join('')}</tr></thead><tbody>${U.map(u => `<tr><td><div class="cell-person">${avatar(u.nome, u.foto, 'sm')}<div><b>${h(u.nome)}</b><div class="muted" style="font-size:11px">${h(PERFIS[u.perfil] || u.perfil)}</div></div></div></td>${M.map(([k]) => `<td class="pm-c"><label class="pm-sw"><input type="checkbox" data-m="${k}" data-u="${h(u.id)}" ${ids[k].includes(String(u.id)) ? 'checked' : ''}><span></span></label></td>`).join('')}</tr>`).join('')}</tbody></table></div>${Object.keys(falhou).length ? `<p class="faint" style="font-size:12px;margin-top:8px">Não foi possível carregar: ${PERM_MODS.filter(([k]) => falhou[k]).map(x => x[1]).join(', ')}.</p>` : ''}`;
+    $$('#pmB [data-m]').forEach(cb => cb.onchange = async () => {
+      const k = cb.dataset.m, id = cb.dataset.u, mod = PERM_MODS.find(x => x[0] === k), antes = ids[k].slice();
+      ids[k] = cb.checked ? uniq([...ids[k], id]) : ids[k].filter(x => x !== id);
+      try { await api(mod[3], { ids: ids[k] }, { silent: true }); toast(`${mod[1]}: ${cb.checked ? 'liberado para' : 'retirado de'} ${(U.find(u => String(u.id) === id) || {}).nome || 'usuário'}`); usersBuscar_().catch(() => {}); }
+      catch (e) { ids[k] = antes; cb.checked = !cb.checked; toast('Não foi possível salvar: ' + e.message, true); }
+    });
+  };
+  draw();
+}
 async function pgAdmin() {
   setTitle('Acessos e configurações', 'Usuários, perfis, identidade visual, aprovações e notificações');
   if (window.__grcAdmTab) { setV('admTab', window.__grcAdmTab); window.__grcAdmTab = null; }
   const tab = getV('admTab', 'users');
   const v = $('#view');
-  v.innerHTML = `<div class="seg" id="admTab" style="margin-bottom:16px;flex-wrap:wrap"><button data-v="users">${ic('users')} Usuários</button><button data-v="marca">${ic('image')} Logo e identidade</button><button data-v="sla">${ic('check')} Aprovações</button><button data-v="push">${ic('bell')} Notificações</button></div><div id="admBody"></div>`;
+  v.innerHTML = `<div class="seg" id="admTab" style="margin-bottom:16px;flex-wrap:wrap"><button data-v="users">${ic('users')} Usuários</button><button data-v="marca">${ic('image')} Logo e identidade</button><button data-v="sla">${ic('check')} Aprovações</button><button data-v="push">${ic('bell')} Notificações</button><button data-v="perm">${ic('key')} Permissões por módulo</button></div><div id="admBody"></div>`;
   $$('#admTab button').forEach(b => { b.classList.toggle('on', b.dataset.v === tab); b.onclick = () => { setV('admTab', b.dataset.v); route(); }; });
   const body = $('#admBody');
   if (tab === 'marca') return admMarca(body);
   if (tab === 'sla') return admSLA(body);
   if (tab === 'push') return admPush(body);
+  if (tab === 'perm') return admPerm(body);
   body.innerHTML = `<div class="toolbar" style="margin-top:0"><div class="input-icon search">${ic('search')}<input class="input" id="uq" placeholder="Buscar usuário" style="width:100%"></div><span class="spacer"></span><button class="btn" id="uConv">${ic('link')} Link de convite</button><button class="btn primary" id="uNew">${ic('plus')} Novo acesso</button></div>
   <div class="grid g4" style="margin-bottom:16px">
     <div class="card"><b>${ic('shield')} Administrador</b><p class="muted" style="margin:6px 0 0;font-size:12.5px">Vê e edita tudo, aprova solicitações, cria acessos e configura o sistema.</p></div>

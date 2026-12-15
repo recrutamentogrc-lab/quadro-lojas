@@ -2160,6 +2160,66 @@ function agMsgConfirma_(rec, o, dia, hh) {
   const prim = s => String(s || '').split(' ')[0].toLowerCase().replace(/^./, c => c.toUpperCase());
   return `Olá, ${prim(o.nome)}! Aqui é ${recNome}, do RH do Grupo R Center.\n\nSua entrevista online está *confirmada* para ${agExt_(dia)}, às ${hh} (duração de cerca de ${agPasso_(dia)} minutos).\n\n🎥 Link da videochamada (Google Meet):\n${o.meet || '(gerando o link...)'}\n\nRecomendamos entrar alguns minutos antes, em um lugar tranquilo e com boa conexão.${o.email ? ' O convite também foi enviado para o seu e-mail.' : ''}\n\nAté breve!`;
 }
+/* ---------------- ENTREVISTA POR COMPETÊNCIAS (roteiro guiado, com o Meet ao lado) ---------------- */
+const INT_Q = {
+  etica: { q: ['Conte uma situação em que você percebeu algo errado no trabalho (diferença de valores, colega agindo de forma incorreta). O que você fez?', 'Já aconteceu de você errar e ninguém perceber? Como você agiu?'], bom: 'Comunica a liderança, assume os próprios erros, segue o procedimento.', alerta: 'Minimiza a situação, "não é problema meu", culpa os outros.' },
+  atend: { q: ['Fale de um cliente difícil que você atendeu. O que aconteceu e como terminou?', 'Conte uma vez em que você fez algo além do esperado por um cliente.'], bom: 'Escuta, mantém a educação, resolve ou encaminha, dá exemplo concreto.', alerta: 'Discute com o cliente, responde de forma genérica, sem exemplo real.' },
+  equipe: { q: ['Conte uma situação em que seu setor estava sobrecarregado. Como você ajudou a equipe?', 'Já teve um desentendimento com um colega? Como resolveram?'], bom: 'Ajuda sem ser pedido, conversa diretamente, foca no resultado do grupo.', alerta: 'Só faz a própria parte, fala mal dos colegas, evita conversar.' },
+  org: { q: ['Como você organiza o seu posto ou as suas tarefas no começo e no fim do dia?', 'Conte uma vez em que você encontrou algo fora do padrão (validade, arrumação, estoque). O que fez?'], bom: 'Descreve rotina clara, confere validade e padrão, deixa o posto em ordem.', alerta: 'Sem método, "depende do dia", não percebe falhas de padrão.' },
+  prob: { q: ['Descreva um momento de muita pressão (fila grande, sistema fora do ar, falta de troco). Como você reagiu?', 'Conte um problema que você resolveu sozinho e um que precisou chamar a liderança.'], bom: 'Mantém a calma, prioriza, sabe a hora de pedir ajuda.', alerta: 'Perde a paciência, trava, ou resolve sem avisar quando deveria.' },
+  res: { q: ['Você já trabalhou com meta? Conte como acompanhava e o que fazia para atingir.', 'Fale de algo que você melhorou no seu trabalho e qual foi o resultado.'], bom: 'Conhece números, mostra iniciativa e resultado concreto.', alerta: '"Meta é com o gerente", não sabe dizer resultados.' },
+  aprend: { q: ['Conte uma vez em que você recebeu uma crítica ou correção. Como reagiu e o que mudou?', 'O que você aprendeu de novo no último emprego (ou curso) e como aprendeu?'], bom: 'Aceita feedback, mostra mudança de comportamento, busca aprender.', alerta: 'Fica na defensiva, acha que a crítica foi injusta, não cita aprendizado.' },
+  atenc: { q: ['Como você confere o seu trabalho antes de dar por terminado? Dê um exemplo.', 'Conte um erro de digitação, troco ou contagem que você cometeu e como evitou que se repetisse.'], bom: 'Tem rotina de conferência, aprende com o erro.', alerta: '"Pequenos erros não fazem diferença", não confere.' },
+  lider: { q: ['Conte uma vez em que você precisou cobrar um resultado de alguém da equipe. Como fez?', 'Como você lidou com um conflito entre pessoas da sua equipe?', 'Fale de alguém que você desenvolveu. O que essa pessoa conseguiu depois?'], bom: 'Dá feedback com respeito, acompanha, resolve conflitos e desenvolve pessoas.', alerta: 'Evita conflito, cobra com grosseria, centraliza tudo.' }
+};
+const INT_DISP = ['Tem disponibilidade para escala 6x1, com trabalho aos domingos e feriados?', 'Qual horário prefere (abertura ou fechamento)? Tem alguma restrição?', 'Onde mora? Como faria para chegar à loja (tempo e transporte)?', 'Está participando de outros processos? Pode começar na data da admissão do ciclo?', 'Pretensão salarial (comparar com o salário da vaga).'];
+function openEntrevista(rec, D, hh, done) {
+  const o = D.s[hh] || {}, vaga = String(o.vaga || ''), fk0 = grcFunc_(vaga.split(/ - | · /)[0]);
+  let fk = fk0;
+  const nota = {}, txt = {};
+  const abrirMeet = () => {
+    if (!o.meet) return toast('Esta entrevista não tem link do Meet.', true);
+    const W = screen.availWidth || 1366, H = screen.availHeight || 768, w = Math.round(W * 0.5);
+    const win = window.open(o.meet, 'grcMeet', `popup=yes,width=${w},height=${H},left=${W - w},top=0`);
+    if (!win) window.open(o.meet, '_blank');
+  };
+  modal({
+    title: 'Entrevista · ' + o.nome, icon: 'users', wide: true,
+    body: `<div class="int-top"><div><b>${h(o.nome)}</b><small>${h(vaga || 'Vaga não informada')} · ${h(D.dia.split('-').reverse().join('/'))} às ${h(hh)}</small></div>
+        <label class="int-f">Roteiro da função<select class="input" id="intF">${GRC_FUNC_ORD.map(k => `<option value="${k}" ${k === fk ? 'selected' : ''}>${h(GRC_FUNC[k].nome)}</option>`).join('')}</select></label>
+        ${o.meet ? `<button class="btn primary" id="intMeet">🎥 Abrir o Meet ao lado</button>` : ''}</div>
+      <div class="faint" style="font-size:12px;margin:6px 0 10px">O Google não permite abrir o Meet dentro de outro sistema; ele abre numa janela ao lado e o roteiro fica aqui. Anote e dê nota de 1 a 5 em cada competência (1 = muito abaixo, 3 = adequado, 5 = excelente).</div>
+      <div id="intB"></div>`,
+    foot: `<span class="int-media" id="intMed" style="margin-right:auto"></span><button class="btn" data-close>Fechar</button><button class="btn danger ghost" id="intRep">Reprovar</button><button class="btn ok" id="intApr">${ic('check')} Aprovar para a liderança</button>`,
+    onMount: m => {
+      const B = $('#intB', m.el);
+      const media = () => { const comp = GRC_FUNC[fk].comp.slice(0, 5), vs = comp.map(c => nota[c]).filter(Boolean); const md = vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : 0; $('#intMed', m.el).innerHTML = vs.length ? `Média <b>${md.toFixed(1).replace('.', ',')}</b>/5 · ${vs.length}/${comp.length} competências` : 'Sem notas ainda'; return md; };
+      const draw = () => {
+        const comp = GRC_FUNC[fk].comp.slice(0, 5);
+        B.innerHTML = `<div class="int-sec"><b>1. Abertura (2 min)</b><ul><li>Apresente-se e confirme o nome e a vaga.</li><li>Explique as etapas: online (hoje) → liderança presencial → filtro final → admissão.</li><li>"Me conte rapidamente sua trajetória e por que quer trabalhar no Grupo R Center."</li></ul></div>
+          <div class="int-sec"><b>2. Competências da função</b> <span class="faint">(as duas primeiras são essenciais)</span>${comp.map((c, i) => `<div class="int-c"><div class="int-ch"><span>${GRC_COMP[c].ic} ${h(GRC_COMP[c].nome)}${i < 2 ? ' <em>essencial</em>' : ''}</span><span class="int-nt">${[1, 2, 3, 4, 5].map(n => `<button class="${nota[c] === n ? 'on' : ''}" data-c="${c}" data-n="${n}">${n}</button>`).join('')}</span></div><ol>${INT_Q[c].q.map(q => `<li>${h(q)}</li>`).join('')}</ol><div class="int-sn"><span>✅ ${h(INT_Q[c].bom)}</span><span>⚠️ ${h(INT_Q[c].alerta)}</span></div><textarea class="input" rows="2" data-t="${c}" placeholder="Anotações (situação, ação, resultado)">${h(txt[c] || '')}</textarea></div>`).join('')}</div>
+          <div class="int-sec"><b>3. Disponibilidade e condições</b><ul>${INT_DISP.map(x => `<li>${h(x)}</li>`).join('')}</ul><textarea class="input" rows="2" data-t="disp" placeholder="Respostas sobre escala, horário, transporte e pretensão">${h(txt.disp || '')}</textarea></div>
+          <div class="int-sec"><b>4. Encerramento</b><ul><li>Pergunte se o candidato tem alguma dúvida.</li><li>Informe que o retorno sai em até 48 horas e, se aprovado, a próxima etapa é presencial com a liderança.</li></ul><textarea class="input" rows="2" data-t="geral" placeholder="Parecer geral">${h(txt.geral || '')}</textarea></div>`;
+        $$('[data-n]', B).forEach(b => b.onclick = () => { nota[b.dataset.c] = +b.dataset.n; $$(`[data-c="${b.dataset.c}"]`, B).forEach(x => x.classList.toggle('on', x === b)); media(); });
+        $$('[data-t]', B).forEach(t => t.oninput = () => { txt[t.dataset.t] = t.value; });
+        media();
+      };
+      $('#intF', m.el).onchange = e => { fk = e.target.value; draw(); };
+      if ($('#intMeet', m.el)) $('#intMeet', m.el).onclick = abrirMeet;
+      const salvar = res => {
+        const comp = GRC_FUNC[fk].comp.slice(0, 5), md = media();
+        const linhas = [`ENTREVISTA POR COMPETÊNCIAS (${GRC_FUNC[fk].nome}) — ${res}`, md ? `Média: ${md.toFixed(1).replace('.', ',')}/5` : '', ...comp.filter(c => nota[c] || txt[c]).map(c => `• ${GRC_COMP[c].nome}: ${nota[c] || '-'}/5${txt[c] ? ' — ' + txt[c].trim() : ''}`), txt.disp ? '• Disponibilidade: ' + txt.disp.trim() : '', txt.geral ? '• Parecer: ' + txt.geral.trim() : ''].filter(Boolean);
+        const obs = (o.obs ? o.obs.trim() + '\n\n' : '') + linhas.join('\n');
+        const item = { st: 'realizada', obs };
+        m.close(); agSalvar_({ rec, dia: D.dia, h: hh, item }, d => { d.s[hh] = agItem_(d.s[hh], item); }, done);
+        toast(`Entrevista registrada: ${res.toLowerCase()}`);
+      };
+      $('#intApr', m.el).onclick = () => salvar('APROVADO(A) PARA A LIDERANÇA');
+      $('#intRep', m.el).onclick = () => salvar('REPROVADO(A)');
+      draw();
+    }
+  });
+}
 // lembrete no dia da entrevista: mensagem pronta (já copiada) com o horário e o link do Meet
 function agMsgLembrete_(rec, o, dia, hh) {
   const recNome = (((S.agenda.recs || []).find(r => r.rec === rec) || S.agenda.meu || {}).nome || (S.user || {}).nome || '').split(' - ')[0];
@@ -2277,7 +2337,7 @@ function openAgendaItem(rec, D, hh, done) {
       <div class="faint" style="font-size:12px">${o.origem === 'candidato' ? 'Escolhido pelo candidato no link' : 'Marcado pelo RH'} · ${dtHr_(o.em)}${o.alt ? ' · última alteração: ' + h(o.alt) : ''}</div></div>
       <div class="field" style="margin-top:12px"><label>Situação</label><div class="ar-sts">${['marcado', 'realizada', 'faltou'].map(s => `<button class="btn sm ${o.st === s ? 'primary' : ''}" data-st="${s}">${AG_ST_[s][0]}</button>`).join('')}</div></div>
       <div class="field"><label>Observações da entrevista</label><textarea class="input" id="aiObs" rows="3" placeholder="Anotações sobre o candidato...">${h(o.obs || '')}</textarea></div>`,
-    foot: `<button class="btn ghost" id="aiCan" style="margin-right:auto;color:var(--bad)">${ic('x')} Cancelar e liberar horário</button>${o.st === 'marcado' ? `<button class="btn" id="aiLem" title="Copiar a mensagem de lembrete com o horário e o link do Meet">🔔 Lembrete</button>` : ''}<button class="btn" id="aiMsg">${ic('share')} Mensagem</button><button class="btn" id="aiMv">${ic('swap')} Remarcar</button><button class="btn" id="aiCp">${ic('copy')} Copiar dados</button><button class="btn primary" id="aiOk">Salvar</button>`,
+    foot: `<button class="btn ghost" id="aiCan" style="margin-right:auto;color:var(--bad)">${ic('x')} Cancelar e liberar horário</button>${o.st === 'marcado' ? `<button class="btn primary" id="aiInt" title="Roteiro de entrevista por competências, com o Meet ao lado">🎥 Entrevistar</button>` : ''}${o.st === 'marcado' ? `<button class="btn" id="aiLem" title="Copiar a mensagem de lembrete com o horário e o link do Meet">🔔 Lembrete</button>` : ''}<button class="btn" id="aiMsg">${ic('share')} Mensagem</button><button class="btn" id="aiMv">${ic('swap')} Remarcar</button><button class="btn" id="aiCp">${ic('copy')} Copiar dados</button><button class="btn primary" id="aiOk">Salvar</button>`,
     onMount: m => {
       let st = o.st;
       $$('[data-st]', m.el).forEach(b => b.onclick = () => { st = b.dataset.st; $$('[data-st]', m.el).forEach(x => x.classList.toggle('primary', x === b)); });
@@ -2287,6 +2347,7 @@ function openAgendaItem(rec, D, hh, done) {
       $('#aiMv', m.el).onclick = () => { m.close(); openAgendaMover(rec, D, hh, done); };
       $('#aiMsg', m.el).onclick = () => { m.close(); openAgendaConfirma(rec, D.dia, hh); };
       if ($('#aiLem', m.el)) $('#aiLem', m.el).onclick = () => { m.close(); openAgendaLembrete(rec, D.dia, [hh]); };
+      if ($('#aiInt', m.el)) $('#aiInt', m.el).onclick = () => { m.close(); openEntrevista(rec, D, hh, done); };
       if ($('#aiCpL', m.el)) $('#aiCpL', m.el).onclick = () => copiar_(o.meet, 'Link do Meet copiado');
       if ($('#aiGer', m.el)) $('#aiGer', m.el).onclick = e => run(e.currentTarget, async () => { const j = await api('agendaMeet', { rec, dia: D.dia, h: hh }); agTroca_(j.dia); m.close(); done(); openAgendaConfirma(rec, D.dia, hh); });
       $('#aiOk', m.el).onclick = () => { const item = { st, obs: $('#aiObs', m.el).value }; m.close(); agSalvar_({ rec, dia: D.dia, h: hh, item }, d => { d.s[hh] = agItem_(d.s[hh], item); }, done); toast('Salvo'); };
@@ -7865,52 +7926,88 @@ function cicCarregar_() {
   if (!S.user || DEMO || !podeCiclos()) return Promise.resolve(cicDados_());
   return api('ciclos', {}, { silent: true }).then(j => { CIC = { ciclos: j.ciclos, recrutadores: j.recrutadores || [] }; ls.set('grc_ciclos', CIC); return CIC; });
 }
+// checklist de cada etapa (boas práticas de R&S no varejo: agilidade, entrevista estruturada, retorno em até 48h)
+const CIC_CHK = {
+  ini: ['Alinhar o perfil da vaga com o gerente (escala, horário e critérios eliminatórios)', 'Conferir o dono de cada vaga do ciclo', 'Publicar as vagas (Indeed, site de vagas, Instagram e WhatsApp)', 'Pedir indicações aos colaboradores'],
+  tri: ['Triar os currículos novos de cada vaga', 'Checar disponibilidade de escala e distância da loja', 'Separar aptos e banco de talentos'],
+  tri2: ['Enviar o link da agenda aos aptos', 'Conferir se as entrevistas da 1ª etapa foram marcadas', 'Responder os não selecionados na triagem'],
+  on1: ['Enviar o lembrete com o link do Meet', 'Entrevistar com o roteiro por competências', 'Registrar Realizada ou Faltou e a nota na agenda'],
+  on2: ['Enviar o lembrete com o link do Meet', 'Concluir as entrevistas online', 'Feedback aos reprovados (até 48h)', 'Agendar a liderança com os aprovados'],
+  lid: ['Confirmar com a liderança o horário e os candidatos', 'Lembrar os candidatos da entrevista presencial', 'Registrar o parecer da liderança'],
+  esc: ['Consultar o Escavador dos aprovados pela liderança', 'Filtro final com o sub', 'Definir aprovados e reservas'],
+  fb: ['Feedback positivo e proposta aos aprovados', 'Enviar o formulário de admissão', 'Marcar o ASO', 'Feedback aos reprovados das etapas finais (com um ponto forte)', 'Atualizar o banco de talentos'],
+  aso: ['Conferir o ASO (apto)', 'Conferir os documentos', 'Enviar a admissão ao DP', 'Lançar em Contratações', 'Separar uniforme e crachá'],
+  adm: ['Receber e integrar os admitidos', 'Registrar quem não compareceu (desistência)', 'Avaliar o ciclo: tempo, comparecimento e aproveitamento']
+};
+const CIC_BOAS = [
+  ['⚡', 'Agilidade', ['Candidatos do varejo participam de vários processos e aceitam a primeira proposta concreta: o ciclo curto e com datas fixas ajuda.', 'Decisão e proposta no mesmo dia em que o filtro final termina.', 'Retorno a todos os candidatos em até 48 horas após cada etapa.']],
+  ['🧩', 'Entrevista estruturada', ['Avaliar 3 a 5 competências essenciais da função (o roteiro da agenda já traz as da vaga).', 'Fazer as mesmas perguntas principais a todos, para comparar de forma justa.', 'Pedir exemplos reais (método STAR: situação, tarefa, ação e resultado) e dar nota de 1 a 5 com critério, não por intuição.']],
+  ['📣', 'Transparência', ['Deixar claro desde o anúncio a escala (6x1, domingos e feriados), o horário, o salário e os benefícios.', 'Alinhar com o gerente, antes de divulgar, o perfil e os critérios eliminatórios.']],
+  ['🤝', 'Experiência do candidato', ['Todo candidato não aprovado também é cliente da loja: retorno respeitoso protege a marca empregadora.', 'Para quem chegou às etapas finais, citar um ponto forte e algo a desenvolver.', 'Pedir autorização para manter no banco de talentos (Natal, Dia das Mães e novas vagas).']],
+  ['👥', 'Atração', ['Valorizar indicações e o recrutamento interno, principalmente para liderança.', 'Usar canais locais e redes sociais da loja, além do Indeed.']],
+  ['📊', 'Indicadores do ciclo', ['Tempo de fechamento da vaga (meta: dentro do ciclo de 14 dias).', 'Comparecimento na entrevista online e na liderança.', 'Aprovação por etapa e aceite da proposta.', 'Permanência dos admitidos após 45 e 90 dias (fim da experiência).']]
+];
+const CIC_FONTES = [['Gupy · Recrutamento e seleção', 'https://www.gupy.io/blog/recrutamento-e-selecao'], ['Reachr · Processo seletivo eficiente', 'https://www.reachr.com.br'], ['ABRH Brasil · Guia de R&S', 'https://www.abrhbrasil.org.br'], ['Grupo Seres · Práticas de R&S', 'https://www.gruposeres.com.br'], ['Appus · Boas práticas de R&S', 'https://www.appus.com']];
 function pgCiclos() {
-  setTitle('Ciclos de admissão', 'Recrutamento quinzenal · etapas, divisão das lojas e feedbacks');
+  setTitle('Ciclos de admissão', 'Recrutamento quinzenal');
   const v = $('#view'), f = getF('ciclos'), L = cicLista_(), c = cicAtual_();
   if (!f.adm || !L.includes(f.adm)) f.adm = c.adm;
-  const ed = podeCiclos();
+  if (!f.tab) f.tab = 'rot';
+  const ed = podeCiclos(), hoje = todayISO();
+  let aberta = null;
+  const chk = adm => ((cicDados_().ciclos.checks || {})[adm]) || {};
+  const prog = adm => { const C = chk(adm); let t = 0, n = 0; CIC_ETAPAS.forEach(e => (CIC_CHK[e.k] || []).forEach((_, i) => { t++; if (C[e.k + '.' + i]) n++; })); return { t, n, p: t ? Math.round(n / t * 100) : 0 }; };
   const draw = () => {
-    const D = cicDados_(), donos = D.ciclos.donos || {}, recs = uniq([...(D.recrutadores || []), ...Object.values(donos)]).sort();
-    const lojas = S.data.lojas.filter(l => !isAdmLoja(l));
-    const vagasL = k => S.all.filter(r => r.loja === k && r.vagaAberta).length;
-    const porDono = {}; lojas.forEach(l => { const d = donos[l.key] || 'Sem dono'; (porDono[d] = porDono[d] || []).push(l); });
-    const adm = f.adm, hoje = todayISO();
+    const D = cicDados_(), adm = f.adm, idx = L.indexOf(adm), P = prog(adm), C = chk(adm);
+    const dias = Math.round((new Date(adm + 'T12:00:00') - new Date(hoje + 'T12:00:00')) / 864e5);
+    if (!aberta) { const e = CIC_ETAPAS.find(e => cicSoma_(adm, e.o) === hoje) || CIC_ETAPAS.find(e => (CIC_CHK[e.k] || []).some((_, i) => !C[e.k + '.' + i])) || CIC_ETAPAS[0]; aberta = e.k; }
     v.innerHTML = `
-    <div class="cic-top card">
-      <div><small>${c.comecou ? 'Ciclo em andamento' : 'Próximo ciclo'}</small><b>Admissão ${cicBR_(c.adm)}</b><span>${c.etapa ? 'Hoje: ' + h(c.etapa.t) : c.prox ? 'Próxima etapa: ' + h(c.prox.t) + ' em ' + cicBR_(cicSoma_(c.adm, c.prox.o)) : ''}</span></div>
-      <div class="cic-kpi"><b>${Math.max(0, Math.round((new Date(c.adm + 'T12:00:00') - new Date(hoje + 'T12:00:00')) / 864e5))}</b><span>dias para a admissão</span></div>
-      <div class="cic-kpi"><b>${S.all.filter(r => r.vagaAberta).length}</b><span>vagas em aberto</span></div>
+    <div class="cic-hd card">
+      <button class="btn icon ghost" id="cicAnt" ${idx <= 0 ? 'disabled' : ''} title="Ciclo anterior">${ic('chevl')}</button>
+      <div class="cic-hd-t"><small>${idx + 1}º ciclo de ${L.length} · ${adm === c.adm ? (c.comecou ? 'em andamento' : 'próximo') : adm < c.adm ? 'encerrado' : 'futuro'}</small><b>Admissão ${cicBR_(adm)}</b><span>Processo de ${cicBR_(cicSoma_(adm, -13))} a ${cicBR_(adm)}</span></div>
+      <button class="btn icon ghost" id="cicProx" ${idx >= L.length - 1 ? 'disabled' : ''} title="Próximo ciclo" style="transform:scaleX(-1)">${ic('chevl')}</button>
+      <select class="input cic-sel" id="cicSel">${L.map((a, i) => `<option value="${a}" ${a === adm ? 'selected' : ''}>${i + 1}º · ${cicBR_(a)}${CIC_ETAPAS.some(e => CIC_FER[cicSoma_(a, e.o)]) ? ' ⚠️' : ''}</option>`).join('')}</select>
+      <div class="cic-pg"><div class="cic-pg-b"><i style="width:${P.p}%"></i></div><span><b>${P.n}/${P.t}</b> tarefas · ${P.p}%</span></div>
+      <div class="cic-dias"><b>${dias >= 0 ? dias : '—'}</b><span>${dias >= 0 ? 'dias p/ admissão' : 'concluído'}</span></div>
     </div>
-    <div class="cic-ciclos">${L.map((a, i) => `<button class="chip ${a === adm ? 'on' : ''} ${a < hoje ? 'pass' : ''}" data-a="${a}" title="${CIC_ETAPAS.some(e => CIC_FER[cicSoma_(a, e.o)]) ? 'Tem etapa em feriado' : ''}">${i + 1}º · ${cicBR_(a).slice(0, 5)}${CIC_ETAPAS.some(e => CIC_FER[cicSoma_(a, e.o)]) ? ' ⚠️' : ''}</button>`).join('')}</div>
-    <div class="grid cic-grid">
-      <div class="card"><div class="card-h"><h3>${ic('calendar')} Rotina do ciclo · admissão ${cicBR_(adm)}</h3></div>
-        <div class="cic-tl">${CIC_ETAPAS.map(e => { const d = cicSoma_(adm, e.o), st = d < hoje ? 'ok' : d === hoje ? 'hoje' : ''; return `<div class="cic-e ${st}"><div class="cic-d"><b>${cicBR_(d).slice(0, 5)}</b><small>${cicSem_(d)}</small></div><div class="cic-i">${ic(e.ic)}</div><div class="cic-t"><b>${h(e.t)}</b><span>${h(e.d)}</span></div>${CIC_FER[d] ? `<span class="badge b-bad" title="Remanejar esta etapa">Feriado: ${h(CIC_FER[d])}</span>` : ''}${st === 'hoje' ? '<span class="badge b-warn">Hoje</span>' : st === 'ok' ? '<span class="badge b-ok">Feita</span>' : ''}</div>`; }).join('')}</div>
-        <div class="field" style="margin-top:12px"><label>Anotações deste ciclo</label><textarea class="input" id="cicNota" rows="3" ${ed ? '' : 'readonly'} placeholder="${ed ? 'Ex.: vagas prioritárias, datas da liderança, ajustes do ciclo...' : ''}">${h((D.ciclos.notas || {})[adm] || '')}</textarea>${ed ? `<div style="text-align:right;margin-top:6px"><button class="btn sm" id="cicNotaOk">Salvar anotação</button></div>` : ''}</div>
-      </div>
-      <div>
-        <div class="card"><div class="card-h"><h3>${ic('users')} Divisão das lojas</h3>${ed ? '<span class="spacer"></span><button class="btn sm primary" id="cicDonoOk">Salvar divisão</button>' : ''}</div>
-          <p class="muted" style="margin:0 0 10px;font-size:12.5px">Escolha o recrutador dono de cada loja. Ele cuida das vagas dessa loja em todas as etapas do ciclo.</p>
-          <div class="cic-donos">${lojas.map(l => `<div class="cic-dono"><span class="loja-pill" style="--lc:${l.color}"><i></i>${h(l.nome)}</span><small>${vagasL(l.key)} vaga(s)</small>${ed ? `<select class="input" data-dono="${l.key}"><option value="">Sem dono</option>${recs.map(r => `<option ${donos[l.key] === r ? 'selected' : ''}>${h(r)}</option>`).join('')}</select>` : `<b>${h(donos[l.key] || 'Sem dono')}</b>`}</div>`).join('')}</div>
-        </div>
-        <div class="card mt"><div class="card-h"><h3>${ic('briefcase')} Vagas por recrutador</h3></div>
-          ${Object.entries(porDono).sort((a, b) => a[0] === 'Sem dono' ? 1 : b[0] === 'Sem dono' ? -1 : a[0].localeCompare(b[0])).map(([d, ls_]) => `<div class="cic-pd"><div><b>${h(d)}</b><small>${ls_.map(l => h(l.nome)).join(' · ')}</small></div><span class="vc-n">${ls_.reduce((n, l) => n + vagasL(l.key), 0)}</span></div>`).join('')}
-        </div>
-        <div class="card mt"><div class="card-h"><h3>${ic('chat')} Modelos de feedback</h3></div>
-          <div class="field"><label>Nome do candidato</label><input class="input" id="cicNome" placeholder="Ex.: Maria"></div>
-          ${CIC_FB.map(([t], i) => `<div class="cic-fb"><span>${h(t)}</span><button class="btn sm" data-fb="${i}">${ic('copy')} Copiar</button></div>`).join('')}
-        </div>
-      </div>
-    </div>`;
-    $$('.cic-ciclos .chip', v).forEach(b => b.onclick = () => { f.adm = b.dataset.a; saveF(); draw(); });
-    const at = $('.cic-ciclos .chip.on', v); if (at) at.scrollIntoView({ inline: 'center', block: 'nearest' });
-    $$('[data-fb]', v).forEach(b => b.onclick = () => { const n = $('#cicNome', v).value.trim().split(' ')[0] || '[NOME]'; copiar_(CIC_FB[+b.dataset.fb][1](n.charAt(0).toUpperCase() + n.slice(1).toLowerCase()), 'Mensagem copiada'); });
-    if ($('#cicDonoOk', v)) $('#cicDonoOk', v).onclick = e => run(e.currentTarget, async () => { const o = {}; $$('[data-dono]', v).forEach(s => { if (s.value) o[s.dataset.dono] = s.value; }); const j = await api('ciclos', { op: 'salvar', donos: o }); CIC.ciclos = j.ciclos; ls.set('grc_ciclos', CIC); toast('Divisão das lojas salva'); draw(); });
-    if ($('#cicNotaOk', v)) $('#cicNotaOk', v).onclick = e => run(e.currentTarget, async () => { const j = await api('ciclos', { op: 'salvar', nota: { ciclo: adm, texto: $('#cicNota', v).value } }); CIC.ciclos = j.ciclos; ls.set('grc_ciclos', CIC); toast('Anotação salva'); });
+    <div class="seg" id="cicTab" style="margin:14px 0">${[['rot', 'calendar', 'Rotina e checklist'], ['loj', 'users', 'Lojas e recrutadores'], ['fb', 'chat', 'Feedbacks'], ['bp', 'spark', 'Boas práticas']].map(([k, i, t]) => `<button data-t="${k}" class="${f.tab === k ? 'on' : ''}">${ic(i)} ${t}</button>`).join('')}</div>
+    <div id="cicB"></div>`;
+    const B = $('#cicB');
+    if (f.tab === 'rot') {
+      B.innerHTML = `<div class="cic-et">${CIC_ETAPAS.map(e => { const d = cicSoma_(adm, e.o), it = CIC_CHK[e.k] || [], fe = it.filter((_, i) => C[e.k + '.' + i]).length, st = it.length && fe === it.length ? 'ok' : d === hoje ? 'hoje' : d < hoje ? 'atr' : ''; return `<div class="cic-ec ${st} ${aberta === e.k ? 'open' : ''}" data-e="${e.k}">
+        <button class="cic-eh"><span class="cic-d"><b>${cicBR_(d).slice(0, 5)}</b><small>${cicSem_(d)}</small></span><span class="cic-i">${st === 'ok' ? ic('check') : ic(e.ic)}</span><span class="cic-t"><b>${h(e.t)}</b><small>${h(e.d)}</small></span>${CIC_FER[d] ? `<span class="badge b-bad">Feriado</span>` : ''}${d === hoje ? '<span class="badge b-warn">Hoje</span>' : ''}<span class="cic-n">${fe}/${it.length}</span></button>
+        <div class="cic-eb">${it.map((t, i) => { const k = e.k + '.' + i, q = C[k]; return `<label class="cic-ck ${q ? 'on' : ''}"><input type="checkbox" data-k="${k}" ${q ? 'checked' : ''} ${ed ? '' : 'disabled'}><span>${h(t)}</span>${q ? `<small>${h(q)}</small>` : ''}</label>`; }).join('')}${CIC_FER[d] ? `<div class="cic-fer">⚠️ ${cicBR_(d)} é feriado (${h(CIC_FER[d])}). Antecipe ou adie esta etapa.</div>` : ''}</div></div>`; }).join('')}</div>
+        <div class="card mt"><div class="card-h"><h3>${ic('edit')} Anotações do ciclo</h3></div><textarea class="input" id="cicNota" rows="3" ${ed ? '' : 'readonly'} placeholder="Ex.: vagas prioritárias, datas combinadas com a liderança, ajustes...">${h((D.ciclos.notas || {})[adm] || '')}</textarea>${ed ? `<div style="text-align:right;margin-top:8px"><button class="btn sm" id="cicNotaOk">Salvar anotação</button></div>` : ''}</div>`;
+      $$('.cic-eh', B).forEach(b => b.onclick = () => { const k = b.parentElement.dataset.e; aberta = aberta === k ? '-' : k; $$('.cic-ec', B).forEach(x => x.classList.toggle('open', x.dataset.e === aberta)); });
+      $$('[data-k]', B).forEach(cb => cb.onchange = () => {
+        const k = cb.dataset.k, on = cb.checked, M = (CIC.ciclos.checks = CIC.ciclos.checks || {}), m = (M[adm] = M[adm] || {}), antes = m[k];
+        if (on) m[k] = (S.user.nome || '').split(' - ')[0] + ' · agora'; else delete m[k];
+        draw();
+        api('ciclos', { op: 'check', ciclo: adm, item: k, on }, { silent: true }).then(j => { CIC.ciclos.checks = j.checks; ls.set('grc_ciclos', CIC); }).catch(e => { if (antes) m[k] = antes; else delete m[k]; draw(); toast('Não foi possível salvar: ' + e.message, true); });
+      });
+      if ($('#cicNotaOk', B)) $('#cicNotaOk', B).onclick = e => run(e.currentTarget, async () => { const j = await api('ciclos', { op: 'salvar', nota: { ciclo: adm, texto: $('#cicNota', B).value } }); CIC.ciclos = j.ciclos; ls.set('grc_ciclos', CIC); toast('Anotação salva'); });
+    } else if (f.tab === 'loj') {
+      const donos = D.ciclos.donos || {}, recs = uniq([...(D.recrutadores || []), ...Object.values(donos)]).sort(), lojas = S.data.lojas.filter(l => !isAdmLoja(l));
+      const vagasL = k => S.all.filter(r => r.loja === k && r.vagaAberta).length;
+      const porDono = {}; lojas.forEach(l => { const d = donos[l.key] || 'Sem dono'; (porDono[d] = porDono[d] || []).push(l); });
+      B.innerHTML = `<div class="grid cic-g2"><div class="card"><div class="card-h"><h3>${ic('users')} Dono de cada loja</h3>${ed ? '<span class="spacer"></span><button class="btn sm primary" id="cicDonoOk">Salvar</button>' : ''}</div><p class="muted" style="margin:0 0 10px;font-size:12.5px">O dono conduz as vagas da loja em todas as etapas do ciclo.</p><div class="cic-donos">${lojas.map(l => `<div class="cic-dono"><span class="loja-pill" style="--lc:${l.color}"><i></i>${h(l.nome)}</span><small>${vagasL(l.key)} vaga(s)</small>${ed ? `<select class="input" data-dono="${l.key}"><option value="">Sem dono</option>${recs.map(r => `<option ${donos[l.key] === r ? 'selected' : ''}>${h(r)}</option>`).join('')}</select>` : `<b>${h(donos[l.key] || 'Sem dono')}</b>`}</div>`).join('')}</div></div>
+        <div class="card"><div class="card-h"><h3>${ic('briefcase')} Vagas por recrutador</h3></div>${Object.entries(porDono).sort((a, b) => a[0] === 'Sem dono' ? 1 : b[0] === 'Sem dono' ? -1 : a[0].localeCompare(b[0])).map(([d, ls_]) => `<div class="cic-pd"><div><b>${h(d)}</b><small>${ls_.map(l => h(l.nome)).join(' · ')}</small></div><span class="vc-n">${ls_.reduce((n, l) => n + vagasL(l.key), 0)}</span></div>`).join('')}</div></div>`;
+      if ($('#cicDonoOk', B)) $('#cicDonoOk', B).onclick = e => run(e.currentTarget, async () => { const o = {}; $$('[data-dono]', B).forEach(s => { if (s.value) o[s.dataset.dono] = s.value; }); const j = await api('ciclos', { op: 'salvar', donos: o }); CIC.ciclos = j.ciclos; ls.set('grc_ciclos', CIC); toast('Divisão das lojas salva'); draw(); });
+    } else if (f.tab === 'fb') {
+      B.innerHTML = `<div class="card" style="max-width:820px"><div class="field"><label>Nome do candidato</label><input class="input" id="cicNome" placeholder="Ex.: Maria"></div>${CIC_FB.map(([t, fn], i) => `<div class="cic-fbc"><div class="cic-fb"><b>${h(t)}</b><button class="btn sm primary" data-fb="${i}">${ic('copy')} Copiar</button></div><pre class="cic-pre" data-pv="${i}">${h(fn('[Nome]'))}</pre></div>`).join('')}</div>`;
+      const nome = () => { const n = $('#cicNome', B).value.trim().split(' ')[0]; return n ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : '[Nome]'; };
+      $('#cicNome', B).oninput = () => $$('[data-pv]', B).forEach(p => p.textContent = CIC_FB[+p.dataset.pv][1](nome()));
+      $$('[data-fb]', B).forEach(b => b.onclick = () => copiar_(CIC_FB[+b.dataset.fb][1](nome()), 'Mensagem copiada'));
+    } else {
+      B.innerHTML = `<div class="cic-bp">${CIC_BOAS.map(([e, t, L2]) => `<div class="card cic-bpc"><b><span>${e}</span>${h(t)}</b><ul>${L2.map(x => `<li>${h(x)}</li>`).join('')}</ul></div>`).join('')}</div><div class="faint" style="font-size:12px;margin-top:12px">Fontes consultadas: ${CIC_FONTES.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener" style="color:var(--accent)">${h(t)}</a>`).join(' · ')}</div>`;
+    }
+    $$('#cicTab button').forEach(b => b.onclick = () => { f.tab = b.dataset.t; saveF(); draw(); });
+    const ir = a => { f.adm = a; aberta = null; saveF(); draw(); };
+    $('#cicAnt').onclick = () => ir(L[idx - 1]); $('#cicProx').onclick = () => ir(L[idx + 1]); $('#cicSel').onchange = e => ir(e.target.value);
   };
   draw();
   const rt = S.rt;
-  cicCarregar_().then(() => { if (S.rt === rt && /^#\/ciclos/.test(location.hash) && !$('.overlay')) draw(); }).catch(e => console.warn('ciclos', e));
+  cicCarregar_().then(() => { if (S.rt === rt && /^#\/ciclos/.test(location.hash) && !$('.overlay') && !$('#cicNota:focus')) draw(); }).catch(e => console.warn('ciclos', e));
 }
 /* =====================================================================
  * CHAT DO RH — flutuante, entre a equipe de RH. Mensagem para todos ou para alguém,

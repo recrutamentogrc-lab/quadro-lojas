@@ -8152,19 +8152,39 @@ async function chatEnviar_(alerta) {
   } catch (e) { CHAT.msgs = CHAT.msgs.filter(x => x !== tmp); t.value = texto; toast('Mensagem não enviada: ' + e.message, true); }
   if (CHAT.aberto) chatDesenha_();
 }
-// a mensagem aparece na hora, na frente de tudo
+// som do chat: bipes fortes e agudos (chamada de atenção toca mais vezes)
+function chatSom_(alerta) {
+  if (!somOn_()) return;
+  try {
+    somDestrava_(); const c = somCtx_; if (!c) return; const t0 = c.currentTime;
+    const seq = alerta ? [1320, 1760, 1320, 1760, 1320, 1760, 1320, 1760] : [1175, 1568, 1175, 1568];
+    seq.forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t = t0 + i * 0.16; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.15); });
+  } catch (e) {}
+}
+let chatPisca_ = null;
+function chatPiscaTitulo_(txt) {
+  if (chatPisca_) return; const orig = document.title; let on = false;
+  chatPisca_ = setInterval(() => { document.title = (on = !on) ? '💬 ' + txt : orig; }, 900);
+  const para = () => { if (document.visibilityState === 'visible' && document.hasFocus()) { clearInterval(chatPisca_); chatPisca_ = null; document.title = orig; window.removeEventListener('focus', para); } };
+  window.addEventListener('focus', para); setTimeout(para, 1500);
+}
+// a mensagem aparece na hora, num balão grande no meio da tela, na frente de tudo
 function chatPopup_(m) {
   const conv = chatConv_(m), quem = String(m.deNome || '').split(' - ')[0] || 'Colega';
-  tocarSom_(); if (m.alerta) setTimeout(tocarSom_, 450);
-  localNotify((m.alerta ? '🔔 ' + quem + ' está chamando sua atenção' : 'Mensagem de ' + quem) + (m.para === 'todos' ? ' (para todos)' : ''), m.texto || 'Abra o chat do RH', '#/inicio');
-  if (CHAT.aberto && CHAT.conv === conv && document.visibilityState === 'visible') { chatDesenha_(); return; }
+  chatSom_(m.alerta); if (m.alerta) setTimeout(() => chatSom_(true), 1600);
+  localNotify((m.alerta ? '🔔 ' + quem + ' está chamando sua atenção' : '💬 Mensagem de ' + quem) + (m.para === 'todos' ? ' (para todos)' : ''), m.texto || 'Abra o chat do RH', '#/inicio');
+  chatPiscaTitulo_(m.alerta ? quem + ' chamou você' : 'Mensagem de ' + quem);
+  if (CHAT.aberto && CHAT.conv === conv && document.visibilityState === 'visible' && !m.alerta) { chatDesenha_(); return; }
   let wrap = $('#chatPops'); if (!wrap) { wrap = document.createElement('div'); wrap.id = 'chatPops'; document.body.appendChild(wrap); }
+  wrap.classList.add('on');
   const el = document.createElement('div');
   el.className = 'chat-pop' + (m.alerta ? ' alerta' : '');
-  el.innerHTML = `<div class="chat-pop-h">${avatar(quem, '', 'sm soft')}<div><b>${m.alerta ? '🔔 ' + h(quem) + ' está chamando sua atenção' : h(quem)}</b><small>${m.para === 'todos' ? 'Para todos do RH' : 'Para você'} · ${chatHora_(m.t)}</small></div></div>${m.texto ? `<div class="chat-pop-t">${h(m.texto).replace(/\n/g, '<br>')}</div>` : ''}<div class="chat-pop-a"><button class="btn sm" data-ok>OK</button><button class="btn sm primary" data-resp>Responder</button></div>`;
+  el.innerHTML = `<div class="chat-pop-top">${m.alerta ? '🔔' : '💬'}</div><div class="chat-pop-h">${avatar(quem, '', 'soft')}<div><b>${m.alerta ? h(quem) + ' está chamando sua atenção!' : h(quem)}</b><small>${m.para === 'todos' ? 'Para todos do RH' : 'Para você'} · ${chatHora_(m.t)}</small></div></div>${m.texto ? `<div class="chat-pop-t">${h(m.texto).replace(/\n/g, '<br>')}</div>` : ''}<div class="chat-pop-a"><button class="btn" data-ok>OK, vi</button><button class="btn primary" data-resp>💬 Responder</button></div>`;
   wrap.appendChild(el);
-  $('[data-ok]', el).onclick = () => { el.remove(); chatMarcaVisto_(conv); };
-  $('[data-resp]', el).onclick = () => { el.remove(); chatAbrir_(true, conv); };
+  const fecha = () => { el.remove(); chatMarcaVisto_(conv); if (!wrap.children.length) wrap.classList.remove('on'); };
+  $('[data-ok]', el).onclick = fecha;
+  $('[data-resp]', el).onclick = () => { fecha(); chatAbrir_(true, conv); };
+  setTimeout(() => { const b = $('[data-resp]', el); if (b) b.focus(); }, 50);
 }
 
 /* =====================================================================

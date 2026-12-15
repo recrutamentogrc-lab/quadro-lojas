@@ -1,1 +1,1 @@
-versao: inicio com seu dia e emojis no menu (2026-12-15)
+versao: chat com balao grande no meio da tela e som forte (2026-12-15)

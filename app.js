@@ -1928,6 +1928,7 @@ async function pgAgenda() {
       <span style="position:relative;display:inline-flex"><button class="btn" id="arCalB" title="Abrir o calendário e ir para qualquer data">${ic('calendar')} Calendário</button><input type="date" id="arCal" value="${h(f.dia)}" min="${agSomaF_(hojeL, -60)}" tabindex="-1" aria-hidden="true" style="position:absolute;left:0;bottom:0;width:100%;height:0;opacity:0;pointer-events:none;border:0;padding:0"></span>
       <button class="btn icon ghost" id="arRef" title="Atualizar">${ic('refresh')}</button>
       <button class="btn" id="arRel" title="Relatório: marcadas, realizadas, faltas, canceladas · PDF e Excel">${ic('trend')} Relatório</button>
+      <div class="ar-busca"><div class="input-icon search">${ic('search')}<input class="input" id="arQ" placeholder="Buscar candidato pelo nome" autocomplete="off" value="${h(agBuscaQ_)}"></div><div class="ar-bres hidden" id="arQR"></div></div>
       <span class="spacer"></span>
       ${meu ? `<button class="btn ${A.sab ? '' : 'ghost'}" id="arSab" title="Liga ou desliga os horários de sábado (09h–12h e 13h–16h) no link do candidato">${A.sab ? ic('check') + ' Sábado ativo' : ic('calendar') + ' Atender aos sábados'}</button>` : ''}
       ${meu ? `<button class="btn primary" id="arLink">${ic('share')} Mandar link ao candidato</button>` : `<span class="badge">Agenda de ${h((A.recs.find(r => r.rec === A.rec) || {}).nome || '')}</span>${A.outro ? `<button class="btn primary" id="arLinkO" title="Link de agendamento deste recrutador">${ic('share')} Link de ${h(String(A.outro.nome || '').split(' - ')[0].split(' ')[0])}</button>` : ''}`}
@@ -1952,6 +1953,7 @@ async function pgAgenda() {
     cal.onchange = () => { const d = cal.value; if (!d) return; if (d < agSomaF_(hojeL, -60)) return toast('A agenda mostra até 60 dias para trás.', true); ir(d); };
     $('#arRef').onclick = e => run(e.currentTarget, () => buscar());
     $('#arRel').onclick = () => openAgendaRelatorio();
+    agBuscaBind_(A, ir);
     $$('.ar-day').forEach(b => b.onclick = () => ir(b.dataset.d));
     if ($('#arLink')) $('#arLink').onclick = () => openAgendaLink();
     if ($('#arLinkO')) $('#arLinkO').onclick = () => openAgendaLinkOutro(A.outro);
@@ -1985,6 +1987,37 @@ function agRelLinhas_(j) {
 function agRelConta_(L) {
   const n = k => L.filter(x => x.st === k).length, rea = n('realizada'), fal = n('faltou');
   return { total: L.length, rea, fal, can: n('cancelado'), pend: n('pend'), fut: n('fut'), link: L.filter(x => x.link).length, rem: L.filter(x => x.remarcada).length, comp: rea + fal ? Math.round(rea / (rea + fal) * 100) : null };
+}
+// busca de candidato na agenda: últimos 60 dias e próximos 30, de todos os recrutadores que a pessoa vê
+let agBuscaQ_ = '', agBuscaD_ = null, agBuscaEm_ = 0, agBuscaP_ = null;
+function agBuscaBind_(A, ir) {
+  const inp = $('#arQ'), box = $('#arQR'); if (!inp) return;
+  const hojeL = new Date().toLocaleDateString('sv-SE');
+  const carregar = () => {
+    if (agBuscaD_ && Date.now() - agBuscaEm_ < 120000) return Promise.resolve(agBuscaD_);
+    if (!agBuscaP_) agBuscaP_ = api('agendaRelatorio', { de: agSomaF_(hojeL, -60), ate: agSomaF_(hojeL, 30), rec: A.recs && A.recs.length > 1 ? '' : ((A.meu || {}).rec || '') }, { silent: true }).then(j => { agBuscaD_ = agRelLinhas_(j); agBuscaEm_ = Date.now(); agBuscaP_ = null; return agBuscaD_; }).catch(e => { agBuscaP_ = null; throw e; });
+    return agBuscaP_;
+  };
+  const bd = { realizada: 'b-ok', faltou: 'b-bad', cancelado: '', pend: 'b-warn', fut: 'b-info' };
+  const fmt = d => d.split('-').reverse().join('/');
+  const fecha = () => box.classList.add('hidden');
+  const mostra = async () => {
+    const q = norm(inp.value.trim()); agBuscaQ_ = inp.value;
+    if (q.length < 2) { fecha(); return; }
+    box.classList.remove('hidden');
+    if (!agBuscaD_ || Date.now() - agBuscaEm_ >= 120000) box.innerHTML = '<div class="muted" style="padding:12px">Buscando…</div>';
+    let L; try { L = await carregar(); } catch (e) { box.innerHTML = `<div class="muted" style="padding:12px">${h(e.message)}</div>`; return; }
+    if (norm(inp.value.trim()) !== q) return;
+    const tel = q.replace(/\D/g, '');
+    const R = L.filter(x => norm(x.nome).includes(q) || (tel.length >= 4 && String(x.tel || '').includes(tel))).sort((a, b) => (b.dia + b.h).localeCompare(a.dia + a.h)).slice(0, 40);
+    box.innerHTML = R.length ? `<div class="faint" style="font-size:11.5px;padding:8px 12px 4px">${R.length} entrevista(s) · últimos 60 dias e próximos 30</div>` + R.map(x => `<button class="ar-bit" data-d="${x.dia}"><div><b>${h(x.nome)}</b><small>${h(fmt(x.dia))} às ${h(x.h)}${x.vaga ? ' · ' + h(x.vaga) : ''}${x.recNome ? ' · ' + h(String(x.recNome).split(' - ')[0]) : ''}${x.remarcada ? ' · remarcada' : ''}</small></div><span class="badge ${bd[x.st] || ''}">${h(AG_REL_ST_[x.st] || x.st)}</span></button>`).join('') : '<div class="muted" style="padding:12px">Nenhuma entrevista encontrada com esse nome.</div>';
+    $$('.ar-bit', box).forEach(b => b.onclick = () => { fecha(); ir(b.dataset.d); });
+  };
+  let t = null;
+  inp.oninput = () => { clearTimeout(t); t = setTimeout(mostra, 250); };
+  inp.onfocus = () => { if (inp.value.trim().length >= 2) mostra(); else carregar().catch(() => {}); };
+  inp.onkeydown = e => { if (e.key === 'Escape') { inp.value = ''; agBuscaQ_ = ''; fecha(); } };
+  if (!window.__agBuscaDoc) { window.__agBuscaDoc = 1; document.addEventListener('mousedown', e => { const b = $('#arQR'); if (b && !e.target.closest('.ar-busca')) b.classList.add('hidden'); }); }
 }
 function openAgendaRelatorio() {
   const A = S.agenda || {}, hojeL = new Date().toLocaleDateString('sv-SE'), ini = agSegunda_(hojeL);
@@ -3525,6 +3558,7 @@ function renderShell() {
         <button class="btn ghost icon desk-only" id="btnTheme" title="Tema claro/escuro">${ic(document.documentElement.dataset.theme === 'light' ? 'moon' : 'sun')}</button>
         <button class="btn ghost icon" id="btnRefresh" title="Atualizar dados">${ic('refresh')}</button>
       </header>
+      <div class="subtabs hidden" id="subTabs"></div>
       <main class="content" id="view"></main>
     </div>
   </div>
@@ -3584,8 +3618,7 @@ function updateShell() {
     <div class="sb-label">Recrutamento</div>
     ${navItem('/vagas', ic('briefcase'), 'Vagas', `<span class="cnt hot">${S.tot.vagas}</span><span class="badge-mini"></span>`)}
     ${navItem('/contratacoes', ic('userplus'), 'Contratações', nC ? `<span class="cnt">${nC}</span>` : '')}
-    ${podeFichas() ? navItem('/fichas', ic('file'), 'Fichas de candidatos', fichasNovas() ? `<span class="cnt hot">${fichasNovas()}</span>` : '<span class="new">novo</span>') : ''}
-    ${podeAgenda() ? navItem('/agenda', ic('calendar'), 'Agenda', agendaNovos() ? `<span class="cnt hot">${agendaNovos()}</span>` : '<span class="new">novo</span>') : ''}
+    ${podeAgenda() || podeFichas() ? (() => { const n = (podeAgenda() ? agendaNovos() : 0) + (podeFichas() ? fichasNovas() : 0); return `<a class="nav" href="#${podeAgenda() ? '/agenda' : '/fichas'}" data-nav="${podeAgenda() ? '/agenda' : '/fichas'}" data-nav2="${podeAgenda() && podeFichas() ? '/fichas' : ''}" title="Agenda e fichas de candidatos">${ic('calendar')}<span class="lbl">${podeAgenda() && podeFichas() ? 'Agenda e fichas' : podeAgenda() ? 'Agenda' : 'Fichas de candidatos'}</span>${n ? `<span class="cnt hot">${n}</span>` : ''}</a>`; })() : ''}
     ${podeTestes() ? navItem('/testes', ic('check'), 'Testes', testesNovos() ? `<span class="cnt hot">${testesNovos()}</span>` : '<span class="new">novo</span>') : ''}
     ${temMob() ? navItem('/mobilidade', ic('car'), 'Mobilidade') : ''}
     ${!isAdmin() && S.user.podeConvidar ? `<a class="nav" href="#" id="navConv" title="Links de convite">${ic('link')}<span class="lbl">Links de convite</span></a>` : ''}
@@ -5856,6 +5889,13 @@ function dpForm(aba, r) {
   });
 }
 
+/* sub-abas de páginas agrupadas (Agenda | Fichas de candidatos) */
+function subTabs_(page) {
+  const el = $('#subTabs'); if (!el) return;
+  const T = (page === 'agenda' || page === 'fichas') && podeAgenda() && podeFichas() ? [['agenda', '/agenda', 'calendar', 'Agenda', agendaNovos()], ['fichas', '/fichas', 'file', 'Fichas de candidatos', fichasNovas()]] : null;
+  el.classList.toggle('hidden', !T);
+  el.innerHTML = T ? `<div class="seg subtabs-in">${T.map(([k, href, i, t, n]) => `<a href="#${href}" class="${k === page ? 'on' : ''}">${ic(i)}<span>${t}</span>${n ? `<span class="cnt hot">${n}</span>` : ''}</a>`).join('')}</div>` : '';
+}
 /* ---------------- router ---------------- */
 function route(keep) {
   S.rt = (S.rt || 0) + 1;
@@ -5863,7 +5903,8 @@ function route(keep) {
   S.charts.forEach(c => c.destroy()); S.charts = [];
   const hash = location.hash.replace(/^#/, '') || '/inicio';
   const [, page, arg] = hash.split('/');
-  $$('#sbNav .nav, .mbar a[data-nav]').forEach(a => a.classList.toggle('active', hash.startsWith(a.dataset.nav)));
+  $$('#sbNav .nav, .mbar a[data-nav]').forEach(a => a.classList.toggle('active', hash.startsWith(a.dataset.nav) || (!!a.dataset.nav2 && hash.startsWith(a.dataset.nav2))));
+  subTabs_(page);
   const nAt = $('#sbNav .nav.active'), gAt = nAt && nAt.closest('.sb-grp.fech'); if (gAt) { gAt.classList.remove('fech'); gAt.previousElementSibling.classList.remove('fech'); }
   const v = $('#view');
   v.innerHTML = '';

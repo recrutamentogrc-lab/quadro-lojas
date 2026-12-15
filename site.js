@@ -60,11 +60,15 @@
 
   function nomeGrupo(n) {
     const t = n.toLowerCase();
-    if (t.includes('vis')) return 'Início';
-    if (t.includes('departamento')) return 'Dep. Pessoal';
-    if (t.includes('cargos')) return 'Cargos';
-    if (t.includes('administra')) return 'Admin';
-    return n.charAt(0).toUpperCase() + n.slice(1).toLowerCase().replace('e salários', 'e salários');
+    if (t.includes('vis')) return '🏠 Início';
+    if (t.includes('departamento')) return '📋 Dep. Pessoal';
+    if (t.includes('loja')) return '🏪 Lojas';
+    if (t.includes('pessoa')) return '👥 Pessoas';
+    if (t.includes('recrut')) return '🎯 Recrutamento';
+    if (t.includes('cargos')) return '💰 Cargos';
+    if (t.includes('administra')) return '⚙️ Admin';
+    if (t.includes('solicita')) return '📝 Solicitações';
+    return n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
   }
 
   function montarMenu() {
@@ -74,7 +78,7 @@
     gs.forEach(g => {
       if (g.itens.length === 1) {
         const a = clone(g.itens[0]); a.classList.add('tn-link');
-        const l = a.querySelector('.lbl'); if (l && /vis/i.test(g.nome)) l.textContent = 'Dashboard';
+        const l = a.querySelector('.lbl'); if (l && /vis/i.test(g.nome)) l.textContent = '🏠 Início';
         if (l) l.textContent = l.textContent.replace(/^Simulador de escalas$/i, 'Escalas');
         box.appendChild(a); return;
       }

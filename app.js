@@ -3700,7 +3700,7 @@ function updateShell() {
   const nE = (S.data.experiencias || []).filter(e => e._exp && e._dias <= 7).length;
   $('#sbNav').innerHTML = `
     <div class="sb-label">Visão geral</div>
-    ${navItem('/inicio', ic('home'), 'Dashboard')}
+    ${navItem('/inicio', ic('home'), 'Início')}
     <div class="sb-label">Lojas</div>
     ${nl.filter(l => !isAdmLoja(l)).map(l => navItem('/loja/' + l.key, lojaDot_(l), l.nome, (l.nova ? '<span class="new">NOVA</span>' : '') + (l.st.vagas ? `<span class="cnt ${l.st.vagas > 5 ? 'hot' : ''}" title="Vagas abertas">${l.st.vagas}</span><span class="badge-mini"></span>` : ''))).join('')}
     ${nl.filter(isAdmLoja).map(l => navItem('/loja/' + l.key, `<span class="dot" style="background:linear-gradient(135deg,#fde68a,#f5c451 45%,#b8860b);color:#1a1204;font-size:11px">★</span>`, 'Administrativo', l.st.vagas ? `<span class="cnt">${l.st.vagas}</span>` : '')).join('')}
@@ -6270,8 +6270,43 @@ function openNiverRel() {
   });
 }
 
+// "Seu dia": atalhos e um resumo rápido do que importa hoje (agenda, ciclo, prazos, pendências)
+function diaHTML_() {
+  const hoje = todayISO(), hr = new Date().getHours(), nome = String((S.user || {}).nome || '').split(' ')[0];
+  const sau = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
+  const dataExt = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
+  const cards = [];
+  if (podeAgenda()) {
+    const A = agCache_('', agSegunda_(hoje)), D = A && (A.dias || []).find(d => d.dia === hoje), L = D ? Object.entries(D.s || {}).filter(([, o]) => o && ['marcado', 'realizada', 'faltou'].includes(o.st)).sort((a, b) => a[0].localeCompare(b[0])) : null;
+    const agora = new Date().toTimeString().slice(0, 5), prox = L && L.find(([hh, o]) => o.st === 'marcado' && hh >= agora);
+    cards.push({ e: '📅', t: 'Entrevistas hoje', v: L ? L.length : '…', s: !L ? 'Carregando a agenda' : prox ? `Próxima: ${prox[0]} · ${String(prox[1].nome).split(' ').slice(0, 2).join(' ')}` : L.length ? `${L.filter(x => x[1].st === 'realizada').length} realizada(s) · ${L.filter(x => x[1].st === 'faltou').length} falta(s)` : 'Nenhuma marcada', href: '#/agenda', c: '#3b82f6' });
+  }
+  if (typeof podeCiclos === 'function' && podeCiclos()) { const c = cicAtual_(); cards.push({ e: '🎯', t: 'Ciclo de admissão', v: cicBR_(c.adm).slice(0, 5), s: c.etapa ? 'Hoje: ' + c.etapa.t : c.prox ? 'Próxima: ' + c.prox.t + ' em ' + cicBR_(cicSoma_(c.adm, c.prox.o)).slice(0, 5) : '', href: '#/ciclos', c: '#f97316' }); }
+  const vagas = S.all.filter(r => r.vagaAberta).length;
+  cards.push({ e: '💼', t: 'Vagas em aberto', v: vagas, s: `${S.all.filter(r => r.vagaAberta && (r.dias || 0) > 30).length} com mais de 30 dias`, href: '#/vagas', c: '#ef4444' });
+  const pend = ((S.data.contratacoes || {}).rows || []).filter(r => r._pend).length;
+  if (!isGestor()) cards.push({ e: '🧾', t: 'Contratações pendentes', v: pend, s: pend ? 'Aguardando alocação no quadro' : 'Tudo alocado', href: '#/contratacoes', c: '#8b5cf6' });
+  const exp = (S.data.experiencias || []).filter(e => e._exp && e._dias <= 7).length;
+  cards.push({ e: '⏳', t: 'Experiências vencendo', v: exp, s: 'Nos próximos 7 dias', href: '#/experiencias', c: '#eab308' });
+  const dp = typeof dpAlerta === 'function' ? dpAlerta().length : 0;
+  if (dp) cards.push({ e: '🚪', t: 'Desligamentos programados', v: dp, s: 'Nos próximos 10 dias', href: '#/experiencias', c: '#dc2626' });
+  if (isAdmin() && S.notif && S.notif.pendentes) cards.push({ e: '✅', t: 'Aprovações pendentes', v: S.notif.pendentes, s: 'Aguardando sua decisão', href: '#/aprovacoes', c: '#16a34a' });
+  const at = [['📅', 'Agenda', '#/agenda', podeAgenda()], ['💼', 'Vagas', '#/vagas', true], ['🧾', 'Contratações', '#/contratacoes', !isGestor()], ['🎯', 'Ciclos', '#/ciclos', typeof podeCiclos === 'function' && podeCiclos()], ['📄', 'Fichas', '#/fichas', podeFichas()], ['⏳', 'Experiências', '#/experiencias', true], ['🚪', 'Desligamentos', '#/desligamentos', !isGestor()], ['💬', 'Chat do RH', '#chat', !!(typeof CHAT !== 'undefined' && chatPode_())], ['🔎', 'Buscar pessoa', '#busca', true]].filter(x => x[3]);
+  return `<div class="dia-hd"><div><h2>${sau}, ${h(nome)}! 👋</h2><span>${h(dataExt.charAt(0).toUpperCase() + dataExt.slice(1))}</span></div></div>
+    <div class="dia-at">${at.map(([e, t, href]) => `<a class="dia-b" href="${href}" data-at="${href}"><span>${e}</span><b>${t}</b></a>`).join('')}</div>
+    <div class="dia-cards">${cards.map(x => `<a class="card dia-c" href="${x.href}" style="--dc:${x.c}"><span class="dia-e">${x.e}</span><div><small>${h(x.t)}</small><b>${h(String(x.v))}</b><span>${h(x.s)}</span></div></a>`).join('')}</div>`;
+}
+function diaBind_() {
+  $$('[data-at="#chat"]').forEach(a => a.onclick = e => { e.preventDefault(); if (typeof chatAbrir_ === 'function' && $('#chatBox')) chatAbrir_(true); });
+  $$('[data-at="#busca"]').forEach(a => a.onclick = e => { e.preventDefault(); const q = $('#gq'); if (q) q.focus(); });
+  // agenda do dia: busca em segundo plano e atualiza o cartão
+  if (podeAgenda() && !DEMO && !diaBind_.ok) {
+    diaBind_.ok = 1; const rt = S.rt;
+    api('agendaList', { rec: '', de: agSegunda_(todayISO()), n: 7 }, { silent: true }).then(j => { agCacheGrava_(j); diaBind_.ok = 0; if (S.rt === rt && $('#diaBox')) { $('#diaBox').innerHTML = diaHTML_(); diaBind_.ok = 1; diaBind_(); diaBind_.ok = 0; } }).catch(() => { diaBind_.ok = 0; });
+  }
+}
 function pgDash() {
-  setTitle('Dashboard', 'Vagas em aberto por loja');
+  setTitle('Início', 'Seu dia e as vagas em aberto por loja');
   const L = S.data.lojas, vagas = S.all.filter(r => r.vagaAberta);
   const nL = l => vagas.filter(r => r.loja === l.key).length;
   const com = L.filter(l => nL(l)).length, max = Math.max(1, ...L.map(nL));
@@ -6288,7 +6323,8 @@ function pgDash() {
   };
   const ord = L.slice().sort((a, b) => nL(b) - nL(a) || String(a.num).localeCompare(String(b.num)));
   $('#view').innerHTML = `
-  <div class="card dv-hero">
+  <div id="diaBox">${diaHTML_()}</div>
+  <div class="card dv-hero mt">
     <div class="dv-hero-txt"><div class="dv-stats"><div><span class="dv-eb">Vagas em aberto</span><b class="dv-tot">${vagas.length}</b>
       <div class="muted" style="font-size:13.5px">${com ? `${com} de ${L.length} lojas com vagas` : 'Todas as lojas estão com o quadro completo'}</div></div>
       <div class="dv-ativos"><span class="dv-eb">Colaboradores ativos</span><b class="dv-tot dv-tot2">${fmt(ativosTot, 0)}</b>
@@ -6298,7 +6334,7 @@ function pgDash() {
   </div>
   <div id="dvNiver" class="mt"></div>
   <div class="dv-cards mt">${ord.map(card).join('')}</div>`;
-  niverDash_();
+  niverDash_(); diaBind_();
   $$('#view [data-vl]').forEach(a => a.onclick = () => { if (a.dataset.vl) window.__grcVagaLoja = a.dataset.vl; });
 }
 function storeCard(l) {

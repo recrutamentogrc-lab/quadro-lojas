@@ -66,6 +66,8 @@ const ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
@@ -3319,6 +3321,7 @@ function hcmExpCarregar_(forcar) {
 function afterBoot() {
   if (liveBooted) return; liveBooted = true;
   setTimeout(dpCarregar_, 3000); setInterval(dpCarregar_, 30 * 60000);
+  setTimeout(chatIniciar_, 1500);
   setTimeout(() => hcmExpCarregar_(), 2500);
   startPolling(); initOneSignal(); carregarAcessoSel(); carregarAcessoMob(); carregarAcessoEsc(); carregarFotos(); filaStart_();
   if (isAdmin() && !DEMO) setTimeout(() => usersBuscar_().catch(() => {}), 4000); // deixa a aba Acessos pronta
@@ -5993,28 +5996,35 @@ function diasBadge(d) {
   if (d == null) return '<span class="faint">—</span>';
   return `<span class="badge ${d > 30 ? 'b-bad' : d > 15 ? 'b-warn' : 'b-ok'}">${d} d</span>`;
 }
-// filtro com seleção múltipla (valor salvo como 'A||B||C'; vazio = todos)
+// filtro com seleção múltipla (valor salvo como 'A||B||C'; vazio = todos).
+// Um <input hidden> com o id do filtro guarda o valor e dispara 'change' — assim o bind() de cada página continua igual.
 const msVals = s => String(s || '').split('||').filter(Boolean);
 const msTem = (s, v) => !s || msVals(s).includes(v);
+const msTxt_ = (sel, all) => !sel.length ? all : sel.length === 1 ? sel[0] : sel.length + ' selecionados';
 function multiSelHTML(id, label, values, cur, allLabel = 'Todos') {
+  values = values.filter(v => v != null && v !== '');
   const sel = msVals(cur).filter(v => values.includes(v));
-  const txt = !sel.length ? allLabel : sel.length === 1 ? sel[0] : sel.length + ' selecionados';
-  return `<div class="msel" id="${id}" data-label="${h(label)}"><button type="button" class="input msel-b ${sel.length ? 'on' : ''}" title="${h(label)}${sel.length ? ': ' + h(sel.join(', ')) : ''}">${h(label)}: ${h(txt)} ${ic('chevron')}</button><div class="msel-p hidden"><div class="msel-top"><input class="input" placeholder="Buscar" data-msq><button type="button" class="btn sm ghost" data-msclr>Limpar</button></div><div class="msel-l">${values.map(v => `<label><input type="checkbox" value="${h(v)}" ${sel.includes(v) ? 'checked' : ''}> <span>${h(v)}</span></label>`).join('')}</div></div></div>`;
+  return `<div class="msel" data-label="${h(label)}" data-all="${h(allLabel)}"><input type="hidden" id="${id}" value="${h(sel.join('||'))}"><button type="button" class="input msel-b ${sel.length ? 'on' : ''}" title="${h(label)}${sel.length ? ': ' + h(sel.join(', ')) : ''}"><span>${h(label)}: ${h(msTxt_(sel, allLabel))}</span>${ic('chevron')}</button><div class="msel-p hidden"><div class="msel-top"><input class="input" placeholder="Buscar" data-msq><button type="button" class="btn sm ghost" data-msclr>Limpar</button></div><div class="msel-l">${values.map(v => `<label><input type="checkbox" value="${h(v)}" ${sel.includes(v) ? 'checked' : ''}> <span>${h(v)}</span></label>`).join('')}</div></div></div>`;
 }
-function multiSelBind(id, onChange) {
-  const box = $('#' + id); if (!box) return;
-  const p = $('.msel-p', box), b = $('.msel-b', box), lbl = box.dataset.label;
-  const val = () => $$('input[type=checkbox]', box).filter(c => c.checked).map(c => c.value);
-  const pinta = () => { const v = val(); b.classList.toggle('on', !!v.length); b.innerHTML = `${h(lbl)}: ${h(!v.length ? 'Todos' : v.length === 1 ? v[0] : v.length + ' selecionados')} ${ic('chevron')}`; };
-  const fora = e => { if (!box.contains(e.target)) { p.classList.add('hidden'); document.removeEventListener('mousedown', fora); } };
-  b.onclick = () => { const abre = p.classList.contains('hidden'); $$('.msel-p').forEach(x => x.classList.add('hidden')); if (abre) { p.classList.remove('hidden'); const q = $('[data-msq]', p); q.value = ''; $$('label', p).forEach(l => l.style.display = ''); setTimeout(() => q.focus(), 0); document.addEventListener('mousedown', fora); } };
-  $('[data-msq]', p).oninput = e => { const q = norm(e.target.value); $$('label', p).forEach(l => { l.style.display = !q || norm(l.textContent).includes(q) ? '' : 'none'; }); };
-  $('[data-msclr]', p).onclick = () => { $$('input[type=checkbox]', p).forEach(c => c.checked = false); pinta(); onChange(''); };
-  $$('input[type=checkbox]', p).forEach(c => c.onchange = () => { pinta(); onChange(val().join('||')); });
-}
-function selectHTML(id, label, values, cur, allLabel = 'Todos') {
-  return `<select class="input" id="${id}" title="${h(label)}"><option value="">${h(label)}: ${allLabel}</option>${values.map(v => `<option ${v === cur ? 'selected' : ''} value="${h(v)}">${h(v)}</option>`).join('')}</select>`;
-}
+(function msDelegar_() {
+  const muda = box => {
+    const v = $$('.msel-l input[type=checkbox]', box).filter(c => c.checked).map(c => c.value), hid = box.querySelector('input[type=hidden]'), b = box.querySelector('.msel-b');
+    b.classList.toggle('on', !!v.length); b.title = box.dataset.label + (v.length ? ': ' + v.join(', ') : '');
+    b.querySelector('span').textContent = box.dataset.label + ': ' + msTxt_(v, box.dataset.all || 'Todos');
+    hid.value = v.join('||'); hid.dispatchEvent(new Event('change'));
+  };
+  document.addEventListener('click', e => {
+    const bt = e.target.closest('.msel-b');
+    if (bt) { const p = bt.parentElement.querySelector('.msel-p'), abre = p.classList.contains('hidden'); $$('.msel-p').forEach(x => x.classList.add('hidden')); if (abre) { p.classList.remove('hidden'); const q = p.querySelector('[data-msq]'); q.value = ''; $$('label', p).forEach(l => l.style.display = ''); setTimeout(() => q.focus(), 0); } return; }
+    const clr = e.target.closest('[data-msclr]');
+    if (clr) { const box = clr.closest('.msel'); $$('.msel-l input', box).forEach(c => c.checked = false); muda(box); return; }
+    if (!e.target.closest('.msel')) $$('.msel-p').forEach(x => x.classList.add('hidden'));
+  });
+  document.addEventListener('change', e => { if (e.target.matches('.msel-l input[type=checkbox]')) muda(e.target.closest('.msel')); });
+  document.addEventListener('input', e => { if (e.target.matches('[data-msq]')) { const q = norm(e.target.value); $$('label', e.target.closest('.msel-p')).forEach(l => { l.style.display = !q || norm(l.textContent).includes(q) ? '' : 'none'; }); } });
+})();
+// filtros de lista: todos com seleção múltipla
+function selectHTML(id, label, values, cur, allLabel = 'Todos') { return multiSelHTML(id, label, values, cur, allLabel); }
 const EXP_TIT = { vagas: 'Vagas', experiencias: 'Contratos de experiência', historico: 'Histórico de alterações', sla_vagas_abertas: 'SLA · vagas abertas', sla_vagas_fechadas: 'SLA · vagas fechadas', desligamentos: 'Desligamentos', contratacoes: 'Contratações' };
 function expTitulo(name) { if (/_treino$/.test(name)) return expTitulo(name.replace(/_treino$/, '')) + ' · Em treinamento'; return EXP_TIT[name] || (name.indexOf('quadro_') === 0 ? 'Quadro · ' + ((lojaBy(name.slice(7).toUpperCase()) || {}).nome || name.slice(7)) : name); }
 function exportCSV(name, head, rows) {
@@ -6392,7 +6402,7 @@ function pgLoja(l) {
   const filt = () => {
     const q = norm(f.q);
     const sf = (SIT.find(x => x[0] === (f.sit || '')) || SIT[0])[2];
-    return l.rows.filter(r => (!adm || !f.sen || (f.sen === '__none' ? (r.nome && senOf(r) === SEN_NADA) : (r.nome && senOf(r).k === f.sen))) && (!q || norm(r.nome).includes(q) || norm(r.funcao).includes(q)) && msTem(f.setor, r.setor) && msTem(f.func, r.funcao) && (!f.contr || r.contrato === f.contr) && (!f.tag || r.tags.includes(f.tag)) && sf(r));
+    return l.rows.filter(r => (!adm || !f.sen || (f.sen === '__none' ? (r.nome && senOf(r) === SEN_NADA) : (r.nome && senOf(r).k === f.sen))) && (!q || norm(r.nome).includes(q) || norm(r.funcao).includes(q)) && msTem(f.setor, r.setor) && msTem(f.func, r.funcao) && msTem(f.contr, r.contrato) && (!f.tag || msVals(f.tag).some(t => r.tags.includes(t))) && sf(r));
   };
   const drawChips = () => {
     $('#sitChips').innerHTML = SIT.map(([k, t, fn]) => { const n = l.rows.filter(fn).length; return (k && !n) ? '' : `<span class="chip ${(f.sit || '') === k ? 'on' : ''}" data-k="${k}">${t} <span class="n">${n}</span></span>`; }).join('') + (Object.values(f).some(Boolean) ? `<span class="chip" id="clr">${ic('eraser')} Limpar filtros</span>` : '');
@@ -6495,9 +6505,7 @@ function pgLoja(l) {
     }
   };
   const bind = (id, k) => { const el = $('#' + id); el.oninput = el.onchange = () => { f[k] = el.value; saveF(); drawChips(); draw(); }; };
-  bind('fq', 'q'); bind('fContr', 'contr'); bind('fTag', 'tag');
-  multiSelBind('fSetor', v => { f.setor = v; saveF(); drawChips(); draw(); });
-  multiSelBind('fFunc', v => { f.func = v; saveF(); drawChips(); draw(); });
+  bind('fq', 'q'); bind('fSetor', 'setor'); bind('fFunc', 'func'); bind('fContr', 'contr'); bind('fTag', 'tag');
   $('#exp').onclick = () => exportCSV('quadro_' + l.key.toLowerCase() + (f.sit === 'treino' || /TREINAMENTO/.test(norm(f.tag)) ? '_treino' : ''), ['Loja', 'Setor', 'QT', 'Colaborador', 'Função', 'Contrato', 'Situação', 'Tag', 'Tempo de empresa'], filt().map(r => [l.nome, r.setor, fmt(r.qt), r.nome, r.funcao, r.contrato, r.situacao, r.tag, r.tempo]));
   if ($('#lReq')) $('#lReq').onclick = () => openRequisicao({ loja: l.key });
   if ($('#selTog')) $('#selTog').onclick = () => { SEL.on[fk] = !SEL.on[fk]; if (!SEL.on[fk]) SEL.set.clear(); route(true); };
@@ -6914,6 +6922,20 @@ function agruparVagas(rows) {
   });
   return [...m.values()].map(g => Object.assign(g, { etapasTxt: Object.entries(g.etapas).map(([e, n]) => n > 1 ? e + ' (' + n + ')' : e).join(', '), respTxt: [...g.resp].join(', ') }));
 }
+// vagas em cards: uma seção por loja, um card por setor, com as funções e o total de vagas
+function drawVagaCards(body, rows, abrir) {
+  if (!rows.length) { body.innerHTML = `<div class="card empty" style="text-align:center;padding:40px"><b>Nenhuma vaga com estes filtros</b></div>`; return; }
+  const porLoja = {}; rows.forEach(r => { (porLoja[r.loja] = porLoja[r.loja] || []).push(r); });
+  const ordemL = S.data.lojas.map(l => l.key).filter(k => porLoja[k]);
+  body.innerHTML = ordemL.map(k => {
+    const l = lojaBy(k) || {}, R = porLoja[k], set = {};
+    R.forEach(r => { const s = set[r.setor] = set[r.setor] || { n: 0, fut: 0, f: {} }; const fx = s.f[r.funcao] = s.f[r.funcao] || { n: 0, fut: 0, dias: 0 }; if (r.vagaFutura && !r.vagaAberta) { s.fut++; fx.fut++; } else { s.n++; fx.n++; } fx.dias = Math.max(fx.dias, r.dias || 0); });
+    const tot = R.filter(r => !(r.vagaFutura && !r.vagaAberta)).length, fut = R.length - tot;
+    const cards = Object.entries(set).sort((a, b) => (b[1].n + b[1].fut) - (a[1].n + a[1].fut)).map(([sn, s]) => `<div class="vc-card"><div class="vc-h"><b>${h(sn)}</b>${s.n ? `<span class="vc-n" title="Vagas em aberto">${s.n}</span>` : `<span class="vc-n fut" title="Somente vagas futuras">+${s.fut}</span>`}</div><div class="vc-fs">${Object.entries(s.f).sort((a, b) => (b[1].n + b[1].fut) - (a[1].n + a[1].fut)).map(([fn, x]) => `<button class="vc-f" data-g="${h(JSON.stringify({ loja: k, setor: sn, funcao: fn }))}" title="Ver as vagas desta função"><span>${h(fn)}${x.dias > 30 ? ` <i class="vc-old" title="Aberta há ${x.dias} dias">${x.dias}d</i>` : ''}</span><b>${x.n ? x.n : ''}${x.fut ? `<small> +${x.fut} fut.</small>` : ''}</b></button>`).join('')}</div>${s.fut ? `<div class="vc-ft">${s.fut} vaga(s) futura(s)</div>` : ''}</div>`).join('');
+    return `<section class="vc-loja" style="--lc:${l.color || '#64748b'}"><div class="vc-lh"><span class="vc-dot"></span><h3>${h(l.nome ? 'Loja ' + l.num + ' · ' + l.nome : k)}</h3><span class="vc-tot"><b>${tot}</b> vaga(s) em aberto${fut ? ` · ${fut} futura(s)` : ''}</span></div><div class="vc-grid">${cards}</div></section>`;
+  }).join('');
+  $$('.vc-f', body).forEach(b => b.onclick = () => abrir(JSON.parse(b.dataset.g)));
+}
 function pgVagas() {
   setTitle('Vagas', 'Todas as vagas do quadro, por loja');
   const f = getF('vagas');
@@ -6927,7 +6949,7 @@ function pgVagas() {
   const D = S.data;
   const fech30 = (D.vagasFechadas || []).filter(v => { const d = daysTo(parseISO(v.fechamento)); return d != null && d >= -30; });
   const tF = (D.vagasFechadas || []).filter(v => v.abertura && v.fechamento).map(v => (parseISO(v.fechamento) - parseISO(v.abertura)) / 864e5);
-  const view = getV('vagas2', 'agrupado');
+  const view = getV('vagas3', 'cards');
   const v = $('#view');
   v.innerHTML = `
   <div class="grid g4">
@@ -6936,7 +6958,7 @@ function pgVagas() {
     ${kpi({ lbl: 'Tempo médio em aberto', val: comD.length ? Math.round(sum(comD, r => r.dias) / comD.length) + ' <small>dias</small>' : '—', sub: `${comD.filter(r => r.dias > 30).length} acima de 30 dias`, icon: 'clock', c: 'c-blue' })}
     ${kpi({ lbl: 'Fechadas nos últimos 30 dias', val: fech30.length, sub: tF.length ? `Média de ${Math.round(sum(tF) / tF.length)} dias para fechar` : 'Registradas pelo sistema', icon: 'trend', c: 'c-green' })}
   </div>
-  <div class="chips mt" id="lojaChips"></div>
+  <div class="chips mt vc-tabs" id="lojaChips"></div>
   <div class="toolbar">
     <div class="input-icon search">${ic('search')}<input class="input" id="vq" placeholder="Buscar função ou setor" value="${h(f.q || '')}" style="width:100%"></div>
     ${selectHTML('vSetor', 'Setor', uniq(all.map(r => r.setor)).sort(), f.setor)}
@@ -6945,22 +6967,23 @@ function pgVagas() {
     ${selectHTML('vContr', 'Contrato', uniq(all.map(r => r.contrato)).sort(), f.contr)}
     <label class="chip ${f.fut === '1' ? 'on' : ''}" id="vFut">${ic('door')} Incluir vagas futuras</label>
     <span class="spacer"></span>
-    <div class="seg" id="vw"><button data-v="agrupado">${ic('grid')}<span class="desk-only">Agrupado</span></button><button data-v="lista">${ic('list')}<span class="desk-only">Lista</span></button><button data-v="kanban">${ic('kanban')}<span class="desk-only">Funil</span></button><button data-v="funcao">${ic('table')}<span class="desk-only">Por função</span></button></div>
+    <div class="seg" id="vw"><button data-v="cards" title="Cards por loja e setor">${ic('grid')}<span class="desk-only">Cards</span></button><button data-v="agrupado">${ic('grid')}<span class="desk-only">Agrupado</span></button><button data-v="lista">${ic('list')}<span class="desk-only">Lista</span></button><button data-v="kanban">${ic('kanban')}<span class="desk-only">Funil</span></button><button data-v="funcao">${ic('table')}<span class="desk-only">Por função</span></button></div>
     <button class="btn" id="vPdf" title="Gerar PDF para compartilhar">${ic('file')} PDF</button>
     <button class="btn" id="vExp" title="Exportar Excel / PDF">${ic('download')}</button>
   </div>
   <div id="vBulk" class="bulk hidden"></div>
   <div id="vBody"></div>`;
-  const filt = () => { const q = norm(f.q); return base().filter(r => (!f.loja || r.loja === f.loja) && (!q || norm(r.funcao + ' ' + r.setor).includes(q)) && (!f.setor || r.setor === f.setor) && (!f.func || r.funcao === f.func) && (!f.etapa || r.etapa === f.etapa) && (!f.contr || r.contrato === f.contr)); };
+  const filt = () => { const q = norm(f.q); return base().filter(r => (!f.loja || r.loja === f.loja) && (!q || norm(r.funcao + ' ' + r.setor).includes(q)) && msTem(f.setor, r.setor) && msTem(f.func, r.funcao) && msTem(f.etapa, r.etapa) && msTem(f.contr, r.contrato)); };
   const drawChips = () => {
-    $('#lojaChips').innerHTML = `<span class="chip ${!f.loja ? 'on' : ''}" data-k="">Todas as lojas <span class="n">${base().length}</span></span>` + L.map(l => `<span class="chip ${f.loja === l.key ? 'on' : ''}" data-k="${l.key}" style="--lc:${l.color}"><span class="loja-pill" style="--lc:${l.color}"><i></i></span>Loja ${l.num} · ${h(l.nome)} <span class="n">${base().filter(r => r.loja === l.key).length}</span></span>`).join('');
+    $('#lojaChips').innerHTML = `<span class="chip ${!f.loja ? 'on' : ''}" data-k="">Todas as lojas <span class="n">${base().length}</span></span>` + L.filter(l => f.loja === l.key || base().some(r => r.loja === l.key)).map(l => `<span class="chip ${f.loja === l.key ? 'on' : ''}" data-k="${l.key}" style="--lc:${l.color}"><span class="loja-pill" style="--lc:${l.color}"><i></i></span>Loja ${l.num} · ${h(l.nome)} <span class="n">${base().filter(r => r.loja === l.key).length}</span></span>`).join('');
     $$('#lojaChips .chip').forEach(c => c.onclick = () => { f.loja = c.dataset.k; saveF(); drawChips(); draw(); });
   };
-  $$('#vw button').forEach(b => { b.classList.toggle('on', b.dataset.v === view); b.onclick = () => { setV('vagas2', b.dataset.v); route(); }; });
+  $$('#vw button').forEach(b => { b.classList.toggle('on', b.dataset.v === view); b.onclick = () => { setV('vagas3', b.dataset.v); route(); }; });
   const draw = () => {
     const rows = filt(), body = $('#vBody');
     if (view === 'kanban') return drawKanban(body, rows);
     if (view === 'funcao') return drawMatrix(body, rows);
+    if (view === 'cards') return drawVagaCards(body, rows, (g) => { f.loja = g.loja; f.setor = g.setor; f.func = g.funcao; saveF(); setV('vagas3', 'lista'); route(); });
     if (view === 'agrupado') {
       const G = agruparVagas(rows);
       return table(body, 'vagasG', [
@@ -6973,7 +6996,7 @@ function pgVagas() {
         { t: 'Mais antiga', k: 'maxDias', r: g => diasBadge(g.maxDias) },
         { t: 'Etapas', k: 'etapasTxt', r: g => h(g.etapasTxt || '—') },
         { t: 'Responsável', k: 'respTxt', r: g => h(g.respTxt || '—') }
-      ], G, g => { f.loja = g.loja; f.setor = g.setor; f.func = g.funcao; saveF(); setV('vagas2', 'lista'); route(); });
+      ], G, g => { f.loja = g.loja; f.setor = g.setor; f.func = g.funcao; saveF(); setV('vagas3', 'lista'); route(); });
     }
     selScope('vagas');
     const vsel = canEdit();
@@ -7108,7 +7131,7 @@ function pgExp() {
   $$('#eProg [data-pde]').forEach(b => b.onclick = () => { const x = dpLista_().find(y => y.id === b.dataset.pde); if (x) openProgDesl(x); });
   const progDe = e => dpAtivos().find(x => norm(x.nome) === norm(e.nome));
   const J = [['exp', 'Em experiência', e => e._exp], ['7', 'Até 7 dias', e => e._exp && e._dias <= 7], ['15', 'Até 15 dias', e => e._exp && e._dias <= 15], ['30', 'Até 30 dias', e => e._exp && e._dias <= 30], ['conc', 'Concluídos', e => !e._exp && !e._deslig && e.venc90 && e.venc90 !== '-'], ['desl', 'Desligados', e => e._deslig], ['all', 'Ativos (todos)', e => !e._deslig]];
-  const filt = () => { const q = norm(f.q); const jf = (J.find(x => x[0] === f.jan) || J[0])[2]; return E.filter(e => jf(e) && (!q || norm(e.nome + ' ' + e.cargo).includes(q)) && (!f.loja || e._loja === f.loja) && (!f.tipo || e._prox === f.tipo)); };
+  const filt = () => { const q = norm(f.q); const jf = (J.find(x => x[0] === f.jan) || J[0])[2]; return E.filter(e => jf(e) && (!q || norm(e.nome + ' ' + e.cargo).includes(q)) && msTem(f.loja, e._loja) && (!f.tipo || e._prox === f.tipo)); };
   const drawChips = () => { $('#eChips').innerHTML = J.map(([k, t, fn]) => `<span class="chip ${f.jan === k ? 'on' : ''}" data-k="${k}">${t} <span class="n">${E.filter(fn).length}</span></span>`).join(''); $$('#eChips .chip').forEach(c => c.onclick = () => { f.jan = c.dataset.k; saveF(); drawChips(); draw(); }); };
   const stB = (st, d) => { const n = norm(st); if (!n || n === '-') return '<span class="faint">—</span>'; if (/CONCLU/.test(n)) return '<span class="badge b-ok">Concluído</span>'; return `<span class="badge ${d != null && d <= 7 ? 'b-bad' : d != null && d <= 15 ? 'b-warn' : 'b-info'}">${h(st)}</span>`; };
   const draw = () => table($('#eBody'), 'exp', [
@@ -7615,8 +7638,8 @@ function pgSLA() {
   <p class="muted" style="font-size:12px">Meta padrão: <b>${(S.cfg && S.cfg.slaPadrao) || 20} dias</b>${((S.cfg && S.cfg.slaExcecoes) || []).length ? ' · Exceções: ' + S.cfg.slaExcecoes.map(x => `${h(x.funcao)} ${x.dias}d`).join(' · ') : ''}${isAdmin() ? ' · <a href="#/admin" onclick="window.__grcAdmTab=\'sla\'" style="color:var(--accent)">ajustar metas</a>' : ''}</p>`;
   const tab = getV('slaTab', 'abertas');
   $$('#slaTab button').forEach(b => { b.classList.toggle('on', b.dataset.v === tab); b.onclick = () => { setV('slaTab', b.dataset.v); route(); }; });
-  const filtA = () => abertas.filter(r => (!f.loja || r.loja === f.loja) && (!f.st || (r.sla ? r.sla.st : 'sem') === f.st) && (!f.resp || (r.info && r.info.responsavel) === f.resp));
-  const filtF = () => fech.filter(x => (!f.loja || x.loja === f.loja) && (!f.resp || x.responsavel === f.resp) && (!f.st || (f.st === 'ok' ? x.noPrazo : f.st === 'est' ? !x.noPrazo : true)));
+  const filtA = () => abertas.filter(r => msTem(f.loja, r.loja) && (!f.st || (r.sla ? r.sla.st : 'sem') === f.st) && msTem(f.resp, (r.info && r.info.responsavel) || ''));
+  const filtF = () => fech.filter(x => msTem(f.loja, x.loja) && msTem(f.resp, x.responsavel) && (!f.st || (f.st === 'ok' ? x.noPrazo : f.st === 'est' ? !x.noPrazo : true)));
   const etapaDias = r => { const hs = (r.info && r.info.hist) || []; const last = hs[hs.length - 1]; return last ? -daysTo(parseISO(last.d)) : r.dias; };
   const draw = () => {
     if (tab === 'abertas') table($('#sBody'), 'slaA', [
@@ -7748,6 +7771,115 @@ function openDesligar(l, r, pre) {
     }
   });
 }
+/* =====================================================================
+ * CHAT DO RH — flutuante, entre a equipe de RH. Mensagem para todos ou para alguém,
+ * com "Chamar atenção". Quando chega, aparece na hora na frente de tudo (e no balão do sistema).
+ * ===================================================================== */
+const CHAT = { on: false, msgs: [], membros: [], me: '', ping: '', conv: 'todos', aberto: false, pronto: false, unsub: null };
+const chatPode_ = () => !!(S.user && isRhTime() && !DEMO);
+const chatConv_ = m => m.para === 'todos' ? 'todos' : (String(m.de) === CHAT.me ? String((m.para || [])[0] || '') : String(m.de));
+const chatNomeDe_ = id => id === 'todos' ? 'Todos do RH' : ((CHAT.membros.find(u => u.id === id) || {}).nome || 'Colega').split(' - ')[0];
+const chatVisto_ = () => ls.get('grc_chatv_' + S.user.id, {}) || {};
+const chatNaoLidas_ = conv => { const v = chatVisto_(); return CHAT.msgs.filter(m => String(m.de) !== CHAT.me && (!conv || chatConv_(m) === conv) && m.t > (v[chatConv_(m)] || 0)).length; };
+function chatMarcaVisto_(conv) { const v = chatVisto_(); const L = CHAT.msgs.filter(m => chatConv_(m) === conv); if (L.length) { v[conv] = Math.max(v[conv] || 0, L[L.length - 1].t); ls.set('grc_chatv_' + S.user.id, v); } chatBadge_(); }
+const chatHora_ = t => { const d = new Date(t), hj = new Date(); const hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === hj.toDateString() ? hm : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + hm; };
+async function chatCarregar_(membros) {
+  const j = await api('chat', { op: 'listar', membros: !!membros || !CHAT.membros.length }, { silent: true });
+  CHAT.me = String(j.me || CHAT.me);
+  if (j.membros) CHAT.membros = j.membros.filter(u => u.id !== CHAT.me);
+  const antes = new Set(CHAT.msgs.map(m => m.id));
+  const novas = CHAT.pronto ? (j.msgs || []).filter(m => !antes.has(m.id) && String(m.de) !== CHAT.me) : [];
+  CHAT.msgs = j.msgs || [];
+  ls.set('grc_chatc_' + S.user.id, { msgs: CHAT.msgs.slice(-200), membros: CHAT.membros, me: CHAT.me, ping: j.ping || CHAT.ping });
+  if (j.ping && j.ping !== CHAT.ping) { CHAT.ping = j.ping; chatOuvir_(); }
+  CHAT.pronto = true;
+  chatBadge_(); if (CHAT.aberto) chatDesenha_();
+  novas.forEach(chatPopup_);
+}
+function chatOuvir_() {
+  if (!FB_OK || !CHAT.ping) return;
+  if (CHAT.unsub) { try { CHAT.unsub(); } catch (e) {} CHAT.unsub = null; }
+  fbUid_().then(() => {
+    let pri = true;
+    CHAT.unsub = fbInit_().collection('pub').doc(CHAT.ping).onSnapshot(sn => {
+      if (pri) { pri = false; return; }
+      let p = {}; try { p = JSON.parse((sn.data() || {}).json || '{}'); } catch (e) {}
+      if (String(p.de) === CHAT.me) return;
+      if (p.para === 'todos' || (p.para || []).map(String).includes(CHAT.me)) chatCarregar_().catch(() => {});
+    }, e => console.warn('chat ping', e));
+  });
+}
+function chatIniciar_() {
+  if (CHAT.on || !chatPode_()) return; CHAT.on = true;
+  const c = ls.get('grc_chatc_' + S.user.id, null);
+  if (c) { CHAT.msgs = c.msgs || []; CHAT.membros = c.membros || []; CHAT.me = c.me || ''; CHAT.ping = c.ping || ''; }
+  CHAT.me = CHAT.me || String(S.user.id);
+  chatUI_(); chatBadge_();
+  if (CHAT.ping) chatOuvir_();
+  chatCarregar_(true).catch(e => console.warn('chat', e));
+  setInterval(() => { if (document.visibilityState === 'visible') chatCarregar_().catch(() => {}); }, 60000);
+}
+function chatUI_() {
+  if ($('#chatFab')) return;
+  const w = document.createElement('div');
+  w.innerHTML = `<button class="chat-fab" id="chatFab" title="Chat do RH">${ic('chat')}<span class="chat-n hidden" id="chatN"></span></button>
+    <div class="chat-box hidden" id="chatBox"><div class="chat-side" id="chatSide"></div><div class="chat-main"><div class="chat-hd" id="chatHd"></div><div class="chat-msgs" id="chatMsgs"></div>
+    <div class="chat-in"><textarea class="input" id="chatTxt" rows="1" placeholder="Escreva uma mensagem… (Enter envia)"></textarea><button class="btn ghost icon" id="chatAlerta" title="Chamar atenção (aparece na tela da pessoa na hora, com som)">🔔</button><button class="btn primary icon" id="chatEnv" title="Enviar">${ic('send')}</button></div></div></div>`;
+  document.body.appendChild(w);
+  $('#chatFab').onclick = () => chatAbrir_(!CHAT.aberto);
+  $('#chatEnv').onclick = () => chatEnviar_(false);
+  $('#chatAlerta').onclick = () => chatEnviar_(true);
+  $('#chatTxt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); chatEnviar_(false); } };
+}
+function chatAbrir_(on, conv) {
+  CHAT.aberto = on; if (conv) CHAT.conv = conv;
+  $('#chatBox').classList.toggle('hidden', !on); $('#chatFab').classList.toggle('on', on);
+  if (on) { chatDesenha_(); setTimeout(() => { const t = $('#chatTxt'); if (t) t.focus(); }, 50); if (!CHAT.membros.length) chatCarregar_(true).catch(() => {}); }
+}
+function chatBadge_() {
+  const n = chatNaoLidas_(), b = $('#chatN'); if (!b) return;
+  b.textContent = n > 9 ? '9+' : n; b.classList.toggle('hidden', !n);
+}
+function chatDesenha_() {
+  const convs = ['todos'].concat(CHAT.membros.map(u => u.id));
+  $('#chatSide').innerHTML = `<div class="chat-st">Conversas</div>` + convs.map(c => { const n = chatNaoLidas_(c), nm = chatNomeDe_(c); return `<button class="chat-c ${CHAT.conv === c ? 'on' : ''}" data-c="${h(c)}">${c === 'todos' ? `<span class="avatar sm chat-all">${ic('users')}</span>` : avatar(nm, '', 'sm soft')}<span class="chat-cn">${h(nm)}</span>${n ? `<span class="cnt hot">${n}</span>` : ''}</button>`; }).join('');
+  $$('#chatSide .chat-c').forEach(b => b.onclick = () => { CHAT.conv = b.dataset.c; chatDesenha_(); $('#chatTxt').focus(); });
+  $('#chatHd').innerHTML = `<b>${h(chatNomeDe_(CHAT.conv))}</b><span class="faint">${CHAT.conv === 'todos' ? 'Mensagem para toda a equipe de RH' : 'Conversa individual'}</span><button class="btn ghost icon sm" id="chatX" title="Fechar">${ic('x')}</button>`;
+  $('#chatX').onclick = () => chatAbrir_(false);
+  const L = CHAT.msgs.filter(m => chatConv_(m) === CHAT.conv);
+  const box = $('#chatMsgs');
+  box.innerHTML = L.length ? L.map(m => { const eu = String(m.de) === CHAT.me; return `<div class="chat-m ${eu ? 'eu' : ''} ${m.alerta ? 'alerta' : ''}">${!eu && CHAT.conv === 'todos' ? `<small class="chat-q">${h(String(m.deNome || '').split(' - ')[0])}</small>` : ''}${m.alerta ? `<span class="chat-al">🔔 Chamou atenção</span>` : ''}${m.texto ? `<div>${h(m.texto).replace(/\n/g, '<br>')}</div>` : ''}<small class="chat-t">${chatHora_(m.t)}</small></div>`; }).join('') : `<div class="chat-vazio">Nenhuma mensagem ainda.<br>Escreva abaixo ou use 🔔 para chamar atenção.</div>`;
+  box.scrollTop = box.scrollHeight;
+  chatMarcaVisto_(CHAT.conv);
+}
+async function chatEnviar_(alerta) {
+  const t = $('#chatTxt'), texto = t.value.trim();
+  if (!texto && !alerta) return;
+  const para = CHAT.conv === 'todos' ? 'todos' : [CHAT.conv];
+  const tmp = { id: 'tmp' + Date.now(), de: CHAT.me, deNome: S.user.nome, para, texto, alerta, t: Date.now() };
+  CHAT.msgs.push(tmp); t.value = ''; chatDesenha_();
+  try {
+    const j = await api('chat', { op: 'enviar', para, texto, alerta }, { silent: true });
+    const i = CHAT.msgs.indexOf(tmp); if (i >= 0) CHAT.msgs[i] = j.msg;
+    if (alerta) toast(CHAT.conv === 'todos' ? 'Atenção chamada para todos do RH' : 'Atenção chamada para ' + chatNomeDe_(CHAT.conv));
+  } catch (e) { CHAT.msgs = CHAT.msgs.filter(x => x !== tmp); t.value = texto; toast('Mensagem não enviada: ' + e.message, true); }
+  if (CHAT.aberto) chatDesenha_();
+}
+// a mensagem aparece na hora, na frente de tudo
+function chatPopup_(m) {
+  const conv = chatConv_(m), quem = String(m.deNome || '').split(' - ')[0] || 'Colega';
+  tocarSom_(); if (m.alerta) setTimeout(tocarSom_, 450);
+  localNotify((m.alerta ? '🔔 ' + quem + ' está chamando sua atenção' : 'Mensagem de ' + quem) + (m.para === 'todos' ? ' (para todos)' : ''), m.texto || 'Abra o chat do RH', '#/inicio');
+  if (CHAT.aberto && CHAT.conv === conv && document.visibilityState === 'visible') { chatDesenha_(); return; }
+  let wrap = $('#chatPops'); if (!wrap) { wrap = document.createElement('div'); wrap.id = 'chatPops'; document.body.appendChild(wrap); }
+  const el = document.createElement('div');
+  el.className = 'chat-pop' + (m.alerta ? ' alerta' : '');
+  el.innerHTML = `<div class="chat-pop-h">${avatar(quem, '', 'sm soft')}<div><b>${m.alerta ? '🔔 ' + h(quem) + ' está chamando sua atenção' : h(quem)}</b><small>${m.para === 'todos' ? 'Para todos do RH' : 'Para você'} · ${chatHora_(m.t)}</small></div></div>${m.texto ? `<div class="chat-pop-t">${h(m.texto).replace(/\n/g, '<br>')}</div>` : ''}<div class="chat-pop-a"><button class="btn sm" data-ok>OK</button><button class="btn sm primary" data-resp>Responder</button></div>`;
+  wrap.appendChild(el);
+  $('[data-ok]', el).onclick = () => { el.remove(); chatMarcaVisto_(conv); };
+  $('[data-resp]', el).onclick = () => { el.remove(); chatAbrir_(true, conv); };
+}
+
 /* =====================================================================
  * DESLIGAMENTO PROGRAMADO — data + motivo (principalmente fim de experiência).
  * Avisa (sino, som e balão do sistema) a partir de 10 dias antes, todos os dias, até a data.
@@ -8435,7 +8567,7 @@ function pgDesl() {
   </div>
   <div class="toolbar"><div class="input-icon search">${ic('search')}<input class="input" id="dq" placeholder="Buscar nome ou função" value="${h(f.q || '')}" style="width:100%"></div>${selectHTML('dL', 'Loja', uniq(D.map(d => d.loja)), f.loja, 'Todas')}${selectHTML('dT', 'Tipo', uniq(D.map(d => d.tipo)), f.tipo)}<span class="spacer"></span><button class="btn" id="dExp" title="Exportar Excel / PDF">${ic('download')}</button></div>
   <div id="dBody"></div>`;
-  const filt = () => { const q = norm(f.q); return D.filter(d => (!q || norm(d.nome + ' ' + d.funcao).includes(q)) && (!f.loja || d.loja === f.loja) && (!f.tipo || d.tipo === f.tipo)); };
+  const filt = () => { const q = norm(f.q); return D.filter(d => (!q || norm(d.nome + ' ' + d.funcao).includes(q)) && msTem(f.loja, d.loja) && msTem(f.tipo, d.tipo)); };
   const draw = () => table($('#dBody'), 'desl', [
     { t: 'Data', k: 'data', r: d => h(isoToBR(d.data) || d.data || ''), sort: d => { const x = dtD(d); return x ? +x : null; } }, { t: 'Loja', k: 'loja', r: d => d.loja ? lojaPill(d.loja) : '' },
     { t: 'Colaborador', k: 'nome', r: d => `<div class="cell-person">${avatar(d.nome, '', 'sm soft')}<b>${h(d.nome)}</b></div>` },
@@ -8724,7 +8856,7 @@ function pgContr() {
   };
   const filt = () => {
     const q = norm(f.q); const [a, b] = range();
-    return rows.filter(r => (f.desl || !r._deslig) && (!f.noq || (r._pend && r._noQuadro)) && (!f.cdes || r._consta) && (!q || norm(r[K.colab] + ' ' + r[K.funcao]).includes(q)) && (!f.loja || r._loja === f.loja) && (!f.st || r[K.status] === f.st) && (!f.aso || r[K.aso] === f.aso) && (!a || (r._data && r._data >= a)) && (!b || (r._data && r._data <= b)) && ckMatch(r)).sort((x, y) => (y._data || 0) - (x._data || 0));
+    return rows.filter(r => (f.desl || !r._deslig) && (!f.noq || (r._pend && r._noQuadro)) && (!f.cdes || r._consta) && (!q || norm(r[K.colab] + ' ' + r[K.funcao]).includes(q)) && msTem(f.loja, r._loja) && msTem(f.st, r[K.status]) && msTem(f.aso, r[K.aso]) && (!a || (r._data && r._data >= a)) && (!b || (r._data && r._data <= b)) && ckMatch(r)).sort((x, y) => (y._data || 0) - (x._data || 0));
   };
   const badgeFor = val => { const n = norm(val); if (!n) return '<span class="faint">—</span>'; return `<span class="badge ${/FEITO|SIM|ALOCAD/.test(n) ? 'b-ok' : /DESLIG/.test(n) ? 'b-bad' : /MARCADO/.test(n) ? 'b-info' : /AGUARD|PEND|NAO/.test(n) ? 'b-warn' : ''}">${h(val)}</span>`; };
   selScope('contr');
@@ -10632,7 +10764,7 @@ async function applyAppIcon() {
 function vagasPDF(rows, f) {
   if (!rows.length) return toast('Nenhuma vaga com esses filtros', true);
   const lojasSel = f.loja ? [lojaBy(f.loja)] : S.data.lojas.filter(l => rows.some(r => r.loja === l.key));
-  const filtros = [f.loja ? 'Loja ' + LOJA_NOMES[f.loja] : 'Todas as lojas', f.setor && 'Setor: ' + f.setor, f.func && 'Função: ' + f.func, f.etapa && 'Etapa: ' + f.etapa, f.contr && 'Contrato: ' + f.contr, f.fut === '1' ? 'inclui vagas futuras (aviso prévio)' : 'somente vagas abertas'].filter(Boolean).join(' · ');
+  const filtros = [f.loja ? 'Loja ' + LOJA_NOMES[f.loja] : 'Todas as lojas', f.setor && 'Setor: ' + msVals(f.setor).join(', '), f.func && 'Função: ' + msVals(f.func).join(', '), f.etapa && 'Etapa: ' + f.etapa, f.contr && 'Contrato: ' + f.contr, f.fut === '1' ? 'inclui vagas futuras (aviso prévio)' : 'somente vagas abertas'].filter(Boolean).join(' · ');
   const esc = h;
   const slaTxt = r => r.sla && r.sla.st !== 'sem' ? `${r.sla.dias}/${r.sla.meta} dias` : '—';
   const slaCls = r => r.sla ? r.sla.st : 'sem';

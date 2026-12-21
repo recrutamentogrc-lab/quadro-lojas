@@ -1808,7 +1808,7 @@ async function renderAgenda(codigo) {
         <div class="ag-dias">${dias.map((d, di) => { const n = d.horarios.filter(x => x.livre).length; return `<button class="ag-dia ${d.dia === sel.dia ? 'sel' : ''}" style="--i:${di}" data-d="${d.dia}"><small>${rotDia(d.dia)}</small><b>${agDdMm_(d.dia)}</b><em>${n ? n + ' horário' + (n > 1 ? 's' : '') : 'lotado'}</em></button>`; }).join('')}</div>
         <div class="ag-passo"><i>2</i><b>Escolha o horário</b><span>${livres ? livres + ' livre' + (livres > 1 ? 's' : '') : ''}</span></div>
         ${livres ? `<div class="ag-turno">☀️ Manhã</div><div class="ag-hs">${D.horarios.filter(x => x.h < '12:00').map(bt).join('')}</div><div class="ag-turno">🌤️ Tarde</div><div class="ag-hs">${D.horarios.filter(x => x.h >= '13:00').map(bt).join('')}</div>`
-        : `<div class="ag-vazio">Não há mais horários livres neste dia.${dias.length > 1 ? ' Escolha o outro dia acima.' : ''}</div>`}
+        : `<div class="ag-vazio">Não há mais horários livres neste dia.${dias.length > 1 ? ' Escolha outro dia acima.' : ''}</div>`}
         <form id="agF" class="${sel.h ? '' : 'hidden'}">
           <div class="ag-passo"><i>3</i><b>Seus dados</b></div>
           <div class="ag-resumo">📅 <b>${h(agExt_(sel.dia).replace(/^./, c => c.toUpperCase()))}</b> às <b>${sel.h || ''}</b></div>
@@ -1945,7 +1945,7 @@ async function pgAgenda() {
         ${(!D.feriado || D.ferAberto) && agDt_(D.dia).getDay() !== 0 && (agDt_(D.dia).getDay() !== 6 || A.sab) ? `<button class="btn sm" id="arFech">${D.fechado ? ic('check') + ' Abrir o dia' : '🔒 Fechar o dia'}</button>` : ''}</div>
       <div class="ar-cols"><div>${turnoH('m')}${HD.filter(x => x < '12:00').map(slot).join('')}</div><div>${turnoH('t')}${HD.filter(x => x >= '13:00').map(slot).join('')}</div></div>
     </div>
-    <div class="faint" style="font-size:12px;margin-top:10px">O candidato só vê os horários livres de hoje e do próximo dia útil (${A.sab ? 'sexta → sábado → segunda; sábado das 09h às 12h e das 13h às 16h' : 'sexta → segunda'}), sem domingos e feriados (um feriado pode ser aberto no próprio dia, com o botão “Abrir este feriado”). Ao marcar, o link do Google Meet é criado na hora e o convite vai para o e-mail do candidato.</div>`;
+    <div class="faint" style="font-size:12px;margin-top:10px">O candidato só vê os horários livres de hoje e dos próximos 2 dias úteis (${A.sab ? 'sexta → sábado → segunda; sábado das 09h às 12h e das 13h às 16h' : 'sexta → segunda'}), sem domingos e feriados (um feriado pode ser aberto no próprio dia, com o botão “Abrir este feriado”). Ao marcar, o link do Google Meet é criado na hora e o convite vai para o e-mail do candidato.</div>`;
     const troca = () => { const c = agCache_(f.rec, agSegunda_(f.dia)); if (c) S.agenda = c; draw(); buscar(); };
     const ir = d => { const mudou = agSegunda_(d) !== (S.agenda.dias[0] || {}).dia; f.dia = d; saveF(); if (mudou) troca(); else draw(); };
     $$('.ar-rec').forEach(b => b.onclick = () => { if (b.dataset.rec === S.agenda.rec) return; f.rec = b.dataset.rec; saveF(); troca(); });
@@ -2433,7 +2433,7 @@ function openAgendaLink() {
   const A = S.agenda, c = A.meu.codigo, url = agendaUrl_(c);
   modal({
     title: 'Link da sua agenda', icon: 'share',
-    body: `<p class="muted" style="margin-top:0">Este link é fixo e é só seu. O candidato vê os horários livres de hoje e do próximo dia útil e escolhe um. A marcação aparece aqui na hora, e os próximos candidatos não veem mais aquele horário.</p>
+    body: `<p class="muted" style="margin-top:0">Este link é fixo e é só seu. O candidato vê os horários livres de hoje e dos próximos 2 dias úteis e escolhe um. A marcação aparece aqui na hora, e os próximos candidatos não veem mais aquele horário.</p>
       <div class="card" style="border-color:var(--accent)"><div class="mono" style="font-size:12.5px;word-break:break-all;margin-bottom:10px">${h(url)}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="alWa">${ic('share')} Enviar pelo WhatsApp</button><button class="btn" id="alCp">${ic('copy')} Copiar link</button><button class="btn" id="alQr">${ic('grid')} QR Code</button></div></div>
       <div class="card mt ar-foto"><div id="alFt" class="ar-foto-img"><div class="spin"></div></div><div><b>Sua foto na página do candidato</b><p class="muted" style="margin:2px 0 8px;font-size:12.5px">O candidato vê quem vai entrevistá-lo.</p><label class="btn sm">${ic('camera')} Trocar foto<input type="file" accept="image/*" id="alFi" hidden></label> <button class="btn sm ghost" id="alFx">Remover</button></div></div>`,

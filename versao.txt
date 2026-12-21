@@ -1,1 +1,1 @@
-versao: Canindezinho conta como Matriz (2026-12-16)
+versao: agenda do candidato com hoje + 2 dias uteis (2026-12-21)

@@ -1702,8 +1702,11 @@ const agDt_ = d => new Date(d + 'T12:00:00');
 const agDdMm_ = d => d.slice(8, 10) + '/' + d.slice(5, 7);
 const agExt_ = d => { const x = agDt_(d); return AG_SEM_[x.getDay()] + ', ' + x.getDate() + ' de ' + ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][x.getMonth()]; };
 const AG_30_DESDE_ = '2026-11-12';
-const agPasso_ = dia => String(dia || '9999-12-31') >= AG_30_DESDE_ ? 30 : 20;
-const agHorariosF_ = dia => { const out = [], p = agPasso_(dia); (dia && agDt_(dia).getDay() === 6 ? [[9, 12], [13, 16]] : [[8, 12], [13, 17]]).forEach(([a, b]) => { for (let m = a * 60; m < b * 60; m += p) out.push(('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2)); }); return out; };
+const AG_25_DESDE_ = '2026-12-24'; // a partir de 24/12: entrevistas de 25 min e último horário às 17:30
+const agPasso_ = dia => { const d = String(dia || '9999-12-31'); return d >= AG_25_DESDE_ ? 25 : d >= AG_30_DESDE_ ? 30 : 20; };
+const agHorariosF_ = dia => { const hm = m => ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2);
+  if (dia && String(dia) >= AG_25_DESDE_) { const sab = agDt_(dia).getDay() === 6, out = [], t = []; for (let m = (sab ? 9 : 8) * 60; m + 25 <= 720; m += 25) out.push(hm(m)); for (let m = sab ? 930 : 1050; m >= 780; m -= 25) t.unshift(hm(m)); return out.concat(t); }
+  const out = [], p = agPasso_(dia); (dia && agDt_(dia).getDay() === 6 ? [[9, 12], [13, 16]] : [[8, 12], [13, 17]]).forEach(([a, b]) => { for (let m = a * 60; m < b * 60; m += p) out.push(('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2)); }); return out; };
 // horários do dia + qualquer entrevista já marcada fora da grade (ex.: marcada no formato antigo de 20 min)
 const agHorariosDia_ = D => { const base = (D && D.horarios && D.horarios.length && typeof D.horarios[0] === 'string') ? D.horarios : agHorariosF_(D && D.dia); const extra = Object.keys((D && D.s) || {}).filter(x => base.indexOf(x) < 0 && D.s[x] && D.s[x].st !== 'cancelado' && D.s[x].st !== 'bloqueado'); return extra.length ? base.concat(extra).sort() : base; };
 const agFim_ = (hh, dia) => { const [a, b] = hh.split(':').map(Number), m = a * 60 + b + agPasso_(dia); return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); };
@@ -1877,7 +1880,7 @@ const AG_ST_ = { marcado: ['Marcada', 'b-info'], realizada: ['Realizada', 'b-ok'
 const agSegunda_ = d => { const x = agDt_(d), w = x.getDay(); x.setDate(x.getDate() - (w === 0 ? 6 : w - 1)); return x.toLocaleDateString('sv-SE'); };
 const agSomaF_ = (d, n) => { const x = agDt_(d); x.setDate(x.getDate() + n); return x.toLocaleDateString('sv-SE'); };
 async function pgAgenda() {
-  setTitle('Agenda de entrevistas', `Google Meet · ${agPasso_(new Date().toLocaleDateString('sv-SE'))} min · 8h–12h e 13h–17h`);
+  setTitle('Agenda de entrevistas', `Google Meet · ${agPasso_(new Date().toLocaleDateString('sv-SE'))} min · ${new Date().toLocaleDateString('sv-SE') >= AG_25_DESDE_ ? '8h–12h e 13h20–17h30' : '8h–12h e 13h–17h'}`);
   const v = $('#view'), f = getF('agenda'), hojeL = new Date().toLocaleDateString('sv-SE');
   if (!f.dia || f.dia < agSomaF_(hojeL, -60)) f.dia = hojeL;
   const rt = S.rt;

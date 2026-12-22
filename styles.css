@@ -2111,3 +2111,11 @@ body:has(.app)::after{content:"";position:fixed;inset:-10%;pointer-events:none;z
 .chat-pop .chat-pop-a .btn{font-size:15px;padding:11px 20px}
 .chat-pop.alerta{border-color:#dc2626}
 @keyframes chatPulsa{50%{transform:translateX(-50%) scale(1.12)}}
+/* agenda: configuração de horários */
+.acf-g{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.acf-g{grid-template-columns:1fr}}
+.acf-dur{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.acf-box{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:10px}.acf-box>b{font-size:13.5px}
+.acf-sab{margin:4px 0 10px}.acf-sab summary{cursor:pointer;font-weight:700;font-size:13.5px;margin-bottom:8px}
+.acf-prev{background:var(--surface2);border-radius:12px;padding:12px}.acf-prev b{font-size:13px}.acf-prev small{display:block;margin-top:8px;color:var(--muted);font-size:11.5px}
+.acf-hs{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.acf-hs span{font-size:12px;font-weight:700;padding:4px 8px;border-radius:8px;background:var(--surface);border:1px solid var(--border2)}
+.acf-hist{margin-top:12px;font-size:12.5px}.acf-hist>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)}

@@ -1936,6 +1936,7 @@ async function pgAgenda() {
       <button class="btn" id="arRel" title="Relatório: marcadas, realizadas, faltas, canceladas · PDF e Excel">${ic('trend')} Relatório</button>
       <div class="ar-busca"><div class="input-icon search">${ic('search')}<input class="input" id="arQ" placeholder="Buscar candidato pelo nome" autocomplete="off" value="${h(agBuscaQ_)}"></div><div class="ar-bres hidden" id="arQR"></div></div>
       <span class="spacer"></span>
+      ${meu || isAdmin() ? `<button class="btn ghost" id="arCfg" title="Duração das entrevistas e horários da agenda">⚙️ Horários</button>` : ''}
       ${meu ? `<button class="btn ${A.sab ? '' : 'ghost'}" id="arSab" title="Liga ou desliga os horários de sábado (09h–12h e 13h–16h) no link do candidato">${A.sab ? ic('check') + ' Sábado ativo' : ic('calendar') + ' Atender aos sábados'}</button>` : ''}
       ${meu ? `<button class="btn primary" id="arLink">${ic('share')} Mandar link ao candidato</button>` : `<span class="badge">Agenda de ${h((A.recs.find(r => r.rec === A.rec) || {}).nome || '')}</span>${A.outro ? `<button class="btn primary" id="arLinkO" title="Link de agendamento deste recrutador">${ic('share')} Link de ${h(String(A.outro.nome || '').split(' - ')[0].split(' ')[0])}</button>` : ''}`}
     </div>
@@ -1960,6 +1961,7 @@ async function pgAgenda() {
     cal.onchange = () => { const d = cal.value; if (!d) return; if (d < agSomaF_(hojeL, -60)) return toast('A agenda mostra até 60 dias para trás.', true); ir(d); };
     $('#arRef').onclick = e => run(e.currentTarget, () => buscar());
     $('#arRel').onclick = () => openAgendaRelatorio();
+    if ($('#arCfg')) $('#arCfg').onclick = () => openAgendaCfg(A, () => buscar());
     if ($('#arLem')) $('#arLem').onclick = () => openAgendaLembrete(A.rec, D.dia, Object.keys(D.s || {}).sort());
     agBuscaBind_(A, ir);
     $$('.ar-day').forEach(b => b.onclick = () => ir(b.dataset.d));
@@ -1995,6 +1997,56 @@ function agRelLinhas_(j) {
 function agRelConta_(L) {
   const n = k => L.filter(x => x.st === k).length, rea = n('realizada'), fal = n('faltou');
   return { total: L.length, rea, fal, can: n('cancelado'), pend: n('pend'), fut: n('fut'), link: L.filter(x => x.link).length, rem: L.filter(x => x.remarcada).length, comp: rea + fal ? Math.round(rea / (rea + fal) * 100) : null };
+}
+// configuração da própria agenda: duração e horários, valendo a partir de uma data (o que já está marcado não muda)
+function openAgendaCfg(A, done) {
+  const hoje = new Date().toLocaleDateString('sv-SE'), amanha = agSomaF_(hoje, 1);
+  const nomeRec = (((A.recs || []).find(r => r.rec === A.rec) || A.meu || {}).nome || '').split(' - ')[0];
+  const PAD = { passo: 25, manhaIni: '08:00', manhaFim: '12:00', tardeIni: '13:00', tardeUlt: '17:30', sabManhaIni: '09:00', sabManhaFim: '12:00', sabTardeIni: '13:00', sabTardeUlt: '15:30' };
+  let cfgs = [];
+  const min = s => { const p = String(s || '').split(':'); return +p[0] * 60 + +(p[1] || 0); }, hm = m => ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2);
+  const grade = (c, sab) => { const p = Math.max(10, +c.passo || 25), o = [], mi = min(sab ? c.sabManhaIni : c.manhaIni), mf = min(sab ? c.sabManhaFim : c.manhaFim), ti = min(sab ? c.sabTardeIni : c.tardeIni), tu = min(sab ? c.sabTardeUlt : c.tardeUlt); if (mi && mf) for (let m = mi; m + p <= mf; m += p) o.push(hm(m)); if (ti && tu) for (let m = ti; m <= tu; m += p) o.push(hm(m)); return o; };
+  const fBR = d => d.split('-').reverse().join('/');
+  modal({
+    title: 'Horários da agenda' + (nomeRec ? ' · ' + nomeRec : ''), icon: 'calendar', wide: true,
+    body: `<p class="muted" style="margin-top:0">Defina a duração das entrevistas e os horários oferecidos no link do candidato. Vale a partir da data escolhida; entrevistas já marcadas continuam como estão.</p>
+      <div class="acf-g">
+        <div class="field"><label>Vale a partir de</label><input class="input" type="date" id="cfD" min="${hoje}" value="${amanha}"></div>
+        <div class="field"><label>Duração de cada entrevista</label><div class="acf-dur">${[15, 20, 25, 30, 40, 45, 60].map(n => `<button type="button" class="chip" data-p="${n}">${n} min</button>`).join('')}<input class="input" type="number" id="cfP" min="10" max="120" step="5" style="width:90px"></div></div>
+      </div>
+      <div class="acf-g">
+        <div class="acf-box"><b>☀️ Manhã</b><div class="row2"><div class="field"><label>Primeira entrevista</label><input class="input" type="time" id="cfMI"></div><div class="field"><label>Terminar até</label><input class="input" type="time" id="cfMF"></div></div></div>
+        <div class="acf-box"><b>🌤️ Tarde</b><div class="row2"><div class="field"><label>Primeira entrevista</label><input class="input" type="time" id="cfTI"></div><div class="field"><label>Último horário</label><input class="input" type="time" id="cfTU"></div></div></div>
+      </div>
+      <details class="acf-sab" ${A.sab ? 'open' : ''}><summary>📅 Sábado ${A.sab ? '(ativo)' : '(só vale se você atender aos sábados)'}</summary>
+        <div class="acf-g"><div class="acf-box"><b>Manhã</b><div class="row2"><div class="field"><label>Primeira</label><input class="input" type="time" id="cfSMI"></div><div class="field"><label>Terminar até</label><input class="input" type="time" id="cfSMF"></div></div></div>
+        <div class="acf-box"><b>Tarde</b><div class="row2"><div class="field"><label>Primeira</label><input class="input" type="time" id="cfSTI"></div><div class="field"><label>Último horário</label><input class="input" type="time" id="cfSTU"></div></div></div></div></details>
+      <div class="acf-prev" id="cfPrev"></div>
+      <div id="cfHist"></div>`,
+    foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="cfOk">${ic('check')} Salvar horários</button>`,
+    onMount: m => {
+      const F = { passo: '#cfP', manhaIni: '#cfMI', manhaFim: '#cfMF', tardeIni: '#cfTI', tardeUlt: '#cfTU', sabManhaIni: '#cfSMI', sabManhaFim: '#cfSMF', sabTardeIni: '#cfSTI', sabTardeUlt: '#cfSTU' };
+      const set = c => Object.keys(F).forEach(k => { $(F[k], m.el).value = c[k] != null && c[k] !== '' ? c[k] : (k === 'passo' ? 25 : ''); });
+      const get = () => { const c = {}; Object.keys(F).forEach(k => { c[k] = $(F[k], m.el).value; }); c.passo = +c.passo; c.desde = $('#cfD', m.el).value; return c; };
+      const prev = () => {
+        const c = get(), s = grade(c, false), sb = grade(c, true);
+        $$('[data-p]', m.el).forEach(b => b.classList.toggle('on', +b.dataset.p === c.passo));
+        $('#cfPrev', m.el).innerHTML = `<b>Prévia · ${s.length} horários por dia${A.sab ? ` · sábado: ${sb.length}` : ''}</b><div class="acf-hs">${s.map(x => `<span>${x}</span>`).join('') || '<em>Nenhum horário com esses valores</em>'}</div>${A.sab ? `<small>Sábado</small><div class="acf-hs">${sb.map(x => `<span>${x}</span>`).join('') || '<em>Nenhum</em>'}</div>` : ''}`;
+      };
+      const hist = () => { $('#cfHist', m.el).innerHTML = cfgs.length ? `<div class="acf-hist"><b>Configurações salvas</b>${cfgs.slice().reverse().map(c => `<div><span>A partir de <b>${fBR(c.desde)}</b> · ${c.passo} min · ${c.manhaIni}–${c.manhaFim} e ${c.tardeIni}–${c.tardeUlt}</span>${c.desde > hoje ? `<button class="btn sm ghost" data-rm="${c.desde}">Remover</button>` : '<span class="faint">em uso</span>'}</div>`).join('')}</div>` : ''; $$('[data-rm]', m.el).forEach(b => b.onclick = e => run(e.currentTarget, async () => { const j = await api('agendaCfg', { op: 'remover', desde: b.dataset.rm, rec: A.rec }); cfgs = j.cfgs || []; hist(); toast('Configuração removida'); if (done) done(); })); };
+      set(PAD); prev();
+      $$('input', m.el).forEach(i => i.addEventListener('input', prev));
+      $$('[data-p]', m.el).forEach(b => b.onclick = () => { $('#cfP', m.el).value = b.dataset.p; prev(); });
+      api('agendaCfg', { rec: A.rec }, { silent: true }).then(j => { cfgs = j.cfgs || []; const ult = cfgs[cfgs.length - 1]; if (ult) { set(Object.assign({}, PAD, ult)); prev(); } hist(); }).catch(() => {});
+      $('#cfOk', m.el).onclick = e => run(e.currentTarget, async () => {
+        const c = get();
+        if (!c.desde) throw new Error('Escolha a data a partir de quando vale.');
+        if (!grade(c, false).length) throw new Error('Com esses horários não sobra nenhuma entrevista.');
+        const j = await api('agendaCfg', { op: 'salvar', cfg: c, rec: A.rec });
+        cfgs = j.cfgs || []; m.close(); toast(`Horários salvos: valem a partir de ${fBR(c.desde)} (${grade(c, false).length} entrevistas de ${c.passo} min por dia)`); if (done) done();
+      });
+    }
+  });
 }
 // busca de candidato na agenda: últimos 60 dias e próximos 30, de todos os recrutadores que a pessoa vê
 let agBuscaQ_ = '', agBuscaD_ = null, agBuscaEm_ = 0, agBuscaP_ = null;

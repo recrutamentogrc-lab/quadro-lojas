@@ -1,1 +1,1 @@
-versao: agenda com configuracao de horarios e duracao (2026-12-22)
+versao: agenda com sala na hora (2026-12-22)

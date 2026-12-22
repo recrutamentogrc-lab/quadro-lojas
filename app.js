@@ -1936,6 +1936,7 @@ async function pgAgenda() {
       <button class="btn" id="arRel" title="Relatório: marcadas, realizadas, faltas, canceladas · PDF e Excel">${ic('trend')} Relatório</button>
       <div class="ar-busca"><div class="input-icon search">${ic('search')}<input class="input" id="arQ" placeholder="Buscar candidato pelo nome" autocomplete="off" value="${h(agBuscaQ_)}"></div><div class="ar-bres hidden" id="arQR"></div></div>
       <span class="spacer"></span>
+      <button class="btn" id="arSala" title="Criar agora uma sala do Google Meet para um candidato, em qualquer horário">🎥 Sala na hora</button>
       ${meu || isAdmin() ? `<button class="btn ghost" id="arCfg" title="Duração das entrevistas e horários da agenda">⚙️ Horários</button>` : ''}
       ${meu ? `<button class="btn ${A.sab ? '' : 'ghost'}" id="arSab" title="Liga ou desliga os horários de sábado (09h–12h e 13h–16h) no link do candidato">${A.sab ? ic('check') + ' Sábado ativo' : ic('calendar') + ' Atender aos sábados'}</button>` : ''}
       ${meu ? `<button class="btn primary" id="arLink">${ic('share')} Mandar link ao candidato</button>` : `<span class="badge">Agenda de ${h((A.recs.find(r => r.rec === A.rec) || {}).nome || '')}</span>${A.outro ? `<button class="btn primary" id="arLinkO" title="Link de agendamento deste recrutador">${ic('share')} Link de ${h(String(A.outro.nome || '').split(' - ')[0].split(' ')[0])}</button>` : ''}`}
@@ -1962,6 +1963,7 @@ async function pgAgenda() {
     $('#arRef').onclick = e => run(e.currentTarget, () => buscar());
     $('#arRel').onclick = () => openAgendaRelatorio();
     if ($('#arCfg')) $('#arCfg').onclick = () => openAgendaCfg(A, () => buscar());
+    $('#arSala').onclick = () => openSalaNaHora(A, D.dia, () => draw());
     if ($('#arLem')) $('#arLem').onclick = () => openAgendaLembrete(A.rec, D.dia, Object.keys(D.s || {}).sort());
     agBuscaBind_(A, ir);
     $$('.ar-day').forEach(b => b.onclick = () => ir(b.dataset.d));
@@ -2325,6 +2327,42 @@ function openAgendaConfirma(rec, dia, hh, esperar) {
   });
 }
 const agItem_ = (atual, o) => Object.assign({}, atual || {}, o, { nome: String(o.nome != null ? o.nome : (atual || {}).nome || '').trim().toUpperCase(), tel: String(o.tel != null ? o.tel : (atual || {}).tel || '').replace(/\D/g, ''), origem: (atual || {}).origem || 'rh', em: (atual || {}).em || new Date().toISOString(), visto: true, alt: (S.user || {}).nome || '' });
+// sala na hora: candidato que apareceu sem agendar — cria a entrevista e o Meet em qualquer horário, fora da grade
+function openSalaNaHora(A, diaSel, done) {
+  const hoje = new Date().toLocaleDateString('sv-SE'), dias = (A.dias || []).map(d => d.dia).filter(d => d >= hoje);
+  if (!dias.length) return toast('Abra a semana atual na agenda para criar a sala.', true);
+  const dia0 = dias.includes(diaSel) ? diaSel : dias.includes(hoje) ? hoje : dias[0];
+  const agora = new Date(), mm = Math.ceil((agora.getHours() * 60 + agora.getMinutes() + 1) / 5) * 5, hh0 = ('0' + Math.floor(mm / 60) % 24).slice(-2) + ':' + ('0' + (mm % 60)).slice(-2);
+  const vagas = S.data ? uniq(S.all.filter(r => r.vagaAberta).map(r => r.funcao + ' · ' + (LOJA_NOMES[r.loja] || r.loja))).sort() : [];
+  modal({
+    title: '🎥 Sala na hora', icon: 'calendar',
+    body: `<p class="muted" style="margin-top:0">Para o candidato que apareceu agora: o sistema cria a sala do Google Meet e registra a entrevista na sua agenda, no horário que você escolher (fora da grade, se precisar).</p>
+      <div class="field"><label>Nome do candidato *</label><input class="input" id="snN" placeholder="Nome completo"></div>
+      <div class="row2"><div class="field"><label>WhatsApp</label><input class="input" id="snT" inputmode="tel"></div><div class="field"><label>E-mail (recebe o convite)</label><input class="input" id="snE" type="email"></div></div>
+      <div class="field"><label>Vaga</label><input class="input" id="snV" list="snVL" placeholder="Ex.: Repositor · Eusébio"><datalist id="snVL">${vagas.map(v => `<option value="${h(v)}">`).join('')}</datalist></div>
+      <div class="row2"><div class="field"><label>Dia</label><select class="input" id="snD">${dias.map(d => `<option value="${d}" ${d === dia0 ? 'selected' : ''}>${d === hoje ? 'Hoje · ' : ''}${agDdMm_(d)}</option>`).join('')}</select></div><div class="field"><label>Horário</label><input class="input" type="time" id="snH" value="${hh0}"></div></div>
+      <div class="faint" id="snAv" style="font-size:12.5px"></div>`,
+    foot: `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="snOk">🎥 Criar sala</button>`,
+    onMount: m => {
+      $('#snT', m.el).oninput = e => { e.target.value = telFmt(e.target.value.replace(/\D/g, '').slice(0, 11)); };
+      const av = () => { const d = (A.dias || []).find(x => x.dia === $('#snD', m.el).value), hh = $('#snH', m.el).value, o = d && d.s && d.s[hh]; $('#snAv', m.el).innerHTML = o && o.st !== 'cancelado' ? `<span style="color:var(--bad)">⚠️ Já existe ${o.st === 'bloqueado' ? 'um bloqueio' : 'a entrevista de ' + h(o.nome || '')} às ${hh}. Escolha outro horário.</span>` : ''; };
+      $('#snD', m.el).onchange = av; $('#snH', m.el).oninput = av; av();
+      setTimeout(() => $('#snN', m.el).focus(), 50);
+      $('#snOk', m.el).onclick = e => run(e.currentTarget, async () => {
+        const dia = $('#snD', m.el).value, hh = $('#snH', m.el).value, nome = $('#snN', m.el).value.trim();
+        if (!nome) { $('#snN', m.el).focus(); throw new Error('Informe o nome do candidato.'); }
+        if (!/^\d{2}:\d{2}$/.test(hh)) throw new Error('Escolha o horário.');
+        const D = (A.dias || []).find(x => x.dia === dia); if (!D) throw new Error('Dia fora da semana aberta na agenda.');
+        const o = D.s && D.s[hh]; if (o && o.st !== 'cancelado') throw new Error('Já existe algo marcado nesse horário.');
+        const item = { nome, tel: $('#snT', m.el).value, email: $('#snE', m.el).value.trim(), vaga: $('#snV', m.el).value.trim(), st: 'marcado', avulsa: true };
+        m.close();
+        let res, rej; const esp = new Promise((a, b) => { res = a; rej = b; });
+        agSalvar_({ rec: A.rec, dia, h: hh, item }, d => { d.s[hh] = agItem_(null, item); }, done, res, rej);
+        openAgendaConfirma(A.rec, dia, hh, esp);
+      });
+    }
+  });
+}
 function openAgendaNovo(rec, D, hh, done) {
   modal({
     title: `${hh} · ${agDdMm_(D.dia)}`, icon: 'calendar',

@@ -10924,6 +10924,22 @@ function openCnpjs() {
 }
 
 /* ---------------- página: cotas PCD e aprendiz ---------------- */
+// Comercial Varejista consolidado (todas as filiais; fora Líder Gestão e Casa & Construção): aprendiz e PCD, quantos tem e quantos faltam
+function cotaCV_(B) {
+  const RAIZ = '04103217';
+  let emp = 0, base = 0, apr = 0, pcdH = 0, lojas = new Set(), fonte = 'HCM';
+  if (B && B.estab) {
+    Object.entries(B.estab).forEach(([c, e]) => { const ok = c.slice(0, 8) === RAIZ || (c === 'SEM' && /COMERCIAL VAREJISTA/i.test(e.razao || '')); if (!ok) return; emp += +e.empregados || 0; base += +e.base || 0; apr += +e.aprN || 0; pcdH += +e.pcdN || 0; Object.keys(e.lot || {}).forEach(k => lojas.add(k)); });
+  }
+  const LQ = S.data.lojas.filter(l => cnpjRaiz_(l.st.cnpj) === RAIZ);
+  if (!emp) { fonte = 'Quadro'; LQ.forEach(l => { emp += +l.st.colab || 0; apr += +l.st.aprendiz || 0; lojas.add(l.key); }); base = Math.max(0, emp - apr); }
+  const pq = new Set(); LQ.forEach(l => (l.st.pcdNomes || []).forEach(n => pq.add(nomeKey_(n))));
+  const pcd = Math.max(pcdH, pq.size), fx = faixaPcd(emp), cotaP = Math.ceil(emp * fx), minA = Math.ceil(base * COTA_APRENDIZ), maxA = Math.floor(base * .15);
+  const faltaA = Math.max(0, minA - apr), faltaP = Math.max(0, cotaP - pcd);
+  const box = (ic_, tit, tem, meta, falta, sub, cor) => `<div class="cv-cota" style="--cc:${cor}"><div class="cv-cota-h"><span>${ic_}</span><b>${tit}</b></div><div class="cv-cota-n"><div><b>${tem}</b><span>tem</span></div><div><b>${meta}</b><span>cota</span></div><div class="${falta ? 'falta' : 'ok'}"><b>${falta || '✓'}</b><span>${falta ? 'faltam' : 'cumprida'}</span></div></div><div class="ct-bar"><i style="width:${meta ? Math.min(100, Math.round(tem / meta * 100)) : 100}%;background:${cor}"></i></div><small>${sub}</small></div>`;
+  return `<div class="card cv-cotas mt"><div class="cv-cotas-h"><div><b>Comercial Varejista de Alimentos Liderança · consolidado</b><span>Todas as filiais${lojas.size ? ' (' + [...lojas].map(k => h(LOJA_NOMES[k] || k)).join(', ') + ')' : ''} · fora Líder Gestão e Casa & Construção · base: ${fonte}</span></div><div class="cv-cotas-emp"><b>${emp}</b><span>empregados</span></div></div>
+    <div class="cv-cotas-g">${box('🎓', 'Aprendizes', apr, minA, faltaA, `Mínimo 5% (${minA}) e máximo 15% (${maxA}) da base de ${base}`, '#a78bfa')}${box('♿', 'PCD', pcd, cotaP, faltaP, `Faixa ${Math.round(fx * 100)}% sobre ${emp} empregados (Lei 8.213)`, '#f472b6')}</div></div>`;
+}
 function pgCotas() {
   setTitle('Cotas PCD e aprendiz', 'Por CNPJ · quadro ao vivo + base do Bizneo HCM');
   const L = S.data.lojas, B = hcmBase_(), dd = B ? diasDesde_(B.em) : null, fonte = cotaFonte_();
@@ -10946,6 +10962,8 @@ function pgCotas() {
     </div>
     ${ilus('cotas', 'ct-ilus')}
   </div>
+
+  ${cotaCV_(B)}
 
   ${B && B.estab ? (() => {
     const E = Object.entries(B.estab).filter(([c]) => c !== 'SEM').sort((a, b) => b[1].ativos - a[1].ativos);

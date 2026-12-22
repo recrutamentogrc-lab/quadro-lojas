@@ -2329,6 +2329,7 @@ function openAgendaItem(rec, D, hh, done) {
     body: `<div class="ar-info"><div>📅 <b>${h(quando.replace(/^./, c => c.toUpperCase()))}</b> · ${agPasso_(D.dia)} min · Google Meet</div>
       ${o.vaga ? `<div>💼 ${h(o.vaga)}</div>` : ''}
       ${o.email ? `<div>✉️ <a href="mailto:${h(o.email)}">${h(o.email)}</a> <button class="btn sm ghost" id="aiCpE" title="Copiar e-mail">${ic('copy')}</button></div>` : ''}
+      ${o.lembreteEmail ? `<div class="faint" style="font-size:12.5px">${o.lembreteEmail === 'erro' ? '⚠️ Não foi possível enviar o lembrete por e-mail' + (o.lembreteErro ? ' (' + h(o.lembreteErro) + ')' : '') : '⏰ Lembrete enviado por e-mail às ' + h(new Date(o.lembreteEmail).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))}</div>` : o.st === 'marcado' && o.email ? `<div class="faint" style="font-size:12.5px">⏰ O candidato recebe um lembrete por e-mail cerca de 30 minutos antes</div>` : ''}
       ${o.tel ? `<div>📱 <a target="_blank" rel="noopener" href="https://wa.me/55${h(o.tel)}">${h(telFmt(o.tel))}</a></div>` : ''}
       ${o.ficha ? `<div>📄 <b>Ficha preenchida no agendamento</b>${o.cpf ? ' · CPF ' + h(cpfFmt(o.cpf)) : ''}${podeFichas() ? ` · <a href="#/fichas" data-close style="color:var(--accent)">ver em Fichas</a>` : ''}</div>` : ''}
       ${escBtn_(o.cpf, o.nome) ? `<div class="ar-esc">🔎 ${escBtn_(o.cpf, o.nome)}${o.cpf ? `<button class="btn sm ghost" data-cpcpf="${h(o.cpf)}" title="Copiar CPF">${ic('copy')} CPF</button>` : ''}</div>` : ''}

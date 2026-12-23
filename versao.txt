@@ -1,1 +1,1 @@
-versao: atualização automática do sistema (2026-12-23)
+versao: visual estilo Gupy (2026-12-23)

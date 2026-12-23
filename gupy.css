@@ -1,0 +1,123 @@
+/* =====================================================================
+ * TEMA "GUPY" (tema claro): fundo branco, azul elétrico, azul-marinho,
+ * títulos fortes (Inter 800), cartões limpos com borda fina, botões pílula
+ * e topo de página em faixa azul-marinho com brilho (como o portal Gupy).
+ * Só vale no tema claro; o tema escuro continua como era.
+ * ===================================================================== */
+:root[data-theme="light"]{
+  --gp-blue:#003cfd; --gp-blue2:#0031d1; --gp-navy:#252f55; --gp-ink:#151723; --gp-lime:#c6f36b;
+  --gp-gray:#e9eef1; --gp-line:#e1e6ec;
+  --bg:#f6f8fa; --bg2:#eef2f5; --surface:#ffffff; --surface2:#f6f8fa; --surface3:#e9eef1;
+  --border:#e1e6ec; --border2:#cfd6de;
+  --text:#151723; --muted:#5b6170; --faint:#9aa1ad;
+  --accent:#003cfd; --accent2:#252f55; --acc-bg:rgba(0,60,253,.07); --navy:#252f55;
+  --info:#003cfd; --info-bg:rgba(0,60,253,.08);
+  --grad:linear-gradient(135deg,#1f55ff 0%,#003cfd 100%);
+  --grad-navy:linear-gradient(160deg,#2b3662 0%,#252f55 55%,#1b2342 100%);
+  --glass:#ffffff; --glass2:#ffffff; --glass-b:#e1e6ec; --glass-hi:transparent;
+  --sh1:0 1px 2px rgba(21,23,35,.04); --sh2:0 12px 30px -16px rgba(21,23,35,.22);
+  --shadow:0 12px 30px -16px rgba(21,23,35,.22);
+  --radius:16px; --r-xl:20px;
+}
+/* fonte e fundo */
+:root[data-theme="light"] body,:root[data-theme="light"] body:has(.app){font-family:'Inter',system-ui,-apple-system,sans-serif;letter-spacing:0;color:var(--gp-ink);background:#f6f8fa}
+:root[data-theme="light"] body:has(.app) h1,:root[data-theme="light"] body:has(.app) h2,:root[data-theme="light"] body:has(.app) h3,
+:root[data-theme="light"] .topbar h1,:root[data-theme="light"] .kpi .val,:root[data-theme="light"] .hero h2,:root[data-theme="light"] .hero .stats b,
+:root[data-theme="light"] .st-nome b,:root[data-theme="light"] .modal-h h3{font-family:'Inter',system-ui,sans-serif;letter-spacing:-.02em;font-weight:800}
+:root[data-theme="light"] body::before,:root[data-theme="light"] body:has(.app)::before{background:none!important;opacity:0!important}
+
+/* ---------- menu do topo: branco, como o cabeçalho da Gupy ---------- */
+:root[data-theme="light"].site-desk .tn{background:#fff;color:var(--gp-ink);border-bottom:1px solid var(--gp-line);box-shadow:0 2px 12px -8px rgba(21,23,35,.18)}
+:root[data-theme="light"] .tn-brand,:root[data-theme="light"] .tn-brand b{color:var(--gp-ink)}
+:root[data-theme="light"] .tn-brand small{color:var(--muted)}
+:root[data-theme="light"] .tn-brand .brand-img,:root[data-theme="light"] .tn-brand .brand-logo{box-shadow:0 0 0 1px var(--gp-line)}
+:root[data-theme="light"] .tn-link{color:#2c3142!important;font-weight:600;border-radius:10px;height:44px}
+:root[data-theme="light"] .tn-link:hover,:root[data-theme="light"] .tn-dd.open>.tn-link{background:#f1f4f7;color:var(--gp-ink)!important}
+:root[data-theme="light"] .tn-link.active,:root[data-theme="light"] .tn-dd.active>.tn-link{background:transparent;color:var(--gp-blue)!important;box-shadow:inset 0 -3px 0 var(--gp-blue);border-radius:0}
+:root[data-theme="light"] .tn-cnt{background:var(--acc-bg);color:var(--gp-blue)}
+:root[data-theme="light"] .tn-cnt.hot{background:var(--gp-blue);color:#fff}
+:root[data-theme="light"] .tn-tools .btn,:root[data-theme="light"] .tn-tools .btn svg.i,:root[data-theme="light"] .tn-tools .gsearch .input-icon svg.i{color:#2c3142!important}
+:root[data-theme="light"] .tn-tools .btn.ghost:hover{background:#f1f4f7!important}
+:root[data-theme="light"] .tn-tools .gsearch:not(:focus-within):not(.tem):hover .input-icon .input{background:#f1f4f7!important}
+:root[data-theme="light"] .tn-tools .gsearch:focus-within .input-icon .input{border-color:var(--gp-line)!important;box-shadow:0 0 0 3px var(--acc-bg)}
+:root[data-theme="light"] .tn-panel{background:#fff!important;border:1px solid var(--gp-line);box-shadow:0 20px 50px -20px rgba(21,23,35,.3);backdrop-filter:none}
+:root[data-theme="light"] .tn-panel .nav.active{background:var(--acc-bg);color:var(--gp-blue)}
+
+/* ---------- topo de cada página: faixa azul-marinho com brilho (hero da Gupy) ---------- */
+:root[data-theme="light"].site-desk .topbar{position:relative;overflow:hidden;margin:20px auto 0!important;max-width:calc(1500px - 56px);width:calc(100% - 56px);
+  padding:30px 36px!important;border-radius:24px!important;color:#fff;
+  background:radial-gradient(420px 260px at 78% -20%,rgba(255,110,40,.75),transparent 70%),
+             radial-gradient(380px 260px at 58% 130%,rgba(0,90,255,.7),transparent 70%),
+             radial-gradient(300px 200px at 100% 100%,rgba(70,120,255,.45),transparent 70%),#1d2547!important}
+:root[data-theme="light"].site-desk .topbar h1{color:#fff;font-size:32px;font-weight:800;letter-spacing:-.02em}
+:root[data-theme="light"].site-desk .topbar .crumb{color:rgba(255,255,255,.72)}
+:root[data-theme="light"].site-desk .topbar .crumb *{color:inherit}
+/* celular: topo simples */
+:root[data-theme="light"]:not(.site-desk) .topbar{background:#fff!important;border-bottom:1px solid var(--gp-line);backdrop-filter:none}
+
+/* ---------- cartões limpos ---------- */
+:root[data-theme="light"] .card,:root[data-theme="light"] .tbl-wrap,:root[data-theme="light"] .hero:not(.hero-dash),:root[data-theme="light"] .store{
+  background:#fff!important;border:1px solid var(--gp-line)!important;border-radius:var(--r-xl);box-shadow:0 1px 2px rgba(21,23,35,.04)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+:root[data-theme="light"] .card.kpi:hover,:root[data-theme="light"] .store:hover,:root[data-theme="light"] .dia-c:hover{border-color:var(--gp-blue)!important;box-shadow:0 14px 30px -18px rgba(0,60,253,.45)!important}
+:root[data-theme="light"] .kpi .val{color:var(--gp-ink)}
+:root[data-theme="light"] .nums div,:root[data-theme="light"] .store .nums div{background:#f3f6f8!important}
+:root[data-theme="light"] .hero-loja{background:linear-gradient(120deg,color-mix(in srgb,var(--lc) 10%,#fff) 0%,#fff 55%)!important}
+:root[data-theme="light"] .hero-dash{background:radial-gradient(520px 320px at 85% -10%,rgba(255,110,40,.6),transparent 70%),radial-gradient(480px 320px at 55% 140%,rgba(0,90,255,.6),transparent 70%),#1d2547!important;border-radius:24px}
+:root[data-theme="light"] .hero-dash::before,:root[data-theme="light"] .hero-dash::after{display:none}
+
+/* Início: atalhos e cartões do dia */
+:root[data-theme="light"] .dia-hd h2{font-size:28px;font-weight:800;color:var(--gp-ink)}
+:root[data-theme="light"] .dia-b{background:#fff;border:1px solid var(--gp-line);border-radius:99px;padding:10px 18px;font-weight:600}
+:root[data-theme="light"] .dia-b:hover{border-color:var(--gp-blue);color:var(--gp-blue);box-shadow:0 8px 20px -14px rgba(0,60,253,.6)}
+:root[data-theme="light"] .dia-c{border-left:1px solid var(--gp-line)!important;position:relative;overflow:hidden}
+:root[data-theme="light"] .dia-c::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--dc)}
+:root[data-theme="light"] .dia-c small{color:var(--muted);letter-spacing:.04em}
+:root[data-theme="light"] .dia-c b{font-weight:800;color:var(--gp-ink)}
+:root[data-theme="light"] .dia-e{border-radius:16px}
+
+/* ---------- botões: pílula azul elétrico / azul-marinho ---------- */
+:root[data-theme="light"] .btn{border-radius:99px;font-weight:600}
+:root[data-theme="light"] .btn.icon{border-radius:50%}
+:root[data-theme="light"] .btn.primary{background:var(--gp-blue)!important;color:#fff!important;border:0;box-shadow:0 6px 16px -8px rgba(0,60,253,.7)!important}
+:root[data-theme="light"] .btn.primary:hover{background:var(--gp-blue2)!important;box-shadow:0 10px 22px -10px rgba(0,60,253,.8)!important}
+:root[data-theme="light"] .btn:not(.primary):not(.ghost):not(.danger):not(.ok){background:#fff!important;border:1px solid var(--border2)!important;color:var(--gp-ink);backdrop-filter:none!important;box-shadow:none}
+:root[data-theme="light"] .btn:not(.primary):not(.ghost):not(.danger):not(.ok):hover{border-color:var(--gp-navy)!important;color:var(--gp-navy)}
+:root[data-theme="light"] .btn.ghost:hover{background:#f1f4f7}
+
+/* ---------- filtros, chips e abas ---------- */
+:root[data-theme="light"] .chip{background:#fff!important;border:1px solid var(--border2);color:#2c3142;backdrop-filter:none;border-radius:99px;font-weight:600}
+:root[data-theme="light"] .chip:hover{border-color:var(--gp-navy)}
+:root[data-theme="light"] .chip.on{background:var(--gp-navy)!important;border-color:var(--gp-navy)!important;color:#fff!important}
+:root[data-theme="light"] .subtabs-in a{border-radius:0;padding:10px 14px;color:#4a5060}
+:root[data-theme="light"] .subtabs-in a.on{background:transparent;color:var(--gp-blue);box-shadow:inset 0 -3px 0 var(--gp-blue)}
+:root[data-theme="light"] .seg{background:transparent;border:0;border-bottom:1px solid var(--gp-line);border-radius:0;padding:0}
+:root[data-theme="light"] .seg>*{border-radius:0!important}
+:root[data-theme="light"] .seg .on,:root[data-theme="light"] .seg button.on,:root[data-theme="light"] .seg a.on{background:transparent!important;color:var(--gp-blue)!important;box-shadow:inset 0 -3px 0 var(--gp-blue)!important}
+
+/* ---------- campos ---------- */
+:root[data-theme="light"] .input,:root[data-theme="light"] select.input,:root[data-theme="light"] textarea.input{background:#fff!important;border:1px solid var(--border2)!important;border-radius:12px;backdrop-filter:none}
+:root[data-theme="light"] .input:focus{border-color:var(--gp-blue)!important;box-shadow:0 0 0 3px rgba(0,60,253,.12)}
+
+/* ---------- tabelas ---------- */
+:root[data-theme="light"] .tbl thead th{background:#f6f8fa!important;color:#5b6170;font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.05em}
+:root[data-theme="light"] .tbl tbody tr:hover{background:#f6f9ff}
+
+/* ---------- janelas ---------- */
+:root[data-theme="light"] .overlay{background:rgba(21,23,35,.45);backdrop-filter:blur(3px)}
+:root[data-theme="light"] .modal{background:#fff!important;border:0!important;border-radius:24px;box-shadow:0 40px 90px -30px rgba(21,23,35,.5);backdrop-filter:none}
+:root[data-theme="light"] .modal-h h3{color:var(--gp-ink)}
+:root[data-theme="light"] .toast{background:var(--gp-navy);color:#fff;border:0;backdrop-filter:none}
+
+/* ---------- selos ---------- */
+:root[data-theme="light"] .badge.b-acc,:root[data-theme="light"] .badge.b-info{background:var(--acc-bg);color:var(--gp-blue)}
+:root[data-theme="light"] .cnt.hot{background:var(--gp-blue);color:#fff}
+
+/* títulos de seção com a setinha azul da Gupy */
+:root[data-theme="light"] .sec-t,:root[data-theme="light"] .card>h3:first-child{font-weight:800;color:var(--gp-ink)}
+:root[data-theme="light"] .sec-t::before{content:"↗";color:var(--gp-blue);font-weight:900;margin-right:8px}
+
+/* rolagem */
+:root[data-theme="light"] *{scrollbar-color:#cfd6de transparent}
+/* sem manchas coloridas no fundo e sem o sublinhado laranja antigo do menu */
+:root[data-theme="light"] body:has(.app)::after{display:none!important}
+:root[data-theme="light"] .tn-link.active::after,:root[data-theme="light"] .tn-dd.active>.tn-link::after{display:none}

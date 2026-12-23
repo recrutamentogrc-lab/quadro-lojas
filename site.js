@@ -58,6 +58,11 @@
     return n ? `<span class="tn-cnt ${hot ? 'hot' : ''}">${n}</span>` : '';
   }
 
+  // separa o emoji do nome (barra de ícones: emoji grande e o nome pequeno embaixo)
+  function dockLbl(t) {
+    const m = String(t).match(/^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u);
+    return m ? `<i class="tn-em">${esc(m[1])}</i><em class="tn-tx">${esc(m[2])}</em>` : `<em class="tn-tx">${esc(t)}</em>`;
+  }
   function nomeGrupo(n) {
     const t = n.toLowerCase();
     if (t.includes('vis')) return '🏠 Início';
@@ -80,15 +85,19 @@
         const a = clone(g.itens[0]); a.classList.add('tn-link');
         const l = a.querySelector('.lbl'); if (l && /vis/i.test(g.nome)) l.textContent = '🏠 Início';
         if (l) l.textContent = l.textContent.replace(/^Simulador de escalas$/i, 'Escalas');
+        if (l) l.innerHTML = dockLbl(l.textContent);
         box.appendChild(a); return;
       }
       const w = document.createElement('div'); w.className = 'tn-dd' + (/lojas/i.test(g.nome) ? ' tn-lojas' : '');
       const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'tn-link tn-btn';
-      bt.innerHTML = `<span>${esc(nomeGrupo(g.nome))}</span>${somaCnt(g.itens)}${icon('chevron')}`;
+      bt.innerHTML = `<span>${dockLbl(nomeGrupo(g.nome))}</span>${somaCnt(g.itens)}${icon('chevron')}`;
       const pn = document.createElement('div'); pn.className = 'tn-panel';
       pn.innerHTML = `<div class="tn-panel-h">${esc(nomeGrupo(g.nome))}</div><div class="tn-panel-in"></div>`;
       g.itens.forEach(i => pn.lastChild.appendChild(clone(i)));
       bt.addEventListener('click', e => { e.stopPropagation(); const ab = w.classList.contains('open'); fecharMenus(); if (!ab) w.classList.add('open'); });
+      // barra de ícones: abre ao passar o mouse e fecha ao sair (com uma pequena folga)
+      w.addEventListener('mouseenter', () => { clearTimeout(w._t); fecharMenus(); w.classList.add('open'); });
+      w.addEventListener('mouseleave', () => { clearTimeout(w._t); w._t = setTimeout(() => w.classList.remove('open'), 260); });
       w.append(bt, pn); box.appendChild(w);
     });
     marcarAtivo();

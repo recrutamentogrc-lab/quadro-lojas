@@ -121,3 +121,61 @@
 /* sem manchas coloridas no fundo e sem o sublinhado laranja antigo do menu */
 :root[data-theme="light"] body:has(.app)::after{display:none!important}
 :root[data-theme="light"] .tn-link.active::after,:root[data-theme="light"] .tn-dd.active>.tn-link::after{display:none}
+
+/* =====================================================================
+ * BARRA DE ÍCONES (DOCK) — menu flutuante embaixo, estilo Mac
+ * ===================================================================== */
+html.site-desk .tn-in{gap:16px;height:60px}
+html.site-desk .tn-menu{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:80;flex:none;gap:4px;
+  padding:7px 10px;border-radius:22px;background:rgba(255,255,255,.86);backdrop-filter:saturate(180%) blur(18px);-webkit-backdrop-filter:saturate(180%) blur(18px);
+  border:1px solid #e1e6ec;box-shadow:0 18px 40px -16px rgba(21,23,35,.35),0 2px 6px rgba(21,23,35,.06)}
+:root:not([data-theme="light"]).site-desk .tn-menu{background:rgba(22,30,60,.88);border-color:rgba(255,255,255,.12)}
+html.site-desk .tn-menu>.tn-link,html.site-desk .tn-menu>.tn-dd>.tn-link{position:relative;flex-direction:column;justify-content:center;gap:2px;height:58px;min-width:62px;padding:4px 8px;border-radius:14px!important;box-shadow:none!important;background:transparent}
+html.site-desk .tn-menu .tn-em{font-style:normal;font-size:24px;line-height:1;transition:transform .18s cubic-bezier(.22,1,.36,1)}
+html.site-desk .tn-menu .tn-tx{font-style:normal;font-size:10.5px;font-weight:600;line-height:1.1;color:var(--muted);white-space:nowrap}
+html.site-desk .tn-menu>.tn-link .lbl,html.site-desk .tn-menu .tn-btn>span:first-child{display:flex;flex-direction:column;align-items:center;gap:3px}
+html.site-desk .tn-menu>.tn-link:hover .tn-em,html.site-desk .tn-menu>.tn-dd:hover>.tn-link .tn-em,html.site-desk .tn-menu>.tn-dd.open>.tn-link .tn-em{transform:translateY(-4px) scale(1.18)}
+html.site-desk .tn-menu>.tn-link:hover,html.site-desk .tn-menu>.tn-dd.open>.tn-link{background:rgba(0,60,253,.06)!important}
+html.site-desk .tn-menu>.tn-link.active .tn-tx,html.site-desk .tn-menu>.tn-dd.active>.tn-link .tn-tx{color:var(--accent);font-weight:800}
+html.site-desk .tn-menu>.tn-link.active::before,html.site-desk .tn-menu>.tn-dd.active>.tn-link::before{content:"";display:block!important;position:absolute;left:50%;bottom:1px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--accent)}
+html.site-desk .tn-menu .tn-btn svg.i{display:none}
+html.site-desk .tn-menu .tn-cnt{position:absolute;top:2px;right:6px;font-size:9.5px;padding:1px 5px;min-width:16px;text-align:center}
+html.site-desk .tn-menu>.tn-link .cnt{display:none}
+/* lista que abre para cima */
+html.site-desk .tn-menu .tn-panel{top:auto;bottom:calc(100% + 14px);left:50%;transform:translateX(-50%) translateY(8px);min-width:230px;max-height:70vh;overflow:auto}
+html.site-desk .tn-menu .tn-dd.open .tn-panel{transform:translateX(-50%)}
+html.site-desk .tn-menu .tn-panel::after{content:"";position:absolute;left:0;right:0;bottom:-16px;height:16px}
+html.site-desk .tn-menu .tn-panel .nav{padding:8px 12px;font-size:13.5px}
+/* Lojas: lista simples, um abaixo do outro (igual aos outros menus) */
+html.site-desk .tn-lojas .tn-panel-in{display:block!important;min-width:0!important}
+/* espaço para a barra não cobrir o fim da página */
+html.site-desk .content{padding-bottom:110px!important}
+
+/* =====================================================================
+ * CARTÕES MENORES E MAIS LIMPOS (minimalista)
+ * ===================================================================== */
+:root[data-theme="light"].site-desk .topbar{padding:20px 28px!important;border-radius:18px!important;margin-top:16px!important}
+:root[data-theme="light"].site-desk .topbar h1{font-size:24px}
+.dia-hd h2{font-size:22px!important}
+.dia-at{gap:8px!important;margin:12px 0!important}
+.dia-b{padding:7px 14px!important;font-size:13px!important;gap:6px!important}
+.dia-b span{font-size:16px!important}
+.dia-cards{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))!important;gap:10px!important}
+.dia-c{padding:12px 14px!important;gap:10px!important;min-height:0!important}
+.dia-e{font-size:20px!important;width:38px!important;height:38px!important;border-radius:11px!important}
+.dia-c small{font-size:10px!important}
+.dia-c b{font-size:20px!important}
+.dia-c span:not(.dia-e){font-size:12px}
+.card.kpi{padding:14px 16px!important;min-height:0!important}
+.card.kpi .val{font-size:24px!important}
+.card.kpi .ic,.card.kpi .kpi-ic{width:32px!important;height:32px!important}
+.vc-card{padding:12px 14px!important}
+.hero-dash{padding:20px 24px!important}
+.hero-dash .big,.hero-dash .val{font-size:48px!important}
+html.site-desk .tn-tools{margin-left:auto}
+html.site-desk .tn-menu>.tn-link,html.site-desk .tn-menu>.tn-dd>.tn-link{overflow:visible!important}
+html.site-desk .tn-menu .tn-cnt{z-index:2;line-height:14px}
+html.site-desk .tn-menu .tn-cnt{display:inline-block!important;height:16px!important;line-height:16px!important;padding:0 5px!important;top:0!important;right:4px!important;box-sizing:border-box}
+/* itens da lista: alinhados à esquerda, como lista normal */
+html.site-desk .tn-menu .tn-panel .lbl{display:inline!important;text-align:left}
+html.site-desk .tn-menu .tn-panel .nav{justify-content:flex-start;text-align:left}

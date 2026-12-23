@@ -3870,22 +3870,22 @@ function updateShell() {
     ${!isGestor() ? navItem('/cotas', ic('accessibility'), 'Cotas PCD e aprendiz') : ''}
     ${navItem('/experiencias', ic('clock'), 'Experiências', nE ? `<span class="cnt hot">${nE}</span>` : '')}
     ${navItem('/desligamentos', ic('door'), 'Desligamentos')}
-    ${!isAdmin() && isRhTime() ? `<a class="nav" href="#" id="navNiver" title="Relatório de aniversariantes">${ic('calendar')}<span class="lbl">Aniversariantes</span></a>` : ''}
+    ${isAdmin() || isRhTime() ? `<a class="nav" href="#" id="navNiver" title="Relatório de aniversariantes">${ic('calendar')}<span class="lbl">🎂 Aniversariantes</span></a>` : ''}
     <div class="sb-label">Recrutamento</div>
     ${navItem('/vagas', ic('briefcase'), 'Vagas', `<span class="cnt hot">${S.tot.vagas}</span><span class="badge-mini"></span>`)}
     ${navItem('/contratacoes', ic('userplus'), 'Contratações', nC ? `<span class="cnt">${nC}</span>` : '')}
     ${podeAgenda() || podeFichas() ? (() => { const n = (podeAgenda() ? agendaNovos() : 0) + (podeFichas() ? fichasNovas() : 0); return `<a class="nav" href="#${podeAgenda() ? '/agenda' : '/fichas'}" data-nav="${podeAgenda() ? '/agenda' : '/fichas'}" data-nav2="${podeAgenda() && podeFichas() ? '/fichas' : ''}" title="Agenda e fichas de candidatos">${ic('calendar')}<span class="lbl">${podeAgenda() && podeFichas() ? 'Agenda e fichas' : podeAgenda() ? 'Agenda' : 'Fichas de candidatos'}</span>${n ? `<span class="cnt hot">${n}</span>` : ''}</a>`; })() : ''}
     ${podeCiclos() ? navItem('/ciclos', ic('calendar'), 'Ciclos de admissão', '<span class="new">2027</span>') : ''}
     ${podeTestes() ? navItem('/testes', ic('check'), 'Testes', testesNovos() ? `<span class="cnt hot">${testesNovos()}</span>` : '<span class="new">novo</span>') : ''}
-    ${temMob() ? navItem('/mobilidade', ic('car'), 'Mobilidade') : ''}
     ${!isAdmin() && S.user.podeConvidar ? `<a class="nav" href="#" id="navConv" title="Links de convite">${ic('link')}<span class="lbl">Links de convite</span></a>` : ''}
-    ${podeDp() || podeEscala() || podeAlmoco() || podeEpi() ? `<div class="sb-label">Departamento Pessoal</div>` : ''}
+    ${podeDp() || podeEscala() || podeAlmoco() || podeEpi() || temMob() ? `<div class="sb-label">Departamento Pessoal</div>` : ''}
     ${podeDp() ? navItem('/dp/deslig', ic('door'), 'Pedidos de desligamento', '<span class="new">novo</span>') + navItem('/dp/adm', ic('userplus'), 'Pedidos de admissão') + navItem('/dp/mud', ic('swap'), 'Mudança de função') + navItem('/dp/trein', ic('grad'), 'Treinamentos') : ''}
     ${podeEscala() ? navItem('/escalas', ic('calendar'), 'Escala 5x2', '<span class="new">5x2</span>') : ''}
     ${podeAlmoco() ? navItem('/almoco', ic('food'), 'Controle de almoço') : ''}
     ${podeEpi() ? navItem('/epi', ic('shield'), 'Fichas de EPI', '<span class="new">novo</span>') : ''}
+    ${temMob() ? navItem('/mobilidade', ic('car'), 'Mobilidade') : ''}
     ${podePesq() ? `<div class="sb-label">Cargos e salários</div>${navItem('/tabela', ic('table'), 'Tabela salarial', '<span class="new">novo</span>')}${navItem('/pesquisa', ic('trend'), 'Pesquisa salarial')}` : ''}
-    ${isAdmin() ? `<div class="sb-label">Administração</div><a class="nav" href="#" id="navNiver" title="Relatório de aniversariantes">${ic('calendar')}<span class="lbl">Aniversariantes (relatório)</span></a>${navItem('/aprovacoes', ic('check'), 'Aprovações', S.notif.pendentes ? `<span class="cnt hot">${S.notif.pendentes}</span><span class="badge-mini"></span>` : '')}${navItem('/admin', ic('shield'), 'Acessos e configurações')}${navItem('/historico', ic('history'), 'Histórico')}` : `<div class="sb-label">Solicitações</div>${navItem('/solicitacoes', ic('file'), 'Minhas solicitações', (S.data.pendentes || []).length ? `<span class="cnt">${S.data.pendentes.length}</span>` : '')}`}
+    ${isAdmin() ? `<div class="sb-label">Administração</div>${navItem('/aprovacoes', ic('check'), 'Aprovações', S.notif.pendentes ? `<span class="cnt hot">${S.notif.pendentes}</span><span class="badge-mini"></span>` : '')}${navItem('/admin', ic('shield'), 'Acessos e configurações')}${navItem('/historico', ic('history'), 'Histórico')}` : `<div class="sb-label">Solicitações</div>${navItem('/solicitacoes', ic('file'), 'Minhas solicitações', (S.data.pendentes || []).length ? `<span class="cnt">${S.data.pendentes.length}</span>` : '')}`}
   `;
   sbGrupos_();
   const sb = $('#sbBrand'); if (sb) sb.innerHTML = `${brandHTML()}<div class="brand-txt">${h(cfgv('sistema', 'Quadro de Lojas'))}<small>${h(cfgv('empresa', 'Grupo R Center'))}</small></div>`;

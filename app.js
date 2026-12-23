@@ -3550,7 +3550,72 @@ async function loadAll(first, keep, force) {
     else toast(e.message, true);
   }
 }
-async function refresh(silentToast) { const b = $('#btnRefresh'); if (b) b.disabled = true; try { await loadAll(false, true, true); if (!silentToast) toast('Dados atualizados'); } finally { if (b) b.disabled = false; } }
+// botão Atualizar: rápido — reconecta o tempo real (Firebase) em vez de baixar tudo de novo do servidor
+async function refresh(silentToast) {
+  const b = $('#btnRefresh'); if (b) { b.disabled = true; b.classList.add('girando'); }
+  try {
+    if (await verChecar_(true)) return; // tem versão nova do sistema → recarrega sozinho
+    const k = ls.get('grc_keys', null);
+    if (FB_OK && !DEMO && k && k.G && S.user && S.token) {
+      liveReinicioEm = Date.now(); fbKeysSig = '';
+      const ok = await startLive(k);
+      if (ok) {
+        meRefreshSessao_(); meRefresh();
+        route(true);
+        const r = $('#arRef') || $('#dpAt'); if (r) r.click();
+        if (!silentToast) toast('Dados atualizados');
+        return;
+      }
+    }
+    await loadAll(false, true, true); if (!silentToast) toast('Dados atualizados');
+  } finally { if (b) { b.disabled = false; b.classList.remove('girando'); } }
+}
+// ===== atualização automática do sistema =====
+// Compara as versões dos arquivos da página aberta com as publicadas. Se mudou, recarrega sozinho
+// (na hora, se a pessoa não estiver preenchendo nada; senão, assim que terminar).
+const VER_ARQ_ = () => [...document.querySelectorAll('script[src*="?v="],link[href*="?v="]')].map(e => (e.getAttribute('src') || e.getAttribute('href'))).filter(x => !/^https?:/.test(x)).sort().join('|');
+let verNova_ = false, verT_ = null;
+function verOcupado_() {
+  if ($('.overlay')) return true;
+  const a = document.activeElement;
+  return !!(a && a.matches && a.matches('input,textarea,[contenteditable="true"]') && String(a.value || a.textContent || '').trim());
+}
+async function verChecar_(forca) {
+  if (DEMO || location.protocol !== 'https:') return false;
+  if (!verNova_) {
+    try {
+      const h = await (await fetch(location.pathname + '?vchk=' + Date.now(), { cache: 'no-store' })).text();
+      const d = new DOMParser().parseFromString(h, 'text/html');
+      const pub = [...d.querySelectorAll('script[src*="?v="],link[href*="?v="]')].map(e => (e.getAttribute('src') || e.getAttribute('href'))).filter(x => !/^https?:/.test(x)).sort().join('|');
+      if (pub && pub !== VER_ARQ_()) verNova_ = true;
+    } catch (e) { return false; }
+  }
+  if (!verNova_) return false;
+  if (!forca && !document.hidden && verOcupado_()) { verAviso_(); return false; }
+  return verRecarregar_();
+}
+async function verRecarregar_() {
+  const v = $('#verAviso'); if (v) v.querySelector('span').textContent = 'Atualizando o sistema…';
+  try { await fetch(location.pathname, { cache: 'reload' }); } catch (e) {}
+  location.reload();
+  return true;
+}
+function verAviso_() {
+  if ($('#verAviso')) return;
+  const d = document.createElement('div'); d.id = 'verAviso'; d.className = 'ver-aviso';
+  d.innerHTML = `<span>🔄 Nova versão do sistema — atualiza sozinha quando você terminar o que está fazendo</span><button class="btn primary sm">Atualizar agora</button>`;
+  d.querySelector('button').onclick = verRecarregar_;
+  document.body.appendChild(d);
+}
+setInterval(() => { if (!document.hidden) verChecar_(); }, 60000);
+setInterval(() => { if (verNova_ && (document.hidden || !verOcupado_())) verRecarregar_(); }, 4000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) verChecar_(); });
+window.addEventListener('focus', () => { clearTimeout(verT_); verT_ = setTimeout(() => verChecar_(), 800); });
+// dados: se o tempo real não estiver ligado, busca em segundo plano a cada 2 min (sem precisar de F5)
+setInterval(() => {
+  if (DEMO || document.hidden || liveOn || !S.user || !S.token || verOcupado_()) return;
+  loadAll(false, true, false).catch(() => {});
+}, 120000);
 
 /* =====================================================================
  * DERIVE

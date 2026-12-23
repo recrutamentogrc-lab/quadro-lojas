@@ -194,5 +194,21 @@
     (DESK.addEventListener ? DESK.addEventListener('change', aoMudarRoot) : DESK.addListener(aoMudarRoot));
   }
 
+  /* botões de janela estilo Mac: 🔴 fecha · 🟡 tamanho normal · 🟢 ampliar */
+  function macDots() {
+    document.querySelectorAll('.modal-h').forEach(hd => {
+      if (hd.querySelector('.mac-dots')) return;
+      const x = hd.querySelector('[data-x]'); if (!x) return;
+      const d = document.createElement('div'); d.className = 'mac-dots';
+      d.innerHTML = '<i title="Fechar">×</i><i title="Tamanho normal">−</i><i title="Ampliar">+</i>';
+      const md = hd.closest('.modal');
+      d.children[0].onclick = () => x.click();
+      d.children[1].onclick = () => md && md.classList.remove('mac-max');
+      d.children[2].onclick = () => md && md.classList.toggle('mac-max');
+      hd.insertBefore(d, hd.firstChild);
+    });
+  }
+  new MutationObserver(() => macDots()).observe(document.body || document.documentElement, { childList: true, subtree: false });
+  document.addEventListener('DOMContentLoaded', () => new MutationObserver(macDots).observe(document.body, { childList: true }));
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();

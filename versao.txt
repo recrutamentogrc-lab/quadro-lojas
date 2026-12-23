@@ -1,1 +1,1 @@
-versao: barra de icones (dock), menus reorganizados e cartoes menores (2026-12-23)
+versao: experiencia Mac - vidro na moldura (2026-12-23)

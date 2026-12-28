@@ -2469,7 +2469,7 @@ function openAgendaMover(rec, D, hh, done) {
         if ((doc.feriado && !doc.ferAberto) || w === 0 || (w === 6 && !(S.agenda && S.agenda.sab))) { el.innerHTML = `<div class="ag-vazio">${doc.feriado ? '🎉 Feriado: ' + h(doc.feriado) : 'Fim de semana'}. Escolha outro dia.</div>`; return; }
         const livre = x => (!doc.s[x] || doc.s[x].st === 'cancelado') && !(dd === D.dia && x === hh) && !(dd === hoje && Number(x.slice(0, 2)) * 60 + Number(x.slice(3)) <= agoraMin());
         const bt = x => { const L = livre(x), oc = doc.s[x] && doc.s[x].st !== 'cancelado'; return `<button class="ar-mv-h ${sel === x ? 'sel' : ''} ${x === hh && dd === D.dia ? 'atual' : ''}" data-h="${x}" ${L ? '' : 'disabled'} title="${oc ? h(doc.s[x].st === 'bloqueado' ? 'Bloqueado' : doc.s[x].nome) : ''}">${x}</button>`; };
-        const H = agHorariosF_(dd);
+        const H = agHorariosDia_(doc); // usa a grade configurada em ⚙️ Horários (vem do servidor)
         el.innerHTML = `<div class="ar-turno">☀️ Manhã</div><div class="ar-mv-hs">${H.filter(x => x < '12:00').map(bt).join('')}</div><div class="ar-turno" style="margin-top:8px">🌤️ Tarde</div><div class="ar-mv-hs">${H.filter(x => x >= '13:00').map(bt).join('')}</div>${doc.fechado ? '<p class="faint" style="font-size:12px;margin:8px 0 0">Este dia está fechado para o link do candidato, mas você pode remarcar nele.</p>' : ''}`;
         $$('.ar-mv-h:not([disabled])', el).forEach(b => b.onclick = () => { sel = b.dataset.h; $('#amOk', m.el).disabled = false; desenha(); });
       };

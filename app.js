@@ -10559,7 +10559,6 @@ const RADIOS_PAD_ = [
   { n: '89 FM A Rádio Rock', u: 'https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_89FM_ADP.aac', e: '🎸' },
   { n: 'Kiss FM 92.5', u: 'https://26593.live.streamtheworld.com/RADIO_KISSFM_ADP.aac', e: '🤘' },
   { n: 'JB FM 99.9', u: 'https://26573.live.streamtheworld.com/JBFMAAC.aac', e: '🎷' },
-  { n: 'Sertaneja 106.7', u: 'https://sc4s.cdn.upx.com:8067/stream', e: '🤠' },
   { n: '80 Hits Brasil', u: 'https://stm5.painelcast.com:7662/stream', e: '📼' },
   { n: 'Saudade FM 99.7', u: 'https://playerservices.streamtheworld.com/api/livestream-redirect/SAUDADE_FMAAC.aac', e: '💛' },
   { n: 'Smooth Jazz Lounge', u: 'https://radio4.vip-radios.fm:18060/stream-128kmp3-SmoothJazzLounge', e: '🌙' }
@@ -10579,10 +10578,6 @@ const PLAYLISTS_ = [
   { n: 'Pop Nacional', e: '🎵', u: 'https://stream.vagalume.fm/hls/1470169276225492/aac.m3u8', g: 'n' },
   { n: 'Top 50 Brasil', e: '🔝', u: 'https://stream.vagalume.fm/hls/147017028452123/aac.m3u8', g: 'n' },
   { n: 'Funk', e: '🔊', u: 'https://stream.vagalume.fm/hls/1470154922349875/aac.m3u8', g: 'n' },
-  { n: 'Divas do Sertanejo', e: '🤠', u: 'https://stream.vagalume.fm/hls/1520610884317212/aac.m3u8', g: 'n' },
-  { n: 'Made in Brasil', e: '🌴', u: 'https://stream.vagalume.fm/hls/1475171877276322/aac.m3u8', g: 'n' },
-  { n: 'Flashback Brasil', e: '📻', u: 'https://stream.vagalume.fm/hls/151742478997108/aac.m3u8', g: 'n' },
-  { n: 'Sandy & Junior', e: '🎤', u: 'https://servidor34-1.brlogic.com:8194/live', g: 'n' },
   { n: 'Beats Pop Brasil', e: '💥', u: 'https://stm30.xcast.com.br:11908/stream', g: 'n' },
   { n: 'Pop Internacional', e: '🌟', u: 'https://stream.vagalume.fm/hls/14660050141766497579/aac.m3u8', g: 'p' },
   { n: 'Top 50 Internacional', e: '🔥', u: 'https://stream.vagalume.fm/hls/1470170299760930/aac.m3u8', g: 'p' },
@@ -10596,8 +10591,69 @@ const PLAYLISTS_ = [
 ];
 const RD = { a: null, cur: null, q: '', res: null, t: null, tab: localStorage.getItem('grc_radio_tab') || 'pl', hls: null, alea: !!localStorage.getItem('grc_radio_alea'), rep: localStorage.getItem('grc_radio_rep') !== '0' };
 const rdHlsLib_ = () => window.Hls ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-const rdFavs_ = () => { try { return JSON.parse(localStorage.getItem('grc_radio_favs') || 'null') || RADIOS_PAD_; } catch (e) { return RADIOS_PAD_; } };
+const rdFavs_ = () => { let L; try { L = JSON.parse(localStorage.getItem('grc_radio_favs') || 'null') || RADIOS_PAD_; } catch (e) { L = RADIOS_PAD_; } return L.filter(x => !/sertanej|sandy/i.test(x.n)); };
 const rdFavsSet_ = L => { try { localStorage.setItem('grc_radio_favs', JSON.stringify(L)); } catch (e) {} };
+// playlists do YouTube (dá para pular música: ⏮ ⏭ trocam de faixa)
+const YT_PL_ = [
+  { n: 'Divas Pop (hits)', e: '👑', l: 'PLQ3KczK4jzKqyFSVsD08Et3hcLj7CEBaO', g: 'd' },
+  { n: 'Divas Pop anos 2000', e: '💿', l: 'PLJn4hP4ODKFxi6T7mBHdRYS2g2NVeHI6d', g: 'd' },
+  { n: 'Britney Spears', e: '💋', l: 'PLrylsXfmkpclA55nQKJwufnh5T19osEXz', g: 'd' },
+  { n: 'Beyoncé', e: '🐝', l: 'PLbpi6ZahtOH6ajuf2oTA13DkskkgvharN', g: 'd' },
+  { n: 'Shakira', e: '💃', l: 'PLEH_MKt4utKlywUg3gPrnequB24gIrGiq', g: 'd' },
+  { n: 'Lady Gaga', e: '🦄', l: 'PL3snvt22B1UJ0EyWZDzUJ_zbwgYWkSNy9', g: 'd' },
+  { n: 'Rihanna', e: '☂️', l: 'PLFy3ZoXy6Bvl2P3gbRdGN7gOlDk8Ggjz8', g: 'd' },
+  { n: 'Katy Perry', e: '🍭', l: 'PLPJ39xemDS4Y98BQUFHGtHWSm0AkP7x7P', g: 'd' },
+  { n: 'Madonna', e: '🪩', l: 'PLHCLWEjHeDLC6um0ypJE-nKT5MW-Kb6Cv', g: 'd' },
+  { n: 'Christina Aguilera', e: '🎤', l: 'PLEH_MKt4utKlKiD0EhmQKRLVLuG0mEF_b', g: 'd' },
+  { n: 'Ariana Grande', e: '🎀', l: 'PLvAokWEgX7Vky61K2lh9SXSvq-nJ5C8_4', g: 'd' },
+  { n: 'Dua Lipa', e: '🌙', l: 'PLS7pJHWEeM_QB1gAMmJcVVTvPGN00C8G_', g: 'd' },
+  { n: 'Pabllo Vittar', e: '💄', l: 'PLGWidRkDWmbBnuyPt9twPKcaKZmb-ecsD', g: 'n' },
+  { n: 'Gloria Groove', e: '✨', l: 'PL9o6fW8wou_oXnIhb_kzP5tvlIXujzxwB', g: 'n' },
+  { n: 'Anitta', e: '💖', l: 'PLl2H02u1ZybTqCta7EAzil94w88rpivQT', g: 'n' },
+  { n: 'Ludmilla', e: '🔥', l: 'PLj6s80N1H0lSzOrePLCZnGbSDZnhPcNXQ', g: 'n' },
+  { n: 'Drag Queen playlist', e: '👠', l: 'PLKGMkWlPZ8KTUlsB4DO2Smfmaiyzu8lk8', g: 'q' },
+  { n: 'Best Drag Songs', e: '💅', l: 'PLFG61JXjEvv-NmHMPDShySafXbrpMrjIN', g: 'q' },
+  { n: 'RuPaul', e: '🏁', l: 'PLobBk6-xk93Iwawut2lo3O7dRpcBo75if', g: 'q' }
+];
+const ytApi_ = () => window.YT && YT.Player ? Promise.resolve() : (RD.ytP || (RD.ytP = new Promise(ok => { const prev = window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady = () => { if (prev) try { prev(); } catch (e) {} ok(); }; const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(sc); })));
+const ytTocando_ = () => RD.modo === 'yt' && RD.yt && RD.yt.getPlayerState && RD.yt.getPlayerState() === 1;
+const ytTitulo_ = () => { try { return (RD.yt.getVideoData() || {}).title || ''; } catch (e) { return ''; } };
+function ytMini_() {
+  let m = document.getElementById('ytMini');
+  if (!m) {
+    m = document.createElement('div'); m.id = 'ytMini'; m.className = 'yt-mini';
+    m.innerHTML = `<div class="yt-h"><span>🎤</span><b id="ytT">Carregando…</b><button id="ytX" title="Fechar a playlist">✕</button></div><div class="yt-v"><div id="ytP"></div></div>`;
+    document.body.appendChild(m);
+    m.querySelector('#ytX').onclick = () => { try { RD.yt.stopVideo(); } catch (e) {} m.classList.remove('on'); RD.modo = ''; rdPinta_(); };
+  }
+  return m;
+}
+function ytToca_(pl) {
+  if (RD.a && !RD.a.paused) RD.a.pause();
+  RD.modo = 'yt'; RD.ytCur = pl; RD.ytCfg = true;
+  try { localStorage.setItem('grc_radio_yt', JSON.stringify(pl)); } catch (e) {}
+  const m = ytMini_(); m.classList.add('on');
+  ytApi_().then(() => {
+    const vol = Math.round(Number(localStorage.getItem('grc_radio_vol') || .6) * 100);
+    if (!RD.yt) {
+      RD.yt = new YT.Player('ytP', {
+        width: 260, height: 146,
+        playerVars: { listType: 'playlist', list: pl.l, autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+        events: {
+          onReady: e => { e.target.setVolume(vol); e.target.playVideo(); },
+          onStateChange: e => {
+            if (e.data === 1 && RD.ytCfg) { RD.ytCfg = false; try { e.target.setShuffle(!!RD.alea); e.target.setLoop(!!RD.rep); } catch (er) {} }
+            const t = document.getElementById('ytT'); if (t) t.textContent = ytTitulo_() || RD.ytCur.n;
+            rdPinta_();
+          },
+          onError: () => setTimeout(() => { try { RD.yt.nextVideo(); } catch (e) {} }, 800)
+        }
+      });
+    } else { RD.yt.loadPlaylist({ list: pl.l, listType: 'playlist', index: 0 }); RD.yt.setVolume(vol); }
+    rdPinta_();
+  });
+  rdPinta_();
+}
 function rdAudio_() {
   if (RD.a) return RD.a;
   const a = document.createElement('audio'); a.preload = 'none'; a.volume = Number(localStorage.getItem('grc_radio_vol') || .6);
@@ -10609,6 +10665,8 @@ function rdAudio_() {
 }
 function rdToca_(st) {
   const a = rdAudio_();
+  if (RD.modo === 'yt') { try { RD.yt.pauseVideo(); } catch (e) {} const mm = document.getElementById('ytMini'); if (mm) mm.classList.remove('on'); }
+  RD.modo = 'live';
   if (RD.cur && st && RD.cur.u === st.u && !a.paused) { a.pause(); return; }
   if (st) { RD.cur = st; try { localStorage.setItem('grc_radio_ult', JSON.stringify(st)); } catch (e) {} }
   if (!RD.cur) return;
@@ -10632,6 +10690,7 @@ function rdToca_(st) {
 }
 // ⏮ ⏭: passa para a playlist/rádio anterior ou seguinte da mesma lista (as rádios são ao vivo, então não dá para pular música)
 function rdPula_(d) {
+  if (RD.modo === 'yt' && RD.yt) { try { d > 0 ? RD.yt.nextVideo() : RD.yt.previousVideo(); } catch (e) {} return; }
   const naPl = RD.cur && PLAYLISTS_.some(x => x.u === RD.cur.u);
   const L = naPl ? PLAYLISTS_ : (RD.res && RD.res.some(x => RD.cur && x.u === RD.cur.u) ? RD.res : rdFavs_());
   if (!L.length) return;
@@ -10664,7 +10723,8 @@ function rdBusca_(q) {
 }
 function rdPinta_() {
   const w = $('#radioW'); if (!w) return;
-  const a = RD.a, tocando = a && !a.paused && !!RD.cur, carregando = a && a.readyState < 3 && !a.paused;
+  const a = RD.a, yt = RD.modo === 'yt', tocando = yt ? ytTocando_() : (a && !a.paused && !!RD.cur), carregando = !yt && a && a.readyState < 3 && !a.paused;
+  const temAlgo = yt ? !!RD.ytCur : !!RD.cur;
   if (!w.dataset.ok) {
     w.dataset.ok = '1';
     w.innerHTML = `<button class="btn ghost icon rd-btn" id="rdBtn" title="Rádio">📻<i class="rd-eq"><b></b><b></b><b></b></i></button><div class="rd-panel" id="rdPanel"></div>`;
@@ -10677,19 +10737,21 @@ function rdPinta_() {
   const lista = RD.res ? RD.res : favs;
   const p = $('#rdPanel', w), foco = document.activeElement && document.activeElement.id === 'rdQ';
   p.innerHTML = `
-    <div class="rd-now"><span class="rd-cap">${RD.cur ? (RD.cur.e || '📻') : '📻'}</span><div><small>${tocando ? (carregando ? 'Conectando…' : 'Tocando agora') : RD.cur ? 'Pausado' : 'Escolha uma rádio'}</small><b>${h(RD.cur ? RD.cur.n : 'Rádio do Aleff')}</b></div>
+    <div class="rd-now"><span class="rd-cap">${yt ? RD.ytCur.e : RD.cur ? (RD.cur.e || '📻') : '📻'}</span><div><small>${yt ? h(RD.ytCur.n) + (tocando ? ' · tocando' : ' · pausado') : tocando ? (carregando ? 'Conectando…' : 'Tocando agora') : RD.cur ? 'Pausado' : 'Escolha uma playlist'}</small><b>${h(yt ? (ytTitulo_() || 'Carregando…') : RD.cur ? RD.cur.n : 'Rádio do Aleff')}</b></div>
       </div>
-    <div class="rd-ctl"><button data-rc="ant" title="Anterior" ${RD.cur ? '' : 'disabled'}>⏮</button><button class="rd-pp" id="rdPP" ${RD.cur ? '' : 'disabled'} title="Tocar / pausar">${tocando ? '⏸' : '▶'}</button><button data-rc="prox" title="Próxima" ${RD.cur ? '' : 'disabled'}>⏭</button><button data-rc="alea" class="${RD.alea ? 'on' : ''}" title="Aleatório: o ⏭ sorteia a próxima">🔀</button><button data-rc="rep" class="${RD.rep ? 'on' : ''}" title="Repetir: se a conexão cair, volta a tocar sozinho">🔁</button></div>
+    <div class="rd-ctl"><button data-rc="ant" title="${yt ? 'Música anterior' : 'Rádio anterior'}" ${temAlgo ? '' : 'disabled'}>⏮</button><button class="rd-pp" id="rdPP" ${temAlgo ? '' : 'disabled'} title="Tocar / pausar">${tocando ? '⏸' : '▶'}</button><button data-rc="prox" title="${yt ? 'Próxima música' : 'Próxima rádio'}" ${temAlgo ? '' : 'disabled'}>⏭</button><button data-rc="alea" class="${RD.alea ? 'on' : ''}" title="Aleatório">🔀</button><button data-rc="rep" class="${RD.rep ? 'on' : ''}" title="Repetir a playlist / reconectar a rádio se cair">🔁</button></div>
     <input type="range" class="rd-vol" id="rdVol" min="0" max="1" step="0.05" value="${a ? a.volume : Number(localStorage.getItem('grc_radio_vol') || .6)}" title="Volume">
     <div class="rd-tabs"><button class="${RD.tab === 'pl' ? 'on' : ''}" data-rtab="pl">🎤 Playlists</button><button class="${RD.tab === 'radio' ? 'on' : ''}" data-rtab="radio">📻 Rádios</button></div>
-    ${RD.tab === 'pl' ? ['d', 'n', 'p'].map(g => `<div class="rd-sub">${g === 'd' ? '👑 Divas internacionais' : g === 'n' ? '💚 Nacionais' : '🌟 Pop'}</div><div class="rd-pls">${PLAYLISTS_.filter(x => x.g === g).map(x => `<button class="rd-pl ${RD.cur && RD.cur.u === x.u ? 'cur' : ''}" data-pl="${h(x.u)}"><span>${x.e}</span><b>${h(x.n)}</b>${RD.cur && RD.cur.u === x.u && tocando ? '<i class="rd-eq on"><b></b><b></b><b></b></i>' : ''}</button>`).join('')}</div>`).join('') : `
+    ${RD.tab === 'pl' ? `<div class="rd-dica">⏮ ⏭ pulam a música · as playlists vêm do YouTube</div>` + ['d', 'n', 'q'].map(g => `<div class="rd-sub">${g === 'd' ? '👑 Divas internacionais' : g === 'n' ? '💚 Divas nacionais' : '👠 Drags'}</div><div class="rd-pls">${YT_PL_.filter(x => x.g === g).map(x => `<button class="rd-pl ${yt && RD.ytCur.l === x.l ? 'cur' : ''}" data-yt="${h(x.l)}"><span>${x.e}</span><b>${h(x.n)}</b>${yt && RD.ytCur.l === x.l && tocando ? '<i class="rd-eq on"><b></b><b></b><b></b></i>' : ''}</button>`).join('')}</div>`).join('') : `
+    <div class="rd-sub">🎙️ Rádios das divas (ao vivo)</div><div class="rd-pls">${PLAYLISTS_.map(x => `<button class="rd-pl ${!yt && RD.cur && RD.cur.u === x.u ? 'cur' : ''}" data-pl="${h(x.u)}"><span>${x.e}</span><b>${h(x.n)}</b>${!yt && RD.cur && RD.cur.u === x.u && tocando ? '<i class="rd-eq on"><b></b><b></b><b></b></i>' : ''}</button>`).join('')}</div>
     <div class="input-icon search rd-q">${ic('search')}<input class="input" id="rdQ" placeholder="Buscar qualquer rádio…" value="${h(RD.q)}" autocomplete="off"></div>
     <div class="rd-sub">${RD.res ? (RD.res.length ? 'Resultados' : 'Nenhuma rádio encontrada') : '⭐ Favoritas'}</div>
     <div class="rd-list">${lista.map(item).join('')}</div>`}`;
-  $('#rdPP', p).onclick = () => { const au = rdAudio_(); if (!au.paused) au.pause(); else rdToca_(); };
-  $('#rdVol', p).oninput = e => { const au = rdAudio_(); au.volume = Number(e.target.value); localStorage.setItem('grc_radio_vol', e.target.value); };
+  $('#rdPP', p).onclick = () => { if (yt) { try { tocando ? RD.yt.pauseVideo() : RD.yt.playVideo(); } catch (e) {} return; } const au = rdAudio_(); if (!au.paused) au.pause(); else rdToca_(); };
+  $('#rdVol', p).oninput = e => { const au = rdAudio_(); au.volume = Number(e.target.value); localStorage.setItem('grc_radio_vol', e.target.value); try { RD.yt && RD.yt.setVolume(Math.round(Number(e.target.value) * 100)); } catch (er) {} };
+  $$('[data-yt]', p).forEach(b => b.onclick = () => ytToca_(YT_PL_.find(x => x.l === b.dataset.yt)));
   const q = $('#rdQ', p); if (q) { q.oninput = () => rdBusca_(q.value); if (foco) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
-  $$('[data-rc]', p).forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.rc; if (k === 'alea') { RD.alea = !RD.alea; localStorage.setItem('grc_radio_alea', RD.alea ? '1' : ''); rdPinta_(); } else if (k === 'rep') { RD.rep = !RD.rep; localStorage.setItem('grc_radio_rep', RD.rep ? '1' : '0'); rdPinta_(); } else rdPula_(k === 'prox' ? 1 : -1); });
+  $$('[data-rc]', p).forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.rc; if (k === 'alea') { RD.alea = !RD.alea; localStorage.setItem('grc_radio_alea', RD.alea ? '1' : ''); try { yt && RD.yt.setShuffle(RD.alea); } catch (er) {} rdPinta_(); } else if (k === 'rep') { RD.rep = !RD.rep; localStorage.setItem('grc_radio_rep', RD.rep ? '1' : '0'); try { yt && RD.yt.setLoop(RD.rep); } catch (er) {} rdPinta_(); } else rdPula_(k === 'prox' ? 1 : -1); });
   $$('[data-rtab]', p).forEach(b => b.onclick = e => { e.stopPropagation(); RD.tab = b.dataset.rtab; localStorage.setItem('grc_radio_tab', RD.tab); rdPinta_(); });
   $$('[data-pl]', p).forEach(b => b.onclick = () => rdToca_(PLAYLISTS_.find(x => x.u === b.dataset.pl)));
   $$('[data-u]', p).forEach(b => b.onclick = () => rdToca_(lista.find(x => x.u === b.dataset.u)));

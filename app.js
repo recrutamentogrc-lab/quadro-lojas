@@ -125,8 +125,19 @@ function avatar(name, foto, cls = '') {
 }
 
 /* ---------------- feedback ---------------- */
+// limite diário do Google (UrlFetch): em vez de encher a tela de avisos, mostra uma faixa só e segura as atualizações automáticas
+const COTA_RX_ = /muitas vezes no mesmo dia|too many times for one day|urlfetch/i;
+function cotaAviso_() {
+  S.cotaAte = Date.now() + 15 * 60000;
+  if (document.getElementById('cotaBar')) return;
+  const d = document.createElement('div'); d.id = 'cotaBar'; d.className = 'cota-bar';
+  d.innerHTML = `<span>⏳</span><div><b>O servidor do Google atingiu o limite de uso de hoje.</b><small>Ver e navegar continua funcionando. Salvar e atualizar voltam sozinhos assim que o Google liberar (em até 24h). Não precisa fazer nada.</small></div><button title="Fechar">✕</button>`;
+  d.querySelector('button').onclick = () => d.remove();
+  document.body.appendChild(d);
+}
 function toast(msg, err) {
   if (!msg) return;
+  if (err && COTA_RX_.test(String(msg))) { cotaAviso_(); return; }
   if (!err && S.muteUntil && Date.now() < S.muteUntil) return;
   const t = document.createElement('div');
   t.className = 'toast' + (err ? ' err' : '');
@@ -242,6 +253,8 @@ async function sendRaw_(action, payload) {
   if (DEMO) return window.GRC_MOCK.call(action, payload);
   if (!API_OK) throw new Error('Sistema ainda não conectado: configure a URL do Apps Script no arquivo config.js.');
   if (S.loginP && action !== 'login') { try { await S.loginP; } catch (e) {} }
+  // durante o limite diário, as consultas automáticas nem saem (só gasta cota à toa)
+  if (S.cotaAte && Date.now() < S.cotaAte && /^(agendaList|chat|notifs|deslProg|me|listFotosColab|bootstrap|ytBusca)$/.test(action)) throw new Error('Serviço chamado muitas vezes no mesmo dia (aguardando o Google liberar)');
   let uid = '';
   if (FB_OK && (action === 'login' || action === 'cadastroConvite' || action === 'me' || action === 'bootstrap' || action === 'logout')) { try { uid = await Promise.race([fbUid_(), new Promise(r => setTimeout(() => r(''), 5000))]); } catch (e) {} }
   const body = JSON.stringify(Object.assign({ action, token: S.token, uid, rid: Date.now().toString(36) + Math.random().toString(36).slice(2, 10) }, payload));
@@ -249,6 +262,7 @@ async function sendRaw_(action, payload) {
     let txt = '', j;
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), 75000);
     try { const r = await fetch(CFG.API_URL, { method: 'POST', body, signal: ac.signal }); txt = await r.text(); j = JSON.parse(txt); } catch (e) { j = null; } finally { clearTimeout(to); }
+    if (j && j.error && COTA_RX_.test(String(j.error))) cotaAviso_();
     if (j && !(j.app && j.versao && !('error' in j) && Object.keys(j).length <= 3)) return j;
     if (tent >= 5) throw new Error('O servidor do Google não respondeu corretamente. Tente novamente em instantes.');
     await new Promise(res => setTimeout(res, 700 * tent));
@@ -7889,7 +7903,7 @@ async function localNotify(title, body, link) {
 let pollT = null;
 function startPolling() {
   if (pollT) return;
-  pollT = setInterval(pollNotifs, 60000);
+  pollT = setInterval(pollNotifs, 120000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pollNotifs(); });
 }
 async function pollNotifs() {
@@ -8292,7 +8306,7 @@ function chatIniciar_() {
   chatUI_(); chatBadge_();
   if (CHAT.ping) chatOuvir_();
   chatCarregar_(true).catch(e => console.warn('chat', e));
-  setInterval(() => { if (document.visibilityState === 'visible') chatCarregar_().catch(() => {}); }, 60000);
+  setInterval(() => { if (document.visibilityState === 'visible') chatCarregar_().catch(() => {}); }, 120000);
 }
 function chatUI_() {
   if ($('#chatFab')) return;

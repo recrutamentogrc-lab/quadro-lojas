@@ -371,3 +371,10 @@ html.site-desk .tn-menu .tn-em{transition:transform .28s cubic-bezier(.34,1.56,.
 .rd-yt b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rd-yt small{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rd-lmp{float:right;border:0;background:none;color:var(--accent);font-size:11px;font-weight:700;cursor:pointer;text-transform:none;letter-spacing:0}
+/* aviso do limite diário do Google */
+.cota-bar{position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:95;display:flex;align-items:center;gap:12px;max-width:min(640px,94vw);padding:10px 14px;border-radius:16px;
+  background:var(--mac-glass2,#fff);backdrop-filter:saturate(190%) blur(28px);-webkit-backdrop-filter:saturate(190%) blur(28px);border:1px solid rgba(245,158,11,.45);box-shadow:0 18px 40px -16px rgba(21,23,35,.4)}
+.cota-bar>span{font-size:22px}
+.cota-bar b{display:block;font-size:13px}
+.cota-bar small{display:block;font-size:12px;color:var(--muted)}
+.cota-bar button{border:0;background:rgba(21,23,35,.06);width:26px;height:26px;border-radius:50%;cursor:pointer;flex:none}

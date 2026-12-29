@@ -237,3 +237,43 @@ html.site-desk .tn-menu .tn-em{transition:transform .28s cubic-bezier(.34,1.56,.
 .ags-sw{appearance:none;width:42px;height:24px;border-radius:99px;background:#cfd6de;position:relative;cursor:pointer;transition:.2s;flex:none}
 .ags-sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:.2s cubic-bezier(.34,1.56,.64,1)}
 .ags-sw:checked{background:#28c840}.ags-sw:checked::after{left:21px}
+
+/* =====================================================================
+ * BARRAS DE FERRAMENTAS LIMPAS (todas as telas)
+ * uma linha; grupos em pílula; ações extras no botão ⋯
+ * ===================================================================== */
+#view .toolbar{flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 12px}
+#view .toolbar>.btn,#view .toolbar>a.btn{flex-shrink:0;white-space:nowrap}
+#view .toolbar.ag-tb{flex-wrap:nowrap}
+.tb-lbl{font-weight:600}
+.toolbar>.btn .tb-lbl{display:none}
+#view .toolbar>.spacer{flex:1}
+.tb-grp{display:inline-flex;align-items:center;gap:0;background:#fff;border:1px solid var(--border2);border-radius:99px;padding:2px;flex:none}
+:root:not([data-theme="light"]) .tb-grp{background:var(--surface2)}
+.tb-grp .btn{border:0!important;background:transparent!important;box-shadow:none!important;height:34px;padding:0 12px}
+.tb-grp .btn.icon{width:34px;padding:0}
+.tb-grp .btn:hover{background:#f1f4f7!important}
+.tb-grp .ar-sem{padding:0 6px;font-size:13.5px}
+.ag-tb .ar-busca{max-width:320px;min-width:180px}
+.tb-more{position:relative;flex:none}
+.tb-more>.btn{font-size:18px;font-weight:800;line-height:1;letter-spacing:1px}
+.tb-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:70;min-width:220px;padding:6px;display:none;flex-direction:column;gap:2px;
+  background:var(--mac-glass2,#fff);backdrop-filter:saturate(190%) blur(28px);-webkit-backdrop-filter:saturate(190%) blur(28px);border:1px solid var(--mac-edge,#e1e6ec);border-radius:16px;box-shadow:0 24px 60px -20px rgba(21,23,35,.4)}
+.tb-more.open .tb-menu{display:flex;animation:macAbre .25s cubic-bezier(.34,1.56,.64,1)}
+.tb-menu .btn{justify-content:flex-start;width:100%;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:10px!important;padding:9px 12px;font-weight:600;height:auto}
+.tb-menu .btn:hover{background:rgba(0,60,253,.07)!important;color:var(--accent)}
+.tb-menu .btn.icon{width:100%;border-radius:10px!important}
+/* "Ver agenda de": controle segmentado discreto */
+.ar-recs{gap:4px!important;margin:0 0 12px!important;padding:3px;background:#eef2f6;border-radius:99px;display:inline-flex!important;flex-wrap:wrap}
+.ar-recs>span{padding:0 8px 0 10px;font-size:12px;font-weight:700;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.ar-rec{border:0!important;background:transparent!important;color:#4a5060!important;padding:6px 14px!important;font-size:12.5px!important}
+.ar-rec.sel{background:#fff!important;color:var(--accent)!important;box-shadow:0 1px 4px rgba(21,23,35,.12)}
+:root:not([data-theme="light"]) .ar-recs{background:rgba(255,255,255,.06)}
+:root:not([data-theme="light"]) .ar-rec.sel{background:var(--surface)!important}
+.ag-tb .ar-busca{flex:1 1 140px!important;min-width:120px!important;max-width:320px}
+.ag-tb #arLink,.ag-tb #arLinkO{flex:none}
+@media (max-width:1180px){.ag-tb #arCalB{font-size:0;gap:0;width:34px;padding:0}.ag-tb #arCalB svg{margin:0}}
+.tb-menu .chip{display:flex;width:100%;justify-content:flex-start;border:0!important;background:transparent!important;border-radius:10px!important;padding:9px 12px;font-weight:600;cursor:pointer;color:var(--text)!important}
+.tb-menu .chip.on{color:var(--accent)!important;background:rgba(0,60,253,.07)!important}
+.tb-menu .chip.on::after{content:"✓";margin-left:auto;font-weight:900}
+.tb-menu .chip:hover{background:rgba(0,60,253,.07)!important}

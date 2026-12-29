@@ -194,6 +194,39 @@
     (DESK.addEventListener ? DESK.addEventListener('change', aoMudarRoot) : DESK.addListener(aoMudarRoot));
   }
 
+  /* barra de ferramentas limpa: uma linha só; o que não couber vai para o botão ⋯ (Mais opções) */
+  function tbMenu(tb) {
+    let w = tb.querySelector(':scope > .tb-more');
+    if (!w) { w = document.createElement('div'); w.className = 'tb-more tb-auto'; w.innerHTML = '<button type="button" class="btn icon" title="Mais opções">⋯</button><div class="tb-menu"></div>'; tb.appendChild(w); }
+    return w.querySelector('.tb-menu');
+  }
+  function tbArruma() {
+    document.querySelectorAll('#view .toolbar:not(.ag-tb):not([data-tb-ok])').forEach(tb => {
+      if (tb.offsetParent === null) return;
+      const quebrou = () => { const k = [...tb.children].filter(x => x.offsetParent !== null && !x.classList.contains('tb-more')); return k.length > 1 && k.some(x => x.offsetTop > k[0].offsetTop + 8); };
+      if (!quebrou()) return;
+      const mov = [...tb.children].filter(x => x.matches('button.btn:not(.primary), a.btn:not(.primary), label.chip') && !x.closest('.seg'));
+      let menu = null; const feitos = [];
+      for (let i = mov.length - 1; i >= 0 && quebrou(); i--) {
+        const bt = mov[i]; menu = menu || tbMenu(tb); feitos.push([bt, bt.nextSibling]);
+        if (!bt.textContent.trim() && bt.title && !bt.querySelector('.tb-lbl')) bt.insertAdjacentHTML('beforeend', '<span class="tb-lbl">' + esc(bt.title) + '</span>');
+        menu.insertBefore(bt, menu.firstChild);
+      }
+      tb.dataset.tbOk = '1';
+    });
+  }
+  let tbT = null;
+  const tbAgenda = () => { clearTimeout(tbT); tbT = setTimeout(tbArruma, 40); };
+  const tbIni = () => { const v = document.getElementById('root'); if (v) new MutationObserver(tbAgenda).observe(v, { childList: true, subtree: true }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tbIni); else tbIni();
+  window.addEventListener('resize', tbAgenda);
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.tb-more > .btn');
+    if (b) { e.stopPropagation(); const w = b.parentElement, ab = w.classList.contains('open'); document.querySelectorAll('.tb-more.open').forEach(x => x.classList.remove('open')); if (!ab) w.classList.add('open'); return; }
+    if (e.target.closest('.tb-menu .btn')) { setTimeout(() => document.querySelectorAll('.tb-more.open').forEach(x => x.classList.remove('open')), 0); return; }
+    if (!e.target.closest('.tb-menu')) document.querySelectorAll('.tb-more.open').forEach(x => x.classList.remove('open'));
+  }, true);
+
   /* botões de janela estilo Mac: 🔴 fecha · 🟡 tamanho normal · 🟢 ampliar */
   function macDots() {
     document.querySelectorAll('.modal-h').forEach(hd => {

@@ -1926,21 +1926,20 @@ async function pgAgenda() {
     };
     const ini = agSegunda_(f.dia);
     v.innerHTML = `
-    <div class="toolbar">
-      <button class="btn icon" id="arAnt" title="Semana anterior">${ic('chevl')}</button>
-      <b class="ar-sem" id="arSemL" title="Escolher outra data no calendário" style="cursor:pointer">${agDdMm_(ini)} a ${agDdMm_(agSomaF_(ini, A.sab ? 5 : 4))}</b>
-      <button class="btn icon" id="arProx" title="Próxima semana" style="transform:scaleX(-1)">${ic('chevl')}</button>
-      <button class="btn" id="arHoje">Hoje</button>
-      <span style="position:relative;display:inline-flex"><button class="btn" id="arCalB" title="Abrir o calendário e ir para qualquer data">${ic('calendar')} Calendário</button><input type="date" id="arCal" value="${h(f.dia)}" min="${agSomaF_(hojeL, -60)}" tabindex="-1" aria-hidden="true" style="position:absolute;left:0;bottom:0;width:100%;height:0;opacity:0;pointer-events:none;border:0;padding:0"></span>
-      <button class="btn icon ghost" id="arRef" title="Atualizar">${ic('refresh')}</button>
-      <button class="btn" id="arRel" title="Relatório: marcadas, realizadas, faltas, canceladas · PDF e Excel">${ic('trend')} Relatório</button>
+    <div class="toolbar ag-tb">
+      <div class="tb-grp"><button class="btn icon" id="arAnt" title="Semana anterior">${ic('chevl')}</button><b class="ar-sem" id="arSemL" title="Escolher outra data no calendário" style="cursor:pointer">${agDdMm_(ini)} a ${agDdMm_(agSomaF_(ini, A.sab ? 5 : 4))}</b><button class="btn icon" id="arProx" title="Próxima semana" style="transform:scaleX(-1)">${ic('chevl')}</button></div>
+      <div class="tb-grp"><button class="btn" id="arHoje">Hoje</button><span style="position:relative;display:inline-flex"><button class="btn" id="arCalB" title="Abrir o calendário e ir para qualquer data">${ic('calendar')} Calendário</button><input type="date" id="arCal" value="${h(f.dia)}" min="${agSomaF_(hojeL, -60)}" tabindex="-1" aria-hidden="true" style="position:absolute;left:0;bottom:0;width:100%;height:0;opacity:0;pointer-events:none;border:0;padding:0"></span></div>
       <div class="ar-busca"><div class="input-icon search">${ic('search')}<input class="input" id="arQ" placeholder="Buscar candidato pelo nome" autocomplete="off" value="${h(agBuscaQ_)}"></div><div class="ar-bres hidden" id="arQR"></div></div>
       <span class="spacer"></span>
-      <button class="btn" id="arSala" title="Criar agora uma sala do Google Meet para um candidato, em qualquer horário">🎥 Sala na hora</button>
-      ${meu || isAdmin() ? `<button class="btn ghost" id="arCfg" title="Duração das entrevistas e horários da agenda">⚙️ Horários</button>` : ''}
-      ${isAdmin() ? `<button class="btn ghost" id="arAgs" title="Abrir ou excluir a agenda de cada recrutador">👥 Agendas</button>` : ''}
-      ${meu ? `<button class="btn ${A.sab ? '' : 'ghost'}" id="arSab" title="Liga ou desliga os horários de sábado (09h–12h e 13h–16h) no link do candidato">${A.sab ? ic('check') + ' Sábado ativo' : ic('calendar') + ' Atender aos sábados'}</button>` : ''}
       ${meu ? `<button class="btn primary" id="arLink">${ic('share')} Mandar link ao candidato</button>` : `<span class="badge">Agenda de ${h((A.recs.find(r => r.rec === A.rec) || {}).nome || '')}</span>${A.outro ? `<button class="btn primary" id="arLinkO" title="Link de agendamento deste recrutador">${ic('share')} Link de ${h(String(A.outro.nome || '').split(' - ')[0].split(' ')[0])}</button>` : ''}`}
+      <div class="tb-more"><button class="btn icon" id="tbMaisAg" title="Mais opções">⋯</button><div class="tb-menu">
+        <button class="btn" id="arRel" title="Relatório: marcadas, realizadas, faltas, canceladas · PDF e Excel">${ic('trend')} Relatório</button>
+        <button class="btn" id="arSala" title="Criar agora uma sala do Google Meet para um candidato, em qualquer horário">🎥 Sala na hora</button>
+        ${meu || isAdmin() ? `<button class="btn ghost" id="arCfg" title="Duração das entrevistas e horários da agenda">⚙️ Horários</button>` : ''}
+        ${isAdmin() ? `<button class="btn ghost" id="arAgs" title="Abrir ou excluir a agenda de cada recrutador">👥 Agendas</button>` : ''}
+        ${meu ? `<button class="btn ${A.sab ? '' : 'ghost'}" id="arSab" title="Liga ou desliga os horários de sábado (09h–12h e 13h–16h) no link do candidato">${A.sab ? ic('check') + ' Sábado ativo' : ic('calendar') + ' Atender aos sábados'}</button>` : ''}
+        <button class="btn" id="arRef" title="Atualizar a agenda">${ic('refresh')} Atualizar</button>
+      </div></div>
     </div>
     ${A.recs.length > 1 ? `<div class="ar-recs"><span>${ic('users')} Ver agenda de:</span>${A.recs.map(r => `<button class="ar-rec ${r.rec === A.rec ? 'sel' : ''}" data-rec="${h(r.rec)}">${r.rec === A.meu.rec ? 'Minha agenda' : h(r.nome.split(' - ')[0])}</button>`).join('')}</div>` : ''}
     <div class="ar-week">${semana.map(d => { const n = qtd(d); return `<button class="ar-day ${d.dia === D.dia ? 'sel' : ''} ${d.dia === hoje ? 'hoje' : ''} ${fim(d) ? 'fech' : ''}" data-d="${d.dia}"><small>${AG_SEM_[agDt_(d.dia).getDay()].replace('-feira', '')}${d.dia === hoje ? ' · hoje' : ''}</small><b>${agDdMm_(d.dia)}</b><em>${d.feriado ? '🎉 ' + h(d.feriado) : d.fechado ? '🔒 fechado' : n ? n + ' entrevista' + (n > 1 ? 's' : '') : 'livre'}</em>${(A.candDias || []).includes(d.dia) && meu ? '<i title="O candidato pode escolher este dia pelo link">link</i>' : ''}</button>`; }).join('')}</div>

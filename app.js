@@ -6654,6 +6654,11 @@ function admBoard(l, rows, f, ed) {
     }).join('')}</div>` : `<div class="card empty">${ic('search')}<div>Ninguém com esses filtros.</div></div>`}`;
 }
 
+// quadro da loja: pessoas em ordem alfabética e vagas em aberto sempre abaixo (vagas por função)
+function ordQuadro_(L) {
+  const k = r => r.nome ? 0 : 1;
+  return L.slice().sort((a, b) => k(a) - k(b) || (k(a) ? String(a.funcao || '').localeCompare(String(b.funcao || ''), 'pt-BR') : String(a.nome).localeCompare(String(b.nome), 'pt-BR')) || a.row - b.row);
+}
 function pgLoja(l) {
   const adm = isAdmLoja(l);
   if (adm) setTitle('Administrativo', 'Quadro do escritório · senioridade Júnior, Pleno e Sênior'); else
@@ -6714,7 +6719,7 @@ function pgLoja(l) {
   const view = getV(fk, adm ? 'exec' : 'sec');
   $$('#vw button').forEach(b => { b.classList.toggle('on', b.dataset.v === view); b.onclick = () => { setV(fk, b.dataset.v); route(); }; });
   let draw = () => {
-    const rows = filt();
+    const rows = ordQuadro_(filt());
     const body = $('#lojaBody');
     const filtered = Object.entries(f).some(([k, x]) => x);
     if (view === 'exec' && adm) {
@@ -6739,7 +6744,7 @@ function pgLoja(l) {
       const sa = $('#selAll', body); if (sa) sa.onchange = () => { rows.forEach(r => sa.checked ? SEL.set.add(selKey(r)) : SEL.set.delete(selKey(r))); draw(); };
     } else {
       const secs = l.setores.map(sec => ({ sec, rows: rows.filter(r => r.setor === sec.nome) })).filter(x => x.rows.length || (!filtered));
-      const podeMover = ed && !selOn && !filtered && !DEMO_RO_();
+      const podeMover = false; // a ordem agora é automática: nomes em ordem alfabética e vagas em aberto no fim
       // Setores começam recolhidos; com busca/filtro ativo, abrem automaticamente os que têm resultado
       const expKey = 'grc_exp_' + l.key;
       const expanded = ls.get(expKey, {});

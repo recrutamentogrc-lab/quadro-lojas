@@ -10592,7 +10592,7 @@ const rdFavsSet_ = L => { try { localStorage.setItem('grc_radio_favs', JSON.stri
 function rdAudio_() {
   if (RD.a) return RD.a;
   const a = document.createElement('audio'); a.preload = 'none'; a.volume = Number(localStorage.getItem('grc_radio_vol') || .6);
-  ['playing', 'pause', 'waiting', 'error'].forEach(ev => a.addEventListener(ev, () => { if (ev === 'error' && RD.cur) toast('Esta rádio não respondeu. Tente outra.', true); rdPinta_(); }));
+  ['playing', 'pause', 'waiting', 'error'].forEach(ev => a.addEventListener(ev, () => { if (ev === 'error' && RD.cur && !RD.hls && a.getAttribute('src') && Date.now() - (RD.troca || 0) > 1500) toast('Esta rádio não respondeu. Tente outra.', true); rdPinta_(); }));
   document.body.appendChild(a); RD.a = a; return a;
 }
 function rdToca_(st) {
@@ -10601,12 +10601,15 @@ function rdToca_(st) {
   if (st) { RD.cur = st; try { localStorage.setItem('grc_radio_ult', JSON.stringify(st)); } catch (e) {} }
   if (!RD.cur) return;
   const u = RD.cur.u, ehHls = /\.m3u8(\?|$)/.test(u);
-  const tocar = () => a.play().catch(() => toast('Não foi possível tocar agora. Tente outra.', true));
+  // play com nova tentativa: ao trocar de rádio o navegador às vezes interrompe o primeiro play (AbortError)
+  const tocar = (n = 0) => a.play().catch(err => { if (a.dataset.u !== u) return; if (n < 3) setTimeout(() => tocar(n + 1), 600); else toast('Não foi possível tocar agora. Tente outra.', true); });
   if (st || !a.dataset.u || a.dataset.u !== u) {
+    RD.troca = Date.now();
     if (RD.hls) { try { RD.hls.destroy(); } catch (e) {} RD.hls = null; }
+    try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {}
     a.dataset.u = u;
-    if (ehHls && !(a.canPlayType('application/vnd.apple.mpegurl'))) {
-      rdHlsLib_().then(() => { if (a.dataset.u !== u) return; RD.hls = new Hls(); RD.hls.loadSource(u); RD.hls.attachMedia(a); RD.hls.on(Hls.Events.MANIFEST_PARSED, tocar); }).catch(() => toast('Não foi possível carregar o player.', true));
+    if (ehHls && !/iPhone|iPad|Macintosh.*Safari(?!.*Chrome)/.test(navigator.userAgent)) { // Chrome diz que toca HLS, mas falha com estas playlists: usa sempre o hls.js
+      rdHlsLib_().then(() => { if (a.dataset.u !== u) return; RD.hls = new Hls({ enableWorker: true, lowLatencyMode: false }); RD.hls.on(Hls.Events.MANIFEST_PARSED, () => tocar()); RD.hls.on(Hls.Events.ERROR, (ev, d) => { if (!d.fatal) return; if (d.type === Hls.ErrorTypes.NETWORK_ERROR) RD.hls.startLoad(); else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) RD.hls.recoverMediaError(); else toast('Esta playlist não respondeu agora. Tente outra.', true); }); RD.hls.loadSource(u); RD.hls.attachMedia(a); }).catch(() => toast('Não foi possível carregar o player.', true));
       rdPinta_(); return;
     }
     a.src = u;

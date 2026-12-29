@@ -10576,7 +10576,7 @@ const PLAYLISTS_ = [
   { n: 'Taylor Swift', e: '💌', u: 'https://stream.vagalume.fm/hls/1618433809265385/aac.m3u8', g: 'd' },
   { n: 'Adele', e: '🎙️', u: 'https://stream.vagalume.fm/hls/1524166942596130/aac.m3u8', g: 'd' },
   { n: 'Anitta', e: '💖', u: 'https://stream.vagalume.fm/hls/1554491399247327/aac.m3u8', g: 'n' },
-  { n: 'Pop Nacional', e: '🇧🇷', u: 'https://stream.vagalume.fm/hls/1470169276225492/aac.m3u8', g: 'n' },
+  { n: 'Pop Nacional', e: '🎵', u: 'https://stream.vagalume.fm/hls/1470169276225492/aac.m3u8', g: 'n' },
   { n: 'Top 50 Brasil', e: '🔝', u: 'https://stream.vagalume.fm/hls/147017028452123/aac.m3u8', g: 'n' },
   { n: 'Funk', e: '🔊', u: 'https://stream.vagalume.fm/hls/1470154922349875/aac.m3u8', g: 'n' },
   { n: 'Divas do Sertanejo', e: '🤠', u: 'https://stream.vagalume.fm/hls/1520610884317212/aac.m3u8', g: 'n' },
@@ -10682,7 +10682,7 @@ function rdPinta_() {
     <div class="rd-ctl"><button data-rc="ant" title="Anterior" ${RD.cur ? '' : 'disabled'}>⏮</button><button class="rd-pp" id="rdPP" ${RD.cur ? '' : 'disabled'} title="Tocar / pausar">${tocando ? '⏸' : '▶'}</button><button data-rc="prox" title="Próxima" ${RD.cur ? '' : 'disabled'}>⏭</button><button data-rc="alea" class="${RD.alea ? 'on' : ''}" title="Aleatório: o ⏭ sorteia a próxima">🔀</button><button data-rc="rep" class="${RD.rep ? 'on' : ''}" title="Repetir: se a conexão cair, volta a tocar sozinho">🔁</button></div>
     <input type="range" class="rd-vol" id="rdVol" min="0" max="1" step="0.05" value="${a ? a.volume : Number(localStorage.getItem('grc_radio_vol') || .6)}" title="Volume">
     <div class="rd-tabs"><button class="${RD.tab === 'pl' ? 'on' : ''}" data-rtab="pl">🎤 Playlists</button><button class="${RD.tab === 'radio' ? 'on' : ''}" data-rtab="radio">📻 Rádios</button></div>
-    ${RD.tab === 'pl' ? ['d', 'n', 'p'].map(g => `<div class="rd-sub">${g === 'd' ? '👑 Divas internacionais' : g === 'n' ? '🇧🇷 Nacionais' : '🌟 Pop'}</div><div class="rd-pls">${PLAYLISTS_.filter(x => x.g === g).map(x => `<button class="rd-pl ${RD.cur && RD.cur.u === x.u ? 'cur' : ''}" data-pl="${h(x.u)}"><span>${x.e}</span><b>${h(x.n)}</b>${RD.cur && RD.cur.u === x.u && tocando ? '<i class="rd-eq on"><b></b><b></b><b></b></i>' : ''}</button>`).join('')}</div>`).join('') : `
+    ${RD.tab === 'pl' ? ['d', 'n', 'p'].map(g => `<div class="rd-sub">${g === 'd' ? '👑 Divas internacionais' : g === 'n' ? '💚 Nacionais' : '🌟 Pop'}</div><div class="rd-pls">${PLAYLISTS_.filter(x => x.g === g).map(x => `<button class="rd-pl ${RD.cur && RD.cur.u === x.u ? 'cur' : ''}" data-pl="${h(x.u)}"><span>${x.e}</span><b>${h(x.n)}</b>${RD.cur && RD.cur.u === x.u && tocando ? '<i class="rd-eq on"><b></b><b></b><b></b></i>' : ''}</button>`).join('')}</div>`).join('') : `
     <div class="input-icon search rd-q">${ic('search')}<input class="input" id="rdQ" placeholder="Buscar qualquer rádio…" value="${h(RD.q)}" autocomplete="off"></div>
     <div class="rd-sub">${RD.res ? (RD.res.length ? 'Resultados' : 'Nenhuma rádio encontrada') : '⭐ Favoritas'}</div>
     <div class="rd-list">${lista.map(item).join('')}</div>`}`;

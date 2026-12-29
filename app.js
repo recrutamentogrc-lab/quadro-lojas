@@ -6655,9 +6655,10 @@ function admBoard(l, rows, f, ed) {
 }
 
 // quadro da loja: pessoas em ordem alfabética e vagas em aberto sempre abaixo (vagas por função)
+// no topo, fora da ordem alfabética: encarregado(a) e depois líder trainee
 function ordQuadro_(L) {
-  const k = r => r.nome ? 0 : 1;
-  return L.slice().sort((a, b) => k(a) - k(b) || (k(a) ? String(a.funcao || '').localeCompare(String(b.funcao || ''), 'pt-BR') : String(a.nome).localeCompare(String(b.nome), 'pt-BR')) || a.row - b.row);
+  const k = r => !r.nome ? 9 : /ENCARREGAD/.test(norm(r.funcao)) ? 0 : (r.trainee || /LIDER.*TRAINEE|TRAINEE/.test(norm(r.funcao + ' ' + r.tag))) ? 1 : 2;
+  return L.slice().sort((a, b) => k(a) - k(b) || (k(a) === 9 ? String(a.funcao || '').localeCompare(String(b.funcao || ''), 'pt-BR') : String(a.nome).localeCompare(String(b.nome), 'pt-BR')) || a.row - b.row);
 }
 function pgLoja(l) {
   const adm = isAdmLoja(l);

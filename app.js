@@ -10575,6 +10575,15 @@ const PLAYLISTS_ = [
   { n: 'Katy Perry', e: '🍭', u: 'https://stream.vagalume.fm/hls/1495652324424489/aac.m3u8', g: 'd' },
   { n: 'Taylor Swift', e: '💌', u: 'https://stream.vagalume.fm/hls/1618433809265385/aac.m3u8', g: 'd' },
   { n: 'Adele', e: '🎙️', u: 'https://stream.vagalume.fm/hls/1524166942596130/aac.m3u8', g: 'd' },
+  { n: 'Anitta', e: '💖', u: 'https://stream.vagalume.fm/hls/1554491399247327/aac.m3u8', g: 'n' },
+  { n: 'Pop Nacional', e: '🇧🇷', u: 'https://stream.vagalume.fm/hls/1470169276225492/aac.m3u8', g: 'n' },
+  { n: 'Top 50 Brasil', e: '🔝', u: 'https://stream.vagalume.fm/hls/147017028452123/aac.m3u8', g: 'n' },
+  { n: 'Funk', e: '🔊', u: 'https://stream.vagalume.fm/hls/1470154922349875/aac.m3u8', g: 'n' },
+  { n: 'Divas do Sertanejo', e: '🤠', u: 'https://stream.vagalume.fm/hls/1520610884317212/aac.m3u8', g: 'n' },
+  { n: 'Made in Brasil', e: '🌴', u: 'https://stream.vagalume.fm/hls/1475171877276322/aac.m3u8', g: 'n' },
+  { n: 'Flashback Brasil', e: '📻', u: 'https://stream.vagalume.fm/hls/151742478997108/aac.m3u8', g: 'n' },
+  { n: 'Sandy & Junior', e: '🎤', u: 'https://servidor34-1.brlogic.com:8194/live', g: 'n' },
+  { n: 'Beats Pop Brasil', e: '💥', u: 'https://stm30.xcast.com.br:11908/stream', g: 'n' },
   { n: 'Pop Internacional', e: '🌟', u: 'https://stream.vagalume.fm/hls/14660050141766497579/aac.m3u8', g: 'p' },
   { n: 'Top 50 Internacional', e: '🔥', u: 'https://stream.vagalume.fm/hls/1470170299760930/aac.m3u8', g: 'p' },
   { n: 'Nostalgia anos 2000', e: '💿', u: 'https://stream.vagalume.fm/hls/1524081924608496/aac.m3u8', g: 'p' },
@@ -10585,7 +10594,7 @@ const PLAYLISTS_ = [
   { n: 'Sexyback', e: '😎', u: 'https://stream.vagalume.fm/hls/1520623923815366/aac.m3u8', g: 'p' },
   { n: 'Drag!', e: '👠', u: 'https://stream.vagalume.fm/hls/1527618221411704/aac.m3u8', g: 'p' }
 ];
-const RD = { a: null, cur: null, q: '', res: null, t: null, tab: localStorage.getItem('grc_radio_tab') || 'pl', hls: null };
+const RD = { a: null, cur: null, q: '', res: null, t: null, tab: localStorage.getItem('grc_radio_tab') || 'pl', hls: null, alea: !!localStorage.getItem('grc_radio_alea'), rep: localStorage.getItem('grc_radio_rep') !== '0' };
 const rdHlsLib_ = () => window.Hls ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
 const rdFavs_ = () => { try { return JSON.parse(localStorage.getItem('grc_radio_favs') || 'null') || RADIOS_PAD_; } catch (e) { return RADIOS_PAD_; } };
 const rdFavsSet_ = L => { try { localStorage.setItem('grc_radio_favs', JSON.stringify(L)); } catch (e) {} };
@@ -10593,6 +10602,9 @@ function rdAudio_() {
   if (RD.a) return RD.a;
   const a = document.createElement('audio'); a.preload = 'none'; a.volume = Number(localStorage.getItem('grc_radio_vol') || .6);
   ['playing', 'pause', 'waiting', 'error'].forEach(ev => a.addEventListener(ev, () => { if (ev === 'error' && RD.cur && !RD.hls && a.getAttribute('src') && Date.now() - (RD.troca || 0) > 1500) toast('Esta rádio não respondeu. Tente outra.', true); rdPinta_(); }));
+  // 🔁 repetir: se a transmissão cair enquanto tocava, reconecta sozinho
+  let quer = false; a.addEventListener('play', () => { quer = true; }); a.addEventListener('pause', () => { if (!a.ended) quer = false; });
+  ['ended', 'stalled'].forEach(ev => a.addEventListener(ev, () => { if (RD.rep && RD.cur && (quer || ev === 'ended')) setTimeout(() => { if (RD.a && quer && (RD.a.paused || RD.a.readyState < 3)) { RD.a.dataset.u = ''; rdToca_(); } }, ev === 'stalled' ? 8000 : 800); }));
   document.body.appendChild(a); RD.a = a; return a;
 }
 function rdToca_(st) {
@@ -10609,13 +10621,34 @@ function rdToca_(st) {
     try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {}
     a.dataset.u = u;
     if (ehHls && !/iPhone|iPad|Macintosh.*Safari(?!.*Chrome)/.test(navigator.userAgent)) { // Chrome diz que toca HLS, mas falha com estas playlists: usa sempre o hls.js
-      rdHlsLib_().then(() => { if (a.dataset.u !== u) return; RD.hls = new Hls({ enableWorker: true, lowLatencyMode: false }); RD.hls.on(Hls.Events.MANIFEST_PARSED, () => tocar()); RD.hls.on(Hls.Events.ERROR, (ev, d) => { if (!d.fatal) return; if (d.type === Hls.ErrorTypes.NETWORK_ERROR) RD.hls.startLoad(); else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) RD.hls.recoverMediaError(); else toast('Esta playlist não respondeu agora. Tente outra.', true); }); RD.hls.loadSource(u); RD.hls.attachMedia(a); }).catch(() => toast('Não foi possível carregar o player.', true));
+      rdHlsLib_().then(() => { if (a.dataset.u !== u) return; RD.hls = new Hls({ enableWorker: true, lowLatencyMode: false }); RD.hls.on(Hls.Events.MANIFEST_PARSED, () => { tocar(); rdSessao_(); }); RD.hls.on(Hls.Events.ERROR, (ev, d) => { if (!d.fatal) return; if (d.type === Hls.ErrorTypes.NETWORK_ERROR) RD.hls.startLoad(); else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) RD.hls.recoverMediaError(); else toast('Esta playlist não respondeu agora. Tente outra.', true); }); RD.hls.loadSource(u); RD.hls.attachMedia(a); }).catch(() => toast('Não foi possível carregar o player.', true));
       rdPinta_(); return;
     }
     a.src = u;
   }
   tocar();
+  rdSessao_();
   rdPinta_();
+}
+// ⏮ ⏭: passa para a playlist/rádio anterior ou seguinte da mesma lista (as rádios são ao vivo, então não dá para pular música)
+function rdPula_(d) {
+  const naPl = RD.cur && PLAYLISTS_.some(x => x.u === RD.cur.u);
+  const L = naPl ? PLAYLISTS_ : (RD.res && RD.res.some(x => RD.cur && x.u === RD.cur.u) ? RD.res : rdFavs_());
+  if (!L.length) return;
+  let i = RD.cur ? L.findIndex(x => x.u === RD.cur.u) : -1;
+  if (RD.alea && L.length > 1) { let j; do { j = Math.floor(Math.random() * L.length); } while (j === i); i = j; }
+  else i = (i + d + L.length) % L.length;
+  rdToca_(L[i]);
+}
+function rdSessao_() {
+  if (!('mediaSession' in navigator) || !RD.cur) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: RD.cur.n, artist: 'Rádio do Aleff · Quadro GRC' });
+    navigator.mediaSession.setActionHandler('nexttrack', () => rdPula_(1));
+    navigator.mediaSession.setActionHandler('previoustrack', () => rdPula_(-1));
+    navigator.mediaSession.setActionHandler('play', () => rdToca_());
+    navigator.mediaSession.setActionHandler('pause', () => RD.a && RD.a.pause());
+  } catch (e) {}
 }
 function rdBusca_(q) {
   clearTimeout(RD.t); RD.q = q;
@@ -10645,16 +10678,18 @@ function rdPinta_() {
   const p = $('#rdPanel', w), foco = document.activeElement && document.activeElement.id === 'rdQ';
   p.innerHTML = `
     <div class="rd-now"><span class="rd-cap">${RD.cur ? (RD.cur.e || '📻') : '📻'}</span><div><small>${tocando ? (carregando ? 'Conectando…' : 'Tocando agora') : RD.cur ? 'Pausado' : 'Escolha uma rádio'}</small><b>${h(RD.cur ? RD.cur.n : 'Rádio do Aleff')}</b></div>
-      <button class="rd-pp" id="rdPP" ${RD.cur ? '' : 'disabled'}>${tocando ? '⏸' : '▶'}</button></div>
+      </div>
+    <div class="rd-ctl"><button data-rc="ant" title="Anterior" ${RD.cur ? '' : 'disabled'}>⏮</button><button class="rd-pp" id="rdPP" ${RD.cur ? '' : 'disabled'} title="Tocar / pausar">${tocando ? '⏸' : '▶'}</button><button data-rc="prox" title="Próxima" ${RD.cur ? '' : 'disabled'}>⏭</button><button data-rc="alea" class="${RD.alea ? 'on' : ''}" title="Aleatório: o ⏭ sorteia a próxima">🔀</button><button data-rc="rep" class="${RD.rep ? 'on' : ''}" title="Repetir: se a conexão cair, volta a tocar sozinho">🔁</button></div>
     <input type="range" class="rd-vol" id="rdVol" min="0" max="1" step="0.05" value="${a ? a.volume : Number(localStorage.getItem('grc_radio_vol') || .6)}" title="Volume">
     <div class="rd-tabs"><button class="${RD.tab === 'pl' ? 'on' : ''}" data-rtab="pl">🎤 Playlists</button><button class="${RD.tab === 'radio' ? 'on' : ''}" data-rtab="radio">📻 Rádios</button></div>
-    ${RD.tab === 'pl' ? ['d', 'p'].map(g => `<div class="rd-sub">${g === 'd' ? '👑 Divas' : '🌟 Pop'}</div><div class="rd-pls">${PLAYLISTS_.filter(x => x.g === g).map(x => `<button class="rd-pl ${RD.cur && RD.cur.u === x.u ? 'cur' : ''}" data-pl="${h(x.u)}"><span>${x.e}</span><b>${h(x.n)}</b>${RD.cur && RD.cur.u === x.u && tocando ? '<i class="rd-eq on"><b></b><b></b><b></b></i>' : ''}</button>`).join('')}</div>`).join('') : `
+    ${RD.tab === 'pl' ? ['d', 'n', 'p'].map(g => `<div class="rd-sub">${g === 'd' ? '👑 Divas internacionais' : g === 'n' ? '🇧🇷 Nacionais' : '🌟 Pop'}</div><div class="rd-pls">${PLAYLISTS_.filter(x => x.g === g).map(x => `<button class="rd-pl ${RD.cur && RD.cur.u === x.u ? 'cur' : ''}" data-pl="${h(x.u)}"><span>${x.e}</span><b>${h(x.n)}</b>${RD.cur && RD.cur.u === x.u && tocando ? '<i class="rd-eq on"><b></b><b></b><b></b></i>' : ''}</button>`).join('')}</div>`).join('') : `
     <div class="input-icon search rd-q">${ic('search')}<input class="input" id="rdQ" placeholder="Buscar qualquer rádio…" value="${h(RD.q)}" autocomplete="off"></div>
     <div class="rd-sub">${RD.res ? (RD.res.length ? 'Resultados' : 'Nenhuma rádio encontrada') : '⭐ Favoritas'}</div>
     <div class="rd-list">${lista.map(item).join('')}</div>`}`;
   $('#rdPP', p).onclick = () => { const au = rdAudio_(); if (!au.paused) au.pause(); else rdToca_(); };
   $('#rdVol', p).oninput = e => { const au = rdAudio_(); au.volume = Number(e.target.value); localStorage.setItem('grc_radio_vol', e.target.value); };
   const q = $('#rdQ', p); if (q) { q.oninput = () => rdBusca_(q.value); if (foco) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+  $$('[data-rc]', p).forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.rc; if (k === 'alea') { RD.alea = !RD.alea; localStorage.setItem('grc_radio_alea', RD.alea ? '1' : ''); rdPinta_(); } else if (k === 'rep') { RD.rep = !RD.rep; localStorage.setItem('grc_radio_rep', RD.rep ? '1' : '0'); rdPinta_(); } else rdPula_(k === 'prox' ? 1 : -1); });
   $$('[data-rtab]', p).forEach(b => b.onclick = e => { e.stopPropagation(); RD.tab = b.dataset.rtab; localStorage.setItem('grc_radio_tab', RD.tab); rdPinta_(); });
   $$('[data-pl]', p).forEach(b => b.onclick = () => rdToca_(PLAYLISTS_.find(x => x.u === b.dataset.pl)));
   $$('[data-u]', p).forEach(b => b.onclick = () => rdToca_(lista.find(x => x.u === b.dataset.u)));

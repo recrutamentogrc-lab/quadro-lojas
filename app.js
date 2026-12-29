@@ -3834,6 +3834,7 @@ function renderShell() {
         ${!isAdmin() && !isDP() && S.user.lojas.length ? `<button class="btn primary sm" id="btnReq" title="Requisitar vaga">${ic('plus')}<span class="desk-only">Requisitar vaga</span></button>` : ''}
         <div class="bell-wrap"><button class="btn ghost icon" id="btnBell" title="Notificações">${ic('bell')}<span class="bell-n hidden" id="bellN"></span></button><div class="bell-panel hidden" id="bellPanel"></div></div>
         <button class="btn ghost icon desk-only" id="btnTheme" title="Tema claro/escuro">${ic(document.documentElement.dataset.theme === 'light' ? 'moon' : 'sun')}</button>
+        ${radioMeu_() ? '<div class="radio-w" id="radioW"></div>' : ''}
         <button class="btn ghost icon" id="btnRefresh" title="Atualizar dados">${ic('refresh')}</button>
       </header>
       <div class="subtabs hidden" id="subTabs"></div>
@@ -10549,6 +10550,78 @@ function ctFichaMonta_(m, nome) {
   if (fichasCache_()) pinta(); else box.innerHTML = '<div class="sk" style="height:90px;border-radius:16px;margin-bottom:12px"></div>';
   api('fichasList', {}, { silent: true }).then(j => { fichasSet_(j); pinta(); }).catch(() => { if (!fichasCache_()) box.innerHTML = ''; });
 }
+/* ===== RÁDIO (só para o Aleff): toca rádios online sem abrir o YouTube ===== */
+const RADIO_DONO_ = 'u1791070705414';
+const radioMeu_ = () => !!(S.user && String(S.user.id) === RADIO_DONO_);
+const RADIOS_PAD_ = [
+  { n: 'Jovem Pan 100.9', u: 'https://stream.zeno.fm/c45wbq2us3buv', e: '🎧' },
+  { n: 'Mix FM 106.3', u: 'https://playerservices.streamtheworld.com/api/livestream-redirect/MIXFM_SAOPAULOAAC.aac', e: '🎶' },
+  { n: '89 FM A Rádio Rock', u: 'https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_89FM_ADP.aac', e: '🎸' },
+  { n: 'Kiss FM 92.5', u: 'https://26593.live.streamtheworld.com/RADIO_KISSFM_ADP.aac', e: '🤘' },
+  { n: 'JB FM 99.9', u: 'https://26573.live.streamtheworld.com/JBFMAAC.aac', e: '🎷' },
+  { n: 'Sertaneja 106.7', u: 'https://sc4s.cdn.upx.com:8067/stream', e: '🤠' },
+  { n: '80 Hits Brasil', u: 'https://stm5.painelcast.com:7662/stream', e: '📼' },
+  { n: 'Saudade FM 99.7', u: 'https://playerservices.streamtheworld.com/api/livestream-redirect/SAUDADE_FMAAC.aac', e: '💛' },
+  { n: 'Smooth Jazz Lounge', u: 'https://radio4.vip-radios.fm:18060/stream-128kmp3-SmoothJazzLounge', e: '🌙' }
+];
+const RD = { a: null, cur: null, q: '', res: null, t: null };
+const rdFavs_ = () => { try { return JSON.parse(localStorage.getItem('grc_radio_favs') || 'null') || RADIOS_PAD_; } catch (e) { return RADIOS_PAD_; } };
+const rdFavsSet_ = L => { try { localStorage.setItem('grc_radio_favs', JSON.stringify(L)); } catch (e) {} };
+function rdAudio_() {
+  if (RD.a) return RD.a;
+  const a = document.createElement('audio'); a.preload = 'none'; a.volume = Number(localStorage.getItem('grc_radio_vol') || .6);
+  ['playing', 'pause', 'waiting', 'error'].forEach(ev => a.addEventListener(ev, () => { if (ev === 'error' && RD.cur) toast('Esta rádio não respondeu. Tente outra.', true); rdPinta_(); }));
+  document.body.appendChild(a); RD.a = a; return a;
+}
+function rdToca_(st) {
+  const a = rdAudio_();
+  if (RD.cur && st && RD.cur.u === st.u && !a.paused) { a.pause(); return; }
+  if (st) { RD.cur = st; a.src = st.u; try { localStorage.setItem('grc_radio_ult', JSON.stringify(st)); } catch (e) {} }
+  if (!RD.cur) return;
+  if (!st && !a.getAttribute('src')) a.src = RD.cur.u;
+  a.play().catch(() => toast('Não foi possível tocar esta rádio agora.', true));
+  rdPinta_();
+}
+function rdBusca_(q) {
+  clearTimeout(RD.t); RD.q = q;
+  if (q.trim().length < 2) { RD.res = null; rdPinta_(); return; }
+  RD.t = setTimeout(async () => {
+    try {
+      const r = await fetch('https://de1.api.radio-browser.info/json/stations/search?limit=25&hidebroken=true&order=clickcount&reverse=true&name=' + encodeURIComponent(q.trim()));
+      const j = await r.json();
+      RD.res = j.filter(x => /^https:/.test(x.url_resolved || '')).slice(0, 12).map(x => ({ n: String(x.name || '').trim(), u: x.url_resolved, e: '📻', p: x.countrycode || '' }));
+    } catch (e) { RD.res = []; }
+    rdPinta_();
+  }, 350);
+}
+function rdPinta_() {
+  const w = $('#radioW'); if (!w) return;
+  const a = RD.a, tocando = a && !a.paused && !!RD.cur, carregando = a && a.readyState < 3 && !a.paused;
+  if (!w.dataset.ok) {
+    w.dataset.ok = '1';
+    w.innerHTML = `<button class="btn ghost icon rd-btn" id="rdBtn" title="Rádio">📻<i class="rd-eq"><b></b><b></b><b></b></i></button><div class="rd-panel" id="rdPanel"></div>`;
+    $('#rdBtn', w).onclick = e => { e.stopPropagation(); w.classList.toggle('open'); if (w.classList.contains('open')) { const i = $('#rdQ', w); if (i) setTimeout(() => i.focus(), 50); } };
+    document.addEventListener('click', e => { if (!e.target.closest('#radioW')) w.classList.remove('open'); });
+  }
+  w.classList.toggle('on', !!tocando);
+  const favs = rdFavs_(), ehFav = st => favs.some(f => f.u === st.u);
+  const item = st => `<div class="rd-it ${RD.cur && RD.cur.u === st.u ? 'cur' : ''}"><button class="rd-play" data-u="${h(st.u)}"><span class="rd-e">${st.e || '📻'}</span><b>${h(st.n)}</b>${st.p && st.p !== 'BR' ? `<small>${h(st.p)}</small>` : ''}${RD.cur && RD.cur.u === st.u && tocando ? '<i class="rd-eq on"><b></b><b></b><b></b></i>' : ''}</button><button class="rd-fav ${ehFav(st) ? 'on' : ''}" data-fav="${h(st.u)}" title="${ehFav(st) ? 'Tirar dos favoritos' : 'Favoritar'}">${ehFav(st) ? '★' : '☆'}</button></div>`;
+  const lista = RD.res ? RD.res : favs;
+  const p = $('#rdPanel', w), foco = document.activeElement && document.activeElement.id === 'rdQ';
+  p.innerHTML = `
+    <div class="rd-now"><span class="rd-cap">${RD.cur ? (RD.cur.e || '📻') : '📻'}</span><div><small>${tocando ? (carregando ? 'Conectando…' : 'Tocando agora') : RD.cur ? 'Pausado' : 'Escolha uma rádio'}</small><b>${h(RD.cur ? RD.cur.n : 'Rádio do Aleff')}</b></div>
+      <button class="rd-pp" id="rdPP" ${RD.cur ? '' : 'disabled'}>${tocando ? '⏸' : '▶'}</button></div>
+    <input type="range" class="rd-vol" id="rdVol" min="0" max="1" step="0.05" value="${a ? a.volume : Number(localStorage.getItem('grc_radio_vol') || .6)}" title="Volume">
+    <div class="input-icon search rd-q">${ic('search')}<input class="input" id="rdQ" placeholder="Buscar qualquer rádio…" value="${h(RD.q)}" autocomplete="off"></div>
+    <div class="rd-sub">${RD.res ? (RD.res.length ? 'Resultados' : 'Nenhuma rádio encontrada') : '⭐ Favoritas'}</div>
+    <div class="rd-list">${lista.map(item).join('')}</div>`;
+  $('#rdPP', p).onclick = () => { const au = rdAudio_(); if (!au.paused) au.pause(); else rdToca_(); };
+  $('#rdVol', p).oninput = e => { const au = rdAudio_(); au.volume = Number(e.target.value); localStorage.setItem('grc_radio_vol', e.target.value); };
+  const q = $('#rdQ', p); q.oninput = () => rdBusca_(q.value); if (foco) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  $$('[data-u]', p).forEach(b => b.onclick = () => rdToca_(lista.find(x => x.u === b.dataset.u)));
+  $$('[data-fav]', p).forEach(b => b.onclick = e => { e.stopPropagation(); const st = lista.find(x => x.u === b.dataset.fav); let L = rdFavs_(); L = L.some(f => f.u === st.u) ? L.filter(f => f.u !== st.u) : L.concat([st]); rdFavsSet_(L); rdPinta_(); });
+}
+setInterval(() => { const w = document.getElementById('radioW'); if (w && !w.dataset.ok) { if (!RD.cur) { try { RD.cur = JSON.parse(localStorage.getItem('grc_radio_ult') || 'null'); } catch (e) {} } rdPinta_(); } }, 1500);
 function openContr(r) {
   const C = S.data.contratacoes, K = S.ck, op = C.opcoes || {};
   const ed = canContr(r ? r._loja : null), edQ = canEdit(r ? r._loja : null);

@@ -293,3 +293,37 @@ html.site-desk .tn-menu .tn-em{transition:transform .28s cubic-bezier(.34,1.56,.
 .ctf-i b a{color:var(--accent);text-decoration:none}
 .ctf-i .btn{position:absolute;right:4px;top:50%;transform:translateY(-50%)}
 .ctf-a{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+
+/* =====================================================================
+ * RÁDIO (só do Aleff)
+ * ===================================================================== */
+.radio-w{position:relative;flex:none}
+.rd-btn{position:relative;font-size:18px}
+.rd-btn .rd-eq{display:none;position:absolute;right:3px;bottom:5px}
+.radio-w.on .rd-btn .rd-eq{display:inline-flex}
+.rd-eq{display:inline-flex;align-items:flex-end;gap:2px;height:10px;margin-left:auto}
+.rd-eq b{width:3px;background:var(--accent);border-radius:2px;animation:rdEq .9s ease-in-out infinite}
+.rd-eq b:nth-child(2){animation-delay:.2s}.rd-eq b:nth-child(3){animation-delay:.45s}
+@keyframes rdEq{0%,100%{height:3px}50%{height:10px}}
+.rd-panel{position:absolute;right:0;top:calc(100% + 10px);width:320px;padding:12px;border-radius:20px;z-index:90;display:none;
+  background:var(--mac-glass2,#fff);backdrop-filter:saturate(190%) blur(30px);-webkit-backdrop-filter:saturate(190%) blur(30px);border:1px solid var(--mac-edge,#e1e6ec);box-shadow:0 30px 70px -24px rgba(21,23,35,.45);color:var(--text)}
+.radio-w.open .rd-panel{display:block;animation:macAbre .28s cubic-bezier(.34,1.56,.64,1)}
+.rd-now{display:flex;align-items:center;gap:10px;padding:10px;border-radius:16px;background:linear-gradient(135deg,#252f55,#003cfd);color:#fff}
+.rd-now small{display:block;font-size:11px;opacity:.75;font-weight:600}
+.rd-now b{display:block;font-size:14px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-cap{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:22px;flex:none}
+.rd-pp{margin-left:auto;width:42px;height:42px;border-radius:50%;border:0;background:#fff;color:#252f55;font-size:16px;cursor:pointer;flex:none;box-shadow:0 6px 16px -6px rgba(0,0,0,.4)}
+.rd-pp:disabled{opacity:.5;cursor:default}
+.rd-vol{width:100%;margin:10px 0 6px;accent-color:var(--accent)}
+.rd-q{margin-bottom:8px}.rd-q .input{height:36px}
+.rd-sub{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:4px 2px 6px}
+.rd-list{max-height:280px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.rd-it{display:flex;align-items:center;border-radius:12px}
+.rd-it:hover,.rd-it.cur{background:rgba(0,60,253,.07)}
+.rd-play{flex:1;min-width:0;display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--text);padding:8px 10px;cursor:pointer;text-align:left;font:inherit}
+.rd-play b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-play small{font-size:10px;color:var(--muted);font-weight:700}
+.rd-it.cur .rd-play b{color:var(--accent)}
+.rd-e{font-size:16px;flex:none}
+.rd-fav{border:0;background:none;font-size:16px;color:var(--faint);cursor:pointer;padding:6px 10px}
+.rd-fav.on{color:#f5b300}

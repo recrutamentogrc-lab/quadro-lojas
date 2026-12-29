@@ -121,7 +121,7 @@
   function moverFerramentas(paraTopo) {
     const tools = document.getElementById('tnTools'), tb = document.querySelector('.topbar');
     if (!tools || !tb) return;
-    const ids = ['.gsearch', '#btnReq', '.bell-wrap', '#btnTheme', '#btnRefresh'];
+    const ids = ['.gsearch', '#btnReq', '#radioW', '.bell-wrap', '#btnTheme', '#btnRefresh'];
     if (paraTopo) ids.forEach(s => { const el = tb.querySelector(s); if (el) tools.appendChild(el); });
     else ids.forEach(s => { const el = tools.querySelector(s); if (el) tb.appendChild(el); });
     const gq = document.getElementById('gq'), gs = gq && gq.closest('.gsearch');

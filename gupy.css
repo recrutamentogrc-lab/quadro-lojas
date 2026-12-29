@@ -277,3 +277,19 @@ html.site-desk .tn-menu .tn-em{transition:transform .28s cubic-bezier(.34,1.56,.
 .tb-menu .chip.on{color:var(--accent)!important;background:rgba(0,60,253,.07)!important}
 .tb-menu .chip.on::after{content:"✓";margin-left:auto;font-weight:900}
 .tb-menu .chip:hover{background:rgba(0,60,253,.07)!important}
+
+/* ficha do candidato dentro da contratação */
+.ctf{border:1px solid var(--border);background:linear-gradient(135deg,rgba(0,60,253,.04),transparent 60%),var(--surface);border-radius:16px;padding:12px 14px;margin:0 0 14px}
+.ctf-vazia{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px;padding:10px 14px}
+.ctf-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.ctf-h small{color:var(--muted);font-size:12px}
+.ctf-cks{margin-left:auto;display:flex;gap:6px}
+.ctf-ck{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--surface2);color:var(--muted)}
+.ctf-ck.ok{background:rgba(5,150,105,.1);color:#059669}.ctf-ck.neg{background:rgba(220,38,38,.1);color:#dc2626}
+.ctf-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.ctf-i{position:relative;background:var(--surface2);border-radius:12px;padding:8px 34px 8px 10px;min-width:0}
+.ctf-i span{display:block;font-size:11px;font-weight:700;color:var(--muted)}
+.ctf-i b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctf-i b a{color:var(--accent);text-decoration:none}
+.ctf-i .btn{position:absolute;right:4px;top:50%;transform:translateY(-50%)}
+.ctf-a{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}

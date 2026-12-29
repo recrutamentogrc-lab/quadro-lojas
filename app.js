@@ -10514,6 +10514,41 @@ const LOCAL = {
 /* =====================================================================
  * NOVA CONTRATAÇÃO / EDIÇÃO — setor e função em lista pelas vagas da loja
  * ===================================================================== */
+// ficha que o candidato preencheu, encontrada pelo nome (a mais recente)
+function fichaDe_(nome) {
+  const L = ((fichasCache_() || {}).fichas || []), n = norm(nome); if (!n) return null;
+  const tk = n.split(/\s+/).filter(Boolean), pri = tk[0], ult = tk[tk.length - 1];
+  const exata = L.filter(x => norm(x.nome) === n);
+  const parc = exata.length ? exata : L.filter(x => { const t = norm(x.nome).split(/\s+/); return t[0] === pri && t[t.length - 1] === ult; });
+  return parc.sort((a, b) => (b.em || 0) - (a.em || 0))[0] || null;
+}
+function ctFichaHTML_(x) {
+  if (!x) return `<div class="ctf ctf-vazia">📄 <span>Nenhuma ficha de candidato encontrada com este nome.</span></div>`;
+  const tel = x.tel ? String(x.tel).replace(/^55(?=\d{10,11}$)/, '') : '';
+  const ck = (k, nome) => `<span class="ctf-ck ${!x[k] ? '' : x[k + 'Neg'] ? 'neg' : 'ok'}">${!x[k] ? '⏳' : x[k + 'Neg'] ? '⚠️' : '✅'} ${nome}</span>`;
+  const it = (e, l, v, cp) => v ? `<div class="ctf-i"><span>${e} ${l}</span><b>${h(v)}</b>${cp ? `<button class="btn sm ghost icon" data-ctcp="${h(v)}" title="Copiar">${ic('copy')}</button>` : ''}</div>` : '';
+  return `<div class="ctf">
+    <div class="ctf-h"><b>📄 Ficha do candidato</b><small>${x.recrutador ? h(x.recrutador) + ' · ' : ''}${x.titulo ? h(x.titulo) + ' · ' : ''}preenchida em ${new Date(x.em).toLocaleDateString('pt-BR')}</small><span class="ctf-cks">${ck('esc', 'Escavador')}${ck('sub', 'SUB')}</span></div>
+    <div class="ctf-g">
+      ${it('👩', 'Nome da mãe', x.mae, true)}${it('🪪', 'CPF', cpfFmt(x.cpf), true)}${it('🎂', 'Nascimento', dataBR(x.nasc), true)}
+      ${tel ? `<div class="ctf-i"><span>💬 WhatsApp</span><b><a href="https://wa.me/55${h(tel)}" target="_blank" rel="noopener">${h(telFmt(x.tel))}</a></b></div>` : ''}
+      ${it('👕', 'Fardamento', `Blusa ${x.blusa || '-'} · Calça ${x.calca || '-'} · Bota ${x.bota || '-'}`)}
+    </div>
+    <div class="ctf-a"><button class="btn sm" data-ctall="0">${ic('copy')} Copiar dados</button><button class="btn sm" data-ctall="1">${ic('copy')} Copiar com fardamento</button><a class="btn sm ghost" href="#/fichas" data-ctver>Ver nas fichas</a></div>
+  </div>`;
+}
+function ctFichaMonta_(m, nome) {
+  const box = $('#ctFicha', m.el); if (!box) return;
+  const pinta = () => {
+    const b = $('#ctFicha', m.el); if (!b) return; const x = fichaDe_(nome);
+    b.innerHTML = ctFichaHTML_(x);
+    $$('[data-ctcp]', b).forEach(e => e.onclick = () => copiar_(e.dataset.ctcp));
+    $$('[data-ctall]', b).forEach(e => e.onclick = () => copiar_(fichaTexto_(x, e.dataset.ctall === '1'), 'Dados copiados. É só colar no WhatsApp.'));
+    const v = $('[data-ctver]', b); if (v && x) v.onclick = () => { S.fiAberta = x.id; m.close(); };
+  };
+  if (fichasCache_()) pinta(); else box.innerHTML = '<div class="sk" style="height:90px;border-radius:16px;margin-bottom:12px"></div>';
+  api('fichasList', {}, { silent: true }).then(j => { fichasSet_(j); pinta(); }).catch(() => { if (!fichasCache_()) box.innerHTML = ''; });
+}
 function openContr(r) {
   const C = S.data.contratacoes, K = S.ck, op = C.opcoes || {};
   const ed = canContr(r ? r._loja : null), edQ = canEdit(r ? r._loja : null);
@@ -10536,12 +10571,13 @@ function openContr(r) {
   const hdr = C.header.filter(k => !/^COL\d+$/.test(k) && (r || k !== K.status) && k !== K.envio);
   modal({
     title: r ? h(r[K.colab]) : 'Nova contratação', icon: 'userplus', wide: true,
-    body: `<div class="ckp" id="ckp"></div><div class="row2">${hdr.map(field).join('')}</div>
+    body: `<div class="ckp" id="ckp"></div>${r && podeFichas() ? '<div id="ctFicha"></div>' : ''}<div class="row2">${hdr.map(field).join('')}</div>
       <datalist id="dlCF">${allFuncoes().map(x => `<option value="${h(x)}">`).join('')}</datalist>
       <datalist id="dlCS">${uniq(S.all.map(x => x.setor)).map(x => `<option value="${h(x)}">`).join('')}</datalist>
       ${novo ? `<div class="card mt" style="background:var(--surface2);padding:14px${edQ ? '' : ';display:none'}"><div class="field" style="margin:0"><label>${ic('swap')} Vaga do quadro que será preenchida</label><select class="input" id="ncV"></select><div class="muted" style="font-size:12px;margin-top:6px" id="ncHint"></div></div></div>` : ''}`,
     foot: ed ? `${edQ && r && r._pend && lojaBy(r._loja) ? `<button class="btn" data-a="aloc" style="margin-right:auto">${ic('swap')} Alocar no quadro</button><button class="btn ghost" data-a="alocM" title="Escolher a vaga manualmente">Escolher vaga</button>` : ''}${edQ && r && !r._deslig ? `<button class="btn danger" data-a="desl">${ic('door')} Desligado</button>` : ''}${edQ && r && S.ck.status ? `<button class="btn danger ghost" data-a="exc" title="Desistiu na contratação">${ic('trash')} Excluir</button>` : ''}${podeEnviarDP(r) ? `<button class="btn ok" data-a="edp" title="Registrar a admissão no sistema do DP">${ic('share')} Enviar ao DP</button>` : r && K.envio && /ENVIADO/.test(envioDP(r)) ? `<span class="badge b-ok" style="align-self:center">${ic('check')} Enviado ao DP</span>` : ''}<button class="btn" data-close>Cancelar</button><button class="btn primary" data-a="ok">Salvar</button>` : '<button class="btn" data-close>Fechar</button>',
     onMount: m => {
+      if (r && podeFichas()) ctFichaMonta_(m, r[K.colab]);
       const a = $('[data-a=aloc]', m.el); if (a) a.onclick = () => { m.close(); openAlocar(r); }; const am = $('[data-a=alocM]', m.el); if (am) am.onclick = () => { m.close(); openAlocar(r, true); };
       const dsl = $('[data-a=desl]', m.el); if (dsl) dsl.onclick = () => { m.close(); openMarcarDesl([r]); };
       const exc = $('[data-a=exc]', m.el); if (exc) exc.onclick = () => { m.close(); openExcluirContr([r]); };

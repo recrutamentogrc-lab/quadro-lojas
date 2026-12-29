@@ -3689,11 +3689,15 @@ try { registrarLojas_(JSON.parse(localStorage.getItem('grc_lojas') || '[]')); } 
 const COTA_APRENDIZ = .05;
 // faixa da cota PCD pelo total de empregados da empresa
 const faixaPcd = n => n >= 1001 ? .05 : n >= 501 ? .04 : n >= 201 ? .03 : n >= 100 ? .02 : 0;
+// nome no menu/abas das lojas: as R Center com o nome completo
+const lojaNomeMenu_ = l => ({ MATRIZ: 'R Center - Loja Matriz', MESSEJANA: 'R Center - Loja Messejana', EUSEBIO: 'R Center - Loja Eusébio' })[l.key] || l.nome;
 function derive() {
   const D = S.data; S.all = [];
   // líder com setores definidos (link de convite): vê só o quadro dos seus setores
   const meusSet = S.user && S.user.perfil !== 'ADMIN' && Array.isArray(S.user.setores) && S.user.setores.length ? S.user.setores.map(norm) : null;
   if (meusSet) (D.lojas || []).forEach(l => { const f = (l.setores || []).filter(x => meusSet.indexOf(norm(x.nome)) >= 0); if (f.length) l.setores = f; });
+  // ordem: as lojas R Center juntas (Matriz, Messejana, Eusébio) e depois o Torra e as demais
+  { const ORD = ['MATRIZ', 'MESSEJANA', 'EUSEBIO', 'TORRA']; const pos = k => { const i = ORD.indexOf(k); return i < 0 ? 99 : i; }; D.lojas = D.lojas.map((l, i) => [l, i]).sort((a, b) => pos(a[0].key) - pos(b[0].key) || a[1] - b[1]).map(x => x[0]); }
   registrarLojas_(D.lojas);
   D.lojas.forEach(l => {
     l.color = LC[l.key]; l.rows = [];
@@ -3898,7 +3902,7 @@ function updateShell() {
     <div class="sb-label">Visão geral</div>
     ${navItem('/inicio', ic('home'), 'Início')}
     <div class="sb-label">Lojas</div>
-    ${nl.filter(l => !isAdmLoja(l)).map(l => navItem('/loja/' + l.key, lojaDot_(l), l.nome, (l.nova ? '<span class="new">NOVA</span>' : '') + (l.st.vagas ? `<span class="cnt ${l.st.vagas > 5 ? 'hot' : ''}" title="Vagas abertas">${l.st.vagas}</span><span class="badge-mini"></span>` : ''))).join('')}
+    ${nl.filter(l => !isAdmLoja(l)).map(l => navItem('/loja/' + l.key, lojaDot_(l), lojaNomeMenu_(l), (l.nova ? '<span class="new">NOVA</span>' : '') + (l.st.vagas ? `<span class="cnt ${l.st.vagas > 5 ? 'hot' : ''}" title="Vagas abertas">${l.st.vagas}</span><span class="badge-mini"></span>` : ''))).join('')}
     ${nl.filter(isAdmLoja).map(l => navItem('/loja/' + l.key, `<span class="dot" style="background:linear-gradient(135deg,#fde68a,#f5c451 45%,#b8860b);color:#1a1204;font-size:11px">★</span>`, 'Administrativo', l.st.vagas ? `<span class="cnt">${l.st.vagas}</span>` : '')).join('')}
     ${isAdmin() && !nl.some(isAdmLoja) ? `<a class="nav" href="#" id="navAdm" title="Criar o quadro do administrativo"><span class="dot" style="background:linear-gradient(135deg,#fde68a,#f5c451 45%,#b8860b);color:#1a1204;font-size:11px">★</span><span class="lbl">Criar quadro ADM</span></a>` : ''}
     ${isAdmin() ? `<a class="nav" href="#" id="navNovaLoja" title="Criar nova loja"><span class="dot" style="background:transparent;border:1.5px dashed var(--border2);color:var(--muted)">+</span><span class="lbl">Nova loja</span></a>` : ''}

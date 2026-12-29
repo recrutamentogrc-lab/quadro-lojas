@@ -473,7 +473,7 @@ async function renderConvite(codigo) {
         <div class="field"><label>Login</label><input class="input" name="login" required autocomplete="username" placeholder="nome.sobrenome"></div>
         <div class="row2"><div class="field"><label>Senha</label><input class="input" name="senha" type="password" required autocomplete="new-password" placeholder="mín. 6 caracteres"></div><div class="field"><label>Repetir senha</label><input class="input" name="senha2" type="password" required autocomplete="new-password"></div></div>
         <div id="cvErr" class="badge b-bad hidden" style="display:flex;padding:10px 12px;margin-bottom:14px;white-space:normal"></div>
-        <button class="btn primary block" type="submit">Criar acesso e entrar</button>` : `<h2>Convite indisponível</h2><div class="badge b-bad" style="display:flex;padding:10px 12px;margin:10px 0 16px;white-space:normal">${h(erro)}</div><p class="muted">Peça um novo link ao RH.</p>`}
+        <button class="btn primary block" type="submit">Criar acesso e entrar</button>` : `<h2>Convite indisponível</h2><div class="badge b-bad" style="display:flex;padding:10px 12px;margin:10px 0 16px;white-space:normal">${h(COTA_RX_.test(String(erro)) ? 'Nosso sistema está passando por uma instabilidade e volta em breve. Tente novamente mais tarde.' : erro)}</div><p class="muted">${COTA_RX_.test(String(erro)) ? 'Pedimos desculpas pelo transtorno.' : 'Peça um novo link ao RH.'}</p>`}
         <p class="faint" style="font-size:12px;margin-top:22px;text-align:center">Já tem acesso? <a href="#" id="cvLogin" style="color:var(--accent);font-weight:600">Entrar</a></p>
       </form>
     </section>
@@ -1594,6 +1594,7 @@ async function renderTeste(codigo) {
   const M = $('#txM');
   const xp = () => { const e = $('#txXp'); if (e) e.innerHTML = st.ini ? `⭐ <b>${st.xp}</b> XP` : '🎯 Fase de testes'; };
   xp();
+  if (!info && COTA_RX_.test(String(erro))) { M.innerHTML = agForaDoAr_('O teste online'); return; }
   if (!info) { M.innerHTML = `<div class="fx-card tx-card"><div class="fx-card-h"><h2>Link indisponível</h2></div><div class="badge b-bad" style="display:flex;padding:10px 12px;white-space:normal">${h(erro)}</div><p class="muted">Peça um novo link ao RH.</p></div>`; return; }
   // 1) identificação
   const telaIni = () => {
@@ -1748,6 +1749,7 @@ async function renderAgenda(codigo) {
     <footer class="fx-rodape"><div class="fx-wrap">${img('grupo-r-center-branco.webp', 'Grupo R Center', 'fx-logo-sm')}<span>© ${new Date().getFullYear()} Grupo R Center · Indo além por você</span></div></footer>
   </div>`;
   const M = $('#agM');
+  if (!info && COTA_RX_.test(String(erro))) { M.innerHTML = agForaDoAr_(); return; }
   if (!info) { M.innerHTML = `<div class="fx-card tx-card"><div class="fx-card-h"><h2>Link indisponível</h2></div><div class="badge b-bad" style="display:flex;padding:10px 12px;white-space:normal">${h(erro)}</div><p class="muted">Peça um novo link ao RH.</p></div>`; return; }
   // campos da ficha (usados no agendamento e, se faltar, depois da confirmação)
   const cpfCampos = () => `<div class="row2"><div class="field"><label>Seu CPF <small class="muted">(do candidato)</small></label><input class="input" name="cpf" required inputmode="numeric" maxlength="14" autocomplete="off" value="${h(st.cpf ? cpfFmt(st.cpf) : '')}" placeholder="000.000.000-00"><small id="agCpf" class="fi-cpf"></small></div>
@@ -1868,6 +1870,7 @@ async function renderAgenda(codigo) {
         // a ficha vai primeiro (se tiver erro nos dados, o horário não é ocupado)
         if (fi && st.fichaOk !== fi.cpf) { const jf = await sendRaw_('fichaEnviar', { codigo: info.ficha, data: fi }); if (!jf || !jf.ok) throw new Error((jf && jf.error) || 'Não foi possível enviar a ficha.'); st.fichaOk = fi.cpf; salvar(); }
         const j = await sendRaw_('agendaMarcar', { codigo, data: d });
+        if (j && j.error && COTA_RX_.test(String(j.error))) { M.innerHTML = agForaDoAr_(); return; }
         if (!j || !j.ok) {
           if (j && j.ocupado) { await carregar(); sel.h = null; tela(); toast(j.error, true); return; }
           throw new Error((j && j.error) || 'Não foi possível agendar.');
@@ -1879,6 +1882,12 @@ async function renderAgenda(codigo) {
   tela();
 }
 
+// quando o servidor do Google está no limite do dia, o candidato vê um aviso amigável (e não a mensagem técnica)
+const AG_WHATS_RH_ = '';
+function agForaDoAr_(oque) {
+  const w = AG_WHATS_RH_ ? `<a class="btn primary" style="margin-top:12px" target="_blank" rel="noopener" href="https://wa.me/${AG_WHATS_RH_}?text=${encodeURIComponent('Olá! Tentei agendar minha entrevista pelo link, mas o sistema estava indisponível. Pode me ajudar a marcar um horário?')}">💬 Falar com o RH no WhatsApp</a>` : '';
+  return `<div class="fx-card tx-card" style="text-align:center"><div style="font-size:46px;line-height:1">⏳</div><div class="fx-card-h" style="justify-content:center"><h2>${oque ? 'Temporariamente indisponível' : 'Agendamento temporariamente indisponível'}</h2></div><p class="muted" style="font-size:15px;line-height:1.6">${oque ? h(oque) + ' está' : 'Nosso sistema de agendamento está'} passando por uma instabilidade e volta a funcionar em breve.<br>Por favor, tente novamente mais tarde${AG_WHATS_RH_ ? ' ou fale com o RH pelo WhatsApp' : ''}. Pedimos desculpas pelo transtorno.</p>${w}</div>`;
+}
 /* ---------------- AGENDA DE ENTREVISTAS: tela do RH ---------------- */
 const podeAgenda = () => !!(S.user && (isAdmin() || S.user.podeAgenda));
 // links oficiais por recrutador (página /agende-<nome> tem a foto e o título para o WhatsApp); se o código mudar, cai no link antigo automaticamente

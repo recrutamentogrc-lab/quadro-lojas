@@ -1922,7 +1922,7 @@ async function pgAgenda() {
       if (!prefOk && isAdmin() && j.recs.length > 1) { prefOk = true; (async () => { for (const r of j.recs) { if (r.rec === j.rec || rt !== S.rt) continue; try { agCacheGrava_(await api('agendaList', { rec: r.rec, de: sem, n: 7 }, { silent: true })); } catch (e) {} } })(); }
       const novos = (j.dias || []).filter(d => d.dia === f.dia && Object.values(d.s || {}).some(o => o && o.visto === false));
       if (novos.length && j.rec === j.meu.rec) { api('agendaVisto', { dias: novos.map(d => d.dia) }, { silent: true }).catch(() => {}); setTimeout(() => { novos.forEach(d => Object.values(d.s || {}).forEach(o => { if (o) o.visto = true; })); updateShell(); }, 4000); }
-    } catch (e) { if (!silent && meuSeq === seq) { if (!S.agenda) v.innerHTML = `<div class="card muted">${h(e.message)}</div>`; else toast(e.message, true); } }
+    } catch (e) { if (!silent && meuSeq === seq) { if (!S.agenda) v.innerHTML = COTA_RX_.test(String(e.message)) ? `<div class="card" style="text-align:center;padding:30px"><div style="font-size:42px">⏳</div><h3 style="margin:8px 0 4px">A agenda volta assim que o Google liberar o servidor</h3><p class="muted" style="margin:0">O servidor atingiu o limite de uso de hoje, então não dá para buscar as entrevistas agora. Nada foi perdido: tudo continua salvo e reaparece sozinho quando a cota voltar (em até 24h).</p></div>` : `<div class="card muted">${h(e.message)}</div>`; else toast(e.message, true); } }
   };
   S.agBuscar = buscar;
   const draw = () => {
@@ -2246,8 +2246,8 @@ function agRelPDF_(L, rotPer, rotRec, umRec) {
 }
 function agTroca_(d) { const A = S.agenda; if (!A) return; A.dias = A.dias.map(x => x.dia === d.dia ? d : x); agCacheGrava_(A); }
 // cache da agenda no aparelho (abre na hora e atualiza em segundo plano)
-function agCache_(rec, sem) { const c = ls.get('grc_agenda_c', {}) || {}; const k = Object.keys(c).find(x => x === (rec || '') + '|' + sem) || (!rec ? Object.keys(c).find(x => x.endsWith('|' + sem) && c[x].rec === c[x].meu.rec) : null); return k ? c[k] : null; }
-function agCacheGrava_(j) { if (!j || !j.dias || !j.dias.length) return; const c = ls.get('grc_agenda_c', {}) || {}; c[j.rec + '|' + j.dias[0].dia] = j; const ks = Object.keys(c); if (ks.length > 16) ks.slice(0, ks.length - 16).forEach(k => delete c[k]); ls.set('grc_agenda_c', c); }
+function agCache_(rec, sem) { const c = ls.get('grc_agc', {}) || {}; const k = Object.keys(c).find(x => x === (rec || '') + '|' + sem) || (!rec ? Object.keys(c).find(x => x.endsWith('|' + sem) && c[x].rec === c[x].meu.rec) : null); return k ? c[k] : null; }
+function agCacheGrava_(j) { if (!j || !j.dias || !j.dias.length) return; const c = ls.get('grc_agc', {}) || {}; c[j.rec + '|' + j.dias[0].dia] = j; const ks = Object.keys(c); if (ks.length > 16) ks.slice(0, ks.length - 16).forEach(k => delete c[k]); ls.set('grc_agc', c); }
 // gravação instantânea: muda na tela na hora e manda para o servidor em segundo plano
 function agSalvar_(payload, mut, done, ok, falha) {
   const A = S.agenda, D = A && A.dias.find(x => x.dia === payload.dia); if (!D) return;

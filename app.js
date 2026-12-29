@@ -10564,7 +10564,29 @@ const RADIOS_PAD_ = [
   { n: 'Saudade FM 99.7', u: 'https://playerservices.streamtheworld.com/api/livestream-redirect/SAUDADE_FMAAC.aac', e: '💛' },
   { n: 'Smooth Jazz Lounge', u: 'https://radio4.vip-radios.fm:18060/stream-128kmp3-SmoothJazzLounge', e: '🌙' }
 ];
-const RD = { a: null, cur: null, q: '', res: null, t: null };
+// playlists de artistas e de pop (rádios temáticas, tocam sem parar)
+const PLAYLISTS_ = [
+  { n: 'Britney Spears', e: '💋', u: 'https://streaming.exclusive.radio/er/britney/icecast.audio', g: 'd' },
+  { n: 'Lady Gaga', e: '🦄', u: 'https://nl4.mystreaming.net/er-app/ladygaga/icecast.audio', g: 'd' },
+  { n: 'Beyoncé', e: '🐝', u: 'https://stream.vagalume.fm/hls/1524166820939567/aac.m3u8', g: 'd' },
+  { n: 'Shakira', e: '💃', u: 'https://stream.vagalume.fm/hls/1618433857708722/aac.m3u8', g: 'd' },
+  { n: 'Rihanna', e: '☂️', u: 'https://stream.vagalume.fm/hls/1495655520843402/aac.m3u8', g: 'd' },
+  { n: 'Madonna', e: '👑', u: 'https://stream.vagalume.fm/hls/1524166883702216/aac.m3u8', g: 'd' },
+  { n: 'Katy Perry', e: '🍭', u: 'https://stream.vagalume.fm/hls/1495652324424489/aac.m3u8', g: 'd' },
+  { n: 'Taylor Swift', e: '💌', u: 'https://stream.vagalume.fm/hls/1618433809265385/aac.m3u8', g: 'd' },
+  { n: 'Adele', e: '🎙️', u: 'https://stream.vagalume.fm/hls/1524166942596130/aac.m3u8', g: 'd' },
+  { n: 'Pop Internacional', e: '🌟', u: 'https://stream.vagalume.fm/hls/14660050141766497579/aac.m3u8', g: 'p' },
+  { n: 'Top 50 Internacional', e: '🔥', u: 'https://stream.vagalume.fm/hls/1470170299760930/aac.m3u8', g: 'p' },
+  { n: 'Nostalgia anos 2000', e: '💿', u: 'https://stream.vagalume.fm/hls/1524081924608496/aac.m3u8', g: 'p' },
+  { n: 'Pop Anos 90', e: '📼', u: 'https://stream.vagalume.fm/hls/1478022035646498/aac.m3u8', g: 'p' },
+  { n: 'Dance Music', e: '🪩', u: 'https://stream.vagalume.fm/hls/1470161190169185/aac.m3u8', g: 'p' },
+  { n: 'Músicas Virais', e: '📱', u: 'https://stream.vagalume.fm/hls/1520610946872575/aac.m3u8', g: 'p' },
+  { n: 'Lançamentos', e: '🆕', u: 'https://stream.vagalume.fm/hls/1476469524740247/aac.m3u8', g: 'p' },
+  { n: 'Sexyback', e: '😎', u: 'https://stream.vagalume.fm/hls/1520623923815366/aac.m3u8', g: 'p' },
+  { n: 'Drag!', e: '👠', u: 'https://stream.vagalume.fm/hls/1527618221411704/aac.m3u8', g: 'p' }
+];
+const RD = { a: null, cur: null, q: '', res: null, t: null, tab: localStorage.getItem('grc_radio_tab') || 'pl', hls: null };
+const rdHlsLib_ = () => window.Hls ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
 const rdFavs_ = () => { try { return JSON.parse(localStorage.getItem('grc_radio_favs') || 'null') || RADIOS_PAD_; } catch (e) { return RADIOS_PAD_; } };
 const rdFavsSet_ = L => { try { localStorage.setItem('grc_radio_favs', JSON.stringify(L)); } catch (e) {} };
 function rdAudio_() {
@@ -10576,10 +10598,20 @@ function rdAudio_() {
 function rdToca_(st) {
   const a = rdAudio_();
   if (RD.cur && st && RD.cur.u === st.u && !a.paused) { a.pause(); return; }
-  if (st) { RD.cur = st; a.src = st.u; try { localStorage.setItem('grc_radio_ult', JSON.stringify(st)); } catch (e) {} }
+  if (st) { RD.cur = st; try { localStorage.setItem('grc_radio_ult', JSON.stringify(st)); } catch (e) {} }
   if (!RD.cur) return;
-  if (!st && !a.getAttribute('src')) a.src = RD.cur.u;
-  a.play().catch(() => toast('Não foi possível tocar esta rádio agora.', true));
+  const u = RD.cur.u, ehHls = /\.m3u8(\?|$)/.test(u);
+  const tocar = () => a.play().catch(() => toast('Não foi possível tocar agora. Tente outra.', true));
+  if (st || !a.dataset.u || a.dataset.u !== u) {
+    if (RD.hls) { try { RD.hls.destroy(); } catch (e) {} RD.hls = null; }
+    a.dataset.u = u;
+    if (ehHls && !(a.canPlayType('application/vnd.apple.mpegurl'))) {
+      rdHlsLib_().then(() => { if (a.dataset.u !== u) return; RD.hls = new Hls(); RD.hls.loadSource(u); RD.hls.attachMedia(a); RD.hls.on(Hls.Events.MANIFEST_PARSED, tocar); }).catch(() => toast('Não foi possível carregar o player.', true));
+      rdPinta_(); return;
+    }
+    a.src = u;
+  }
+  tocar();
   rdPinta_();
 }
 function rdBusca_(q) {
@@ -10600,8 +10632,8 @@ function rdPinta_() {
   if (!w.dataset.ok) {
     w.dataset.ok = '1';
     w.innerHTML = `<button class="btn ghost icon rd-btn" id="rdBtn" title="Rádio">📻<i class="rd-eq"><b></b><b></b><b></b></i></button><div class="rd-panel" id="rdPanel"></div>`;
-    $('#rdBtn', w).onclick = e => { e.stopPropagation(); w.classList.toggle('open'); if (w.classList.contains('open')) { const i = $('#rdQ', w); if (i) setTimeout(() => i.focus(), 50); } };
-    document.addEventListener('click', e => { if (!e.target.closest('#radioW')) w.classList.remove('open'); });
+    $('#rdBtn', w).onclick = e => { e.stopPropagation(); w.classList.toggle('open'); };
+    document.addEventListener('click', e => { if (e.target.isConnected && !e.target.closest('#radioW')) w.classList.remove('open'); });
   }
   w.classList.toggle('on', !!tocando);
   const favs = rdFavs_(), ehFav = st => favs.some(f => f.u === st.u);
@@ -10612,12 +10644,16 @@ function rdPinta_() {
     <div class="rd-now"><span class="rd-cap">${RD.cur ? (RD.cur.e || '📻') : '📻'}</span><div><small>${tocando ? (carregando ? 'Conectando…' : 'Tocando agora') : RD.cur ? 'Pausado' : 'Escolha uma rádio'}</small><b>${h(RD.cur ? RD.cur.n : 'Rádio do Aleff')}</b></div>
       <button class="rd-pp" id="rdPP" ${RD.cur ? '' : 'disabled'}>${tocando ? '⏸' : '▶'}</button></div>
     <input type="range" class="rd-vol" id="rdVol" min="0" max="1" step="0.05" value="${a ? a.volume : Number(localStorage.getItem('grc_radio_vol') || .6)}" title="Volume">
+    <div class="rd-tabs"><button class="${RD.tab === 'pl' ? 'on' : ''}" data-rtab="pl">🎤 Playlists</button><button class="${RD.tab === 'radio' ? 'on' : ''}" data-rtab="radio">📻 Rádios</button></div>
+    ${RD.tab === 'pl' ? ['d', 'p'].map(g => `<div class="rd-sub">${g === 'd' ? '👑 Divas' : '🌟 Pop'}</div><div class="rd-pls">${PLAYLISTS_.filter(x => x.g === g).map(x => `<button class="rd-pl ${RD.cur && RD.cur.u === x.u ? 'cur' : ''}" data-pl="${h(x.u)}"><span>${x.e}</span><b>${h(x.n)}</b>${RD.cur && RD.cur.u === x.u && tocando ? '<i class="rd-eq on"><b></b><b></b><b></b></i>' : ''}</button>`).join('')}</div>`).join('') : `
     <div class="input-icon search rd-q">${ic('search')}<input class="input" id="rdQ" placeholder="Buscar qualquer rádio…" value="${h(RD.q)}" autocomplete="off"></div>
     <div class="rd-sub">${RD.res ? (RD.res.length ? 'Resultados' : 'Nenhuma rádio encontrada') : '⭐ Favoritas'}</div>
-    <div class="rd-list">${lista.map(item).join('')}</div>`;
+    <div class="rd-list">${lista.map(item).join('')}</div>`}`;
   $('#rdPP', p).onclick = () => { const au = rdAudio_(); if (!au.paused) au.pause(); else rdToca_(); };
   $('#rdVol', p).oninput = e => { const au = rdAudio_(); au.volume = Number(e.target.value); localStorage.setItem('grc_radio_vol', e.target.value); };
-  const q = $('#rdQ', p); q.oninput = () => rdBusca_(q.value); if (foco) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  const q = $('#rdQ', p); if (q) { q.oninput = () => rdBusca_(q.value); if (foco) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+  $$('[data-rtab]', p).forEach(b => b.onclick = e => { e.stopPropagation(); RD.tab = b.dataset.rtab; localStorage.setItem('grc_radio_tab', RD.tab); rdPinta_(); });
+  $$('[data-pl]', p).forEach(b => b.onclick = () => rdToca_(PLAYLISTS_.find(x => x.u === b.dataset.pl)));
   $$('[data-u]', p).forEach(b => b.onclick = () => rdToca_(lista.find(x => x.u === b.dataset.u)));
   $$('[data-fav]', p).forEach(b => b.onclick = e => { e.stopPropagation(); const st = lista.find(x => x.u === b.dataset.fav); let L = rdFavs_(); L = L.some(f => f.u === st.u) ? L.filter(f => f.u !== st.u) : L.concat([st]); rdFavsSet_(L); rdPinta_(); });
 }

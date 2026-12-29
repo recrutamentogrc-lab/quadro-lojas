@@ -1983,7 +1983,7 @@ async function pgAgenda() {
   };
   draw();
   await buscar();
-  const iv = setInterval(() => { if (rt !== S.rt || !document.body.contains(v)) return clearInterval(iv); if (!$('.overlay') && document.visibilityState === 'visible') buscar(true); }, 15000);
+  const iv = setInterval(() => { if (rt !== S.rt || !document.body.contains(v)) return clearInterval(iv); if (!$('.overlay') && document.visibilityState === 'visible') buscar(true); }, 45000);
 }
 // ---------------- RELATÓRIO DA AGENDA (marcadas, realizadas, faltas, canceladas…) ----------------
 const AG_REL_ST_ = { realizada: 'Realizada', faltou: 'Faltou', cancelado: 'Cancelada', pend: 'Sem registro', fut: 'A realizar' };
@@ -10618,12 +10618,26 @@ const YT_PL_ = [
 const ytApi_ = () => window.YT && YT.Player ? Promise.resolve() : (RD.ytP || (RD.ytP = new Promise(ok => { const prev = window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady = () => { if (prev) try { prev(); } catch (e) {} ok(); }; const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(sc); })));
 const ytTocando_ = () => RD.modo === 'yt' && RD.yt && RD.yt.getPlayerState && RD.yt.getPlayerState() === 1;
 const ytTitulo_ = () => { try { return (RD.yt.getVideoData() || {}).title || ''; } catch (e) { return ''; } };
+// busca de música (o servidor procura no YouTube); a lista de resultados vira a fila do ⏭
+function ytBusca_(q) {
+  clearTimeout(RD.ytT); RD.ytQ = q;
+  if (q.trim().length < 2) { RD.ytRes = null; rdPinta_(); return; }
+  RD.ytT = setTimeout(async () => {
+    RD.ytRes = 'carregando'; rdPinta_();
+    try { const j = await api('ytBusca', { q: q.trim() }, { silent: true }); if (RD.ytQ === q) RD.ytRes = j.itens || []; }
+    catch (e) { RD.ytRes = []; toast(e.message, true); }
+    rdPinta_();
+  }, 650);
+}
 function ytMini_() {
   let m = document.getElementById('ytMini');
   if (!m) {
     m = document.createElement('div'); m.id = 'ytMini'; m.className = 'yt-mini';
-    m.innerHTML = `<div class="yt-h"><span>🎤</span><b id="ytT">Carregando…</b><button id="ytX" title="Fechar a playlist">✕</button></div><div class="yt-v"><div id="ytP"></div></div>`;
+    m.innerHTML = `<div class="yt-h"><span>🎤</span><b id="ytT">Carregando…</b><button id="ytMin" title="Minimizar / mostrar o vídeo">–</button><button id="ytX" title="Fechar a playlist">✕</button></div><div class="yt-v"><div id="ytP"></div></div>`;
     document.body.appendChild(m);
+    if (localStorage.getItem('grc_yt_min') === '1') m.classList.add('min');
+    m.querySelector('#ytMin').onclick = () => { m.classList.toggle('min'); localStorage.setItem('grc_yt_min', m.classList.contains('min') ? '1' : '0'); m.querySelector('#ytMin').textContent = m.classList.contains('min') ? '▢' : '–'; };
+    m.querySelector('#ytMin').textContent = m.classList.contains('min') ? '▢' : '–';
     m.querySelector('#ytX').onclick = () => { try { RD.yt.stopVideo(); } catch (e) {} m.classList.remove('on'); RD.modo = ''; rdPinta_(); };
   }
   return m;
@@ -10635,21 +10649,23 @@ function ytToca_(pl) {
   const m = ytMini_(); m.classList.add('on');
   ytApi_().then(() => {
     const vol = Math.round(Number(localStorage.getItem('grc_radio_vol') || .6) * 100);
+    const carrega = pp => { if (pp.ids) pp.ids.length && RD.yt.loadPlaylist(pp.ids, pp.i || 0); else RD.yt.loadPlaylist({ list: pp.l, listType: 'playlist', index: 0 }); };
     if (!RD.yt) {
       RD.yt = new YT.Player('ytP', {
         width: 260, height: 146,
-        playerVars: { listType: 'playlist', list: pl.l, autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+        playerVars: pl.ids ? { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 } : { listType: 'playlist', list: pl.l, autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
         events: {
-          onReady: e => { e.target.setVolume(vol); e.target.playVideo(); },
+          onReady: e => { e.target.setVolume(vol); if (pl.ids) carrega(pl); else e.target.playVideo(); },
           onStateChange: e => {
             if (e.data === 1 && RD.ytCfg) { RD.ytCfg = false; try { e.target.setShuffle(!!RD.alea); e.target.setLoop(!!RD.rep); } catch (er) {} }
             const t = document.getElementById('ytT'); if (t) t.textContent = ytTitulo_() || RD.ytCur.n;
+            try { RD.ytVid = (RD.yt.getVideoData() || {}).video_id; } catch (er) {}
             rdPinta_();
           },
           onError: () => setTimeout(() => { try { RD.yt.nextVideo(); } catch (e) {} }, 800)
         }
       });
-    } else { RD.yt.loadPlaylist({ list: pl.l, listType: 'playlist', index: 0 }); RD.yt.setVolume(vol); }
+    } else { carrega(pl); RD.yt.setVolume(vol); }
     rdPinta_();
   });
   rdPinta_();
@@ -10735,14 +10751,14 @@ function rdPinta_() {
   const favs = rdFavs_(), ehFav = st => favs.some(f => f.u === st.u);
   const item = st => `<div class="rd-it ${RD.cur && RD.cur.u === st.u ? 'cur' : ''}"><button class="rd-play" data-u="${h(st.u)}"><span class="rd-e">${st.e || '📻'}</span><b>${h(st.n)}</b>${st.p && st.p !== 'BR' ? `<small>${h(st.p)}</small>` : ''}${RD.cur && RD.cur.u === st.u && tocando ? '<i class="rd-eq on"><b></b><b></b><b></b></i>' : ''}</button><button class="rd-fav ${ehFav(st) ? 'on' : ''}" data-fav="${h(st.u)}" title="${ehFav(st) ? 'Tirar dos favoritos' : 'Favoritar'}">${ehFav(st) ? '★' : '☆'}</button></div>`;
   const lista = RD.res ? RD.res : favs;
-  const p = $('#rdPanel', w), foco = document.activeElement && document.activeElement.id === 'rdQ';
+  const p = $('#rdPanel', w), foco = document.activeElement && document.activeElement.id === 'rdQ', focoY = document.activeElement && document.activeElement.id === 'ytQ';
   p.innerHTML = `
     <div class="rd-now"><span class="rd-cap">${yt ? RD.ytCur.e : RD.cur ? (RD.cur.e || '📻') : '📻'}</span><div><small>${yt ? h(RD.ytCur.n) + (tocando ? ' · tocando' : ' · pausado') : tocando ? (carregando ? 'Conectando…' : 'Tocando agora') : RD.cur ? 'Pausado' : 'Escolha uma playlist'}</small><b>${h(yt ? (ytTitulo_() || 'Carregando…') : RD.cur ? RD.cur.n : 'Rádio do Aleff')}</b></div>
       </div>
     <div class="rd-ctl"><button data-rc="ant" title="${yt ? 'Música anterior' : 'Rádio anterior'}" ${temAlgo ? '' : 'disabled'}>⏮</button><button class="rd-pp" id="rdPP" ${temAlgo ? '' : 'disabled'} title="Tocar / pausar">${tocando ? '⏸' : '▶'}</button><button data-rc="prox" title="${yt ? 'Próxima música' : 'Próxima rádio'}" ${temAlgo ? '' : 'disabled'}>⏭</button><button data-rc="alea" class="${RD.alea ? 'on' : ''}" title="Aleatório">🔀</button><button data-rc="rep" class="${RD.rep ? 'on' : ''}" title="Repetir a playlist / reconectar a rádio se cair">🔁</button></div>
     <input type="range" class="rd-vol" id="rdVol" min="0" max="1" step="0.05" value="${a ? a.volume : Number(localStorage.getItem('grc_radio_vol') || .6)}" title="Volume">
     <div class="rd-tabs"><button class="${RD.tab === 'pl' ? 'on' : ''}" data-rtab="pl">🎤 Playlists</button><button class="${RD.tab === 'radio' ? 'on' : ''}" data-rtab="radio">📻 Rádios</button></div>
-    ${RD.tab === 'pl' ? `<div class="rd-dica">⏮ ⏭ pulam a música · as playlists vêm do YouTube</div>` + ['d', 'n', 'q'].map(g => `<div class="rd-sub">${g === 'd' ? '👑 Divas internacionais' : g === 'n' ? '💚 Divas nacionais' : '👠 Drags'}</div><div class="rd-pls">${YT_PL_.filter(x => x.g === g).map(x => `<button class="rd-pl ${yt && RD.ytCur.l === x.l ? 'cur' : ''}" data-yt="${h(x.l)}"><span>${x.e}</span><b>${h(x.n)}</b>${yt && RD.ytCur.l === x.l && tocando ? '<i class="rd-eq on"><b></b><b></b><b></b></i>' : ''}</button>`).join('')}</div>`).join('') : `
+    ${RD.tab === 'pl' ? `<div class="input-icon search rd-q">${ic('search')}<input class="input" id="ytQ" placeholder="Buscar música ou artista…" value="${h(RD.ytQ || '')}" autocomplete="off"></div>` + (RD.ytRes ? (RD.ytRes === 'carregando' ? '<div class="rd-dica">🔎 Procurando…</div>' : `<div class="rd-sub">Resultados <button class="rd-lmp" id="ytLmp">limpar</button></div><div class="rd-list">${RD.ytRes.length ? RD.ytRes.map((x, i) => `<button class="rd-play rd-yr ${yt && RD.ytVid === x.id ? 'cur' : ''}" data-yr="${i}"><span class="rd-e">🎵</span><span class="rd-yt"><b>${h(x.t)}</b><small>${h(x.a)} · ${h(x.d)}</small></span></button>`).join('') : '<div class="rd-dica">Nada encontrado</div>'}</div>`) : `<div class="rd-dica">⏮ ⏭ pulam a música · as playlists vêm do YouTube</div>` + ['d', 'n', 'q'].map(g => `<div class="rd-sub">${g === 'd' ? '👑 Divas internacionais' : g === 'n' ? '💚 Divas nacionais' : '👠 Drags'}</div><div class="rd-pls">${YT_PL_.filter(x => x.g === g).map(x => `<button class="rd-pl ${yt && RD.ytCur.l === x.l ? 'cur' : ''}" data-yt="${h(x.l)}"><span>${x.e}</span><b>${h(x.n)}</b>${yt && RD.ytCur.l === x.l && tocando ? '<i class="rd-eq on"><b></b><b></b><b></b></i>' : ''}</button>`).join('')}</div>`).join('')) : `
     <div class="rd-sub">🎙️ Rádios das divas (ao vivo)</div><div class="rd-pls">${PLAYLISTS_.map(x => `<button class="rd-pl ${!yt && RD.cur && RD.cur.u === x.u ? 'cur' : ''}" data-pl="${h(x.u)}"><span>${x.e}</span><b>${h(x.n)}</b>${!yt && RD.cur && RD.cur.u === x.u && tocando ? '<i class="rd-eq on"><b></b><b></b><b></b></i>' : ''}</button>`).join('')}</div>
     <div class="input-icon search rd-q">${ic('search')}<input class="input" id="rdQ" placeholder="Buscar qualquer rádio…" value="${h(RD.q)}" autocomplete="off"></div>
     <div class="rd-sub">${RD.res ? (RD.res.length ? 'Resultados' : 'Nenhuma rádio encontrada') : '⭐ Favoritas'}</div>
@@ -10750,6 +10766,9 @@ function rdPinta_() {
   $('#rdPP', p).onclick = () => { if (yt) { try { tocando ? RD.yt.pauseVideo() : RD.yt.playVideo(); } catch (e) {} return; } const au = rdAudio_(); if (!au.paused) au.pause(); else rdToca_(); };
   $('#rdVol', p).oninput = e => { const au = rdAudio_(); au.volume = Number(e.target.value); localStorage.setItem('grc_radio_vol', e.target.value); try { RD.yt && RD.yt.setVolume(Math.round(Number(e.target.value) * 100)); } catch (er) {} };
   $$('[data-yt]', p).forEach(b => b.onclick = () => ytToca_(YT_PL_.find(x => x.l === b.dataset.yt)));
+  const yq = $('#ytQ', p); if (yq) { yq.oninput = () => ytBusca_(yq.value); if (focoY) { yq.focus(); yq.setSelectionRange(yq.value.length, yq.value.length); } }
+  const yl = $('#ytLmp', p); if (yl) yl.onclick = e => { e.stopPropagation(); RD.ytQ = ''; RD.ytRes = null; rdPinta_(); };
+  $$('[data-yr]', p).forEach(b => b.onclick = () => { const L = RD.ytRes, i = +b.dataset.yr; RD.ytVid = L[i].id; ytToca_({ n: 'Busca: ' + RD.ytQ, e: '🔎', ids: L.map(x => x.id), i, l: 'busca' }); });
   const q = $('#rdQ', p); if (q) { q.oninput = () => rdBusca_(q.value); if (foco) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
   $$('[data-rc]', p).forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.rc; if (k === 'alea') { RD.alea = !RD.alea; localStorage.setItem('grc_radio_alea', RD.alea ? '1' : ''); try { yt && RD.yt.setShuffle(RD.alea); } catch (er) {} rdPinta_(); } else if (k === 'rep') { RD.rep = !RD.rep; localStorage.setItem('grc_radio_rep', RD.rep ? '1' : '0'); try { yt && RD.yt.setLoop(RD.rep); } catch (er) {} rdPinta_(); } else rdPula_(k === 'prox' ? 1 : -1); });
   $$('[data-rtab]', p).forEach(b => b.onclick = e => { e.stopPropagation(); RD.tab = b.dataset.rtab; localStorage.setItem('grc_radio_tab', RD.tab); rdPinta_(); });

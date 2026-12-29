@@ -1938,6 +1938,7 @@ async function pgAgenda() {
       <span class="spacer"></span>
       <button class="btn" id="arSala" title="Criar agora uma sala do Google Meet para um candidato, em qualquer horário">🎥 Sala na hora</button>
       ${meu || isAdmin() ? `<button class="btn ghost" id="arCfg" title="Duração das entrevistas e horários da agenda">⚙️ Horários</button>` : ''}
+      ${isAdmin() ? `<button class="btn ghost" id="arAgs" title="Abrir ou excluir a agenda de cada recrutador">👥 Agendas</button>` : ''}
       ${meu ? `<button class="btn ${A.sab ? '' : 'ghost'}" id="arSab" title="Liga ou desliga os horários de sábado (09h–12h e 13h–16h) no link do candidato">${A.sab ? ic('check') + ' Sábado ativo' : ic('calendar') + ' Atender aos sábados'}</button>` : ''}
       ${meu ? `<button class="btn primary" id="arLink">${ic('share')} Mandar link ao candidato</button>` : `<span class="badge">Agenda de ${h((A.recs.find(r => r.rec === A.rec) || {}).nome || '')}</span>${A.outro ? `<button class="btn primary" id="arLinkO" title="Link de agendamento deste recrutador">${ic('share')} Link de ${h(String(A.outro.nome || '').split(' - ')[0].split(' ')[0])}</button>` : ''}`}
     </div>
@@ -1963,6 +1964,7 @@ async function pgAgenda() {
     $('#arRef').onclick = e => run(e.currentTarget, () => buscar());
     $('#arRel').onclick = () => openAgendaRelatorio();
     if ($('#arCfg')) $('#arCfg').onclick = () => openAgendaCfg(A, () => buscar());
+    if ($('#arAgs')) $('#arAgs').onclick = () => openAgendasRec(() => buscar());
     $('#arSala').onclick = () => openSalaNaHora(A, D.dia, () => draw());
     if ($('#arLem')) $('#arLem').onclick = () => openAgendaLembrete(A.rec, D.dia, Object.keys(D.s || {}).sort());
     agBuscaBind_(A, ir);
@@ -2001,6 +2003,27 @@ function agRelConta_(L) {
   return { total: L.length, rea, fal, can: n('cancelado'), pend: n('pend'), fut: n('fut'), link: L.filter(x => x.link).length, rem: L.filter(x => x.remarcada).length, comp: rea + fal ? Math.round(rea / (rea + fal) * 100) : null };
 }
 // configuração da própria agenda: duração e horários, valendo a partir de uma data (o que já está marcado não muda)
+// abrir / excluir a agenda de cada recrutador (só administradores)
+function openAgendasRec(done) {
+  modal({
+    title: 'Agendas dos recrutadores', icon: 'calendar',
+    body: `<p class="muted" style="margin-top:0">Ligue quem atende entrevistas. Quem estiver desligado some da agenda e do "Ver agenda de", mas continua com os outros acessos.</p><div id="agsL"><div class="sk" style="height:160px"></div></div>`,
+    foot: `<button class="btn" data-close>Fechar</button>`,
+    onMount: m => {
+      let todos = [];
+      const draw = () => {
+        $('#agsL', m.el).innerHTML = todos.map(t => `<label class="ags-it"><span>${avatar(t.nome, '', 'sm soft')}<b>${h(t.nome)}</b></span><span class="ags-st ${t.aberta ? 'on' : ''}">${t.aberta ? '✅ Agenda aberta' : '⛔ Sem agenda'}</span><input type="checkbox" class="ags-sw" data-r="${h(t.rec)}" ${t.aberta ? 'checked' : ''}></label>`).join('') || '<div class="muted">Ninguém com acesso à agenda.</div>';
+        $$('.ags-sw', m.el).forEach(c => c.onchange = async () => {
+          const t = todos.find(x => x.rec === c.dataset.r); if (!t) return;
+          t.aberta = c.checked; draw();
+          try { const j = await api('agendaCfg', { op: 'agendas', sem: todos.filter(x => !x.aberta).map(x => x.rec) }); todos = j.todos || todos; draw(); toast(`Agenda de ${t.nome.split(' ')[0]} ${t.aberta ? 'aberta' : 'excluída'}`); if (done) done(); }
+          catch (e) { t.aberta = !c.checked; draw(); toast(e.message, true); }
+        });
+      };
+      api('agendaCfg', { op: 'agendas' }).then(j => { todos = j.todos || []; draw(); }).catch(e => { $('#agsL', m.el).innerHTML = `<div class="muted">${h(e.message)}</div>`; });
+    }
+  });
+}
 function openAgendaCfg(A, done) {
   const hoje = new Date().toLocaleDateString('sv-SE'), amanha = agSomaF_(hoje, 1);
   const nomeRec = (((A.recs || []).find(r => r.rec === A.rec) || A.meu || {}).nome || '').split(' - ')[0];

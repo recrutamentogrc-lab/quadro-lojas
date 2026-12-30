@@ -616,6 +616,13 @@ function compartilharFicha_(c, titulo) {
   const url = fichaUrl_(c), txt = `Olá! Para darmos andamento ao seu processo seletivo${titulo ? ' (' + titulo + ')' : ''} no ${cfgv('empresa', CFG.EMPRESA || 'Grupo R Center')}, preencha seus dados neste link: ${url}`;
   window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
 }
+// ficha: mostra junto a contratação da pessoa (pelo CPF) e atalho para as entrevistas na agenda
+function fiContrHTML_(x) {
+  const K = S.ck || {}, c = S.data && contrDe_(x.cpf, x.nome);
+  const ag = `<button class="btn sm ghost" data-fiag="${h(x.nome)}">📅 Ver entrevistas na agenda</button>`;
+  if (!c) return `<div class="fi-c fi-ct"><span>Contratação</span><b class="faint" style="font-weight:600">Ainda não foi contratado(a)</b><div class="fi-ct-a">${ag}</div></div>`;
+  return `<div class="fi-c fi-ct"><span>Contratação</span><div><b>${h(LOJA_NOMES[c._loja] || c[K.loja] || '')} · ${h(c[K.funcao] || '')}${c[K.setor] ? ' · ' + h(c[K.setor]) : ''}</b><small class="muted">Admissão ${h(c[K.data] || '-')} · ${h(c[K.status] || '')}${cpfDig_(c.CPF) ? '' : ' · sem CPF na contratação'}</small></div><div class="fi-ct-a">${typeof chkStatus === 'function' && c._chk ? chkStatus(c) : ''}<button class="btn sm" data-fict="${c.row}">📄 Abrir contratação</button>${ag}</div></div>`;
+}
 async function pgFichas() {
   setTitle('Fichas de candidatos', 'Dados enviados pelos candidatos pelo link');
   const v = $('#view'), f = getF('fichas');
@@ -664,6 +671,7 @@ async function pgFichas() {
           <div class="fi-c"><span>Fardamento</span><b>Blusa ${h(x.blusa)} · Calça ${h(x.calca)} · Bota ${h(x.bota)}</b></div>
           ${x.tel ? `<div class="fi-c"><span>WhatsApp</span><b><a href="https://wa.me/55${h(String(x.tel).replace(/^55(?=\d{10,11}$)/, ''))}" target="_blank" rel="noopener" style="color:var(--accent)">${h(telFmt(x.tel))}</a></b></div>` : ''}
           <div class="fi-c fi-conf"><span>Conferência</span><div class="fi-segs">${ckSeg(x, 'esc', 'Escavador')}${ckSeg(x, 'sub', 'SUB')}</div>${x.esc || x.sub ? `<small class="faint">${x.esc ? 'Escavador: ' + h(ckQuem(x, 'esc')) : ''}${x.esc && x.sub ? ' · ' : ''}${x.sub ? 'SUB: ' + h(ckQuem(x, 'sub')) : ''}</small>` : ''}</div>
+          ${fiContrHTML_(x)}
           <div class="fi-acts fi-mob"><button class="btn sm" data-cpfar="${h(x.id)}">${ic('copy')} Copiar com fardamento</button><button class="btn sm ghost" data-del="${h(x.id)}" style="color:var(--bad)">${ic('trash')} Apagar</button></div>
         </div>
       </details>`).join('')}</div>`
@@ -688,6 +696,8 @@ async function pgFichas() {
     $$('.fi-row').forEach(d => d.ontoggle = () => { if (d.open) { S.fiAberta = d.dataset.fid; $$('.fi-row[open]').forEach(o => { if (o !== d) o.open = false; }); } else if (S.fiAberta === d.dataset.fid) S.fiAberta = null; });
     const por = id => (fichasCache_().fichas || []).find(x => x.id === id);
     $$('[data-cpall]').forEach(b => b.onclick = () => copiar_(fichaTexto_(por(b.dataset.cpall)), 'Dados copiados. É só colar no WhatsApp.'));
+    $$('[data-fict]').forEach(b => b.onclick = e => { e.preventDefault(); const c = ((S.data.contratacoes || {}).rows || []).find(r => r.row === +b.dataset.fict); if (c) openContr(c); });
+    $$('[data-fiag]').forEach(b => b.onclick = e => { e.preventDefault(); agBuscaQ_ = b.dataset.fiag; location.hash = '#/agenda'; });
     $$('[data-cpfar]').forEach(b => b.onclick = () => copiar_(fichaTexto_(por(b.dataset.cpfar), true), 'Dados copiados. É só colar no WhatsApp.'));
     // marca Escavador / SUB (na tela na hora; servidor em segundo plano)
     const marca = async (id, campo, valor, neg) => {
@@ -2123,6 +2133,7 @@ function agBuscaBind_(A, ir) {
   let t = null;
   inp.oninput = () => { clearTimeout(t); t = setTimeout(mostra, 250); };
   inp.onfocus = () => { if (inp.value.trim().length >= 2) mostra(); else carregar().catch(() => {}); };
+  if (agBuscaQ_ && agBuscaQ_.trim().length >= 2 && S.agBuscaAuto !== agBuscaQ_) { S.agBuscaAuto = agBuscaQ_; setTimeout(mostra, 300); } // veio da ficha: já mostra as entrevistas da pessoa
   inp.onkeydown = e => { if (e.key === 'Escape') { inp.value = ''; agBuscaQ_ = ''; fecha(); } };
   if (!window.__agBuscaDoc) { window.__agBuscaDoc = 1; document.addEventListener('mousedown', e => { const b = $('#arQR'); if (b && !e.target.closest('.ar-busca')) b.classList.add('hidden'); }); }
 }
@@ -10548,7 +10559,18 @@ const LOCAL = {
  * NOVA CONTRATAÇÃO / EDIÇÃO — setor e função em lista pelas vagas da loja
  * ===================================================================== */
 // ficha que o candidato preencheu, encontrada pelo nome (a mais recente)
-function fichaDe_(nome) {
+// CPF: só dígitos + validação dos dígitos verificadores
+const cpfDig_ = c => String(c || '').replace(/\D/g, '');
+function cpfValido_(c) { c = cpfDig_(c); if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false; const dv = n => { let s = 0; for (let i = 0; i < n; i++) s += +c[i] * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; }; return dv(9) === +c[9] && dv(10) === +c[10]; }
+// contratação da pessoa: pelo CPF primeiro, depois pelo nome (a mais recente que não foi excluída)
+function contrDe_(cpf, nome) {
+  const K = S.ck || {}, L = ((S.data && S.data.contratacoes) || {}).rows || [], c = cpfDig_(cpf);
+  let m = c.length === 11 ? L.filter(r => cpfDig_(r.CPF) === c) : [];
+  if (!m.length && nome) m = L.filter(r => norm(r[K.colab]) === norm(nome));
+  return m.sort((a, b) => (b._data ? b._data.getTime() : 0) - (a._data ? a._data.getTime() : 0))[0] || null;
+}
+function fichaDe_(nome, cpf) {
+  const c = cpfDig_(cpf); if (c.length === 11) { const f = ((fichasCache_() || {}).fichas || []).filter(x => cpfDig_(x.cpf) === c).sort((a, b) => (b.em || 0) - (a.em || 0))[0]; if (f) return f; }
   const L = ((fichasCache_() || {}).fichas || []), n = norm(nome); if (!n) return null;
   const tk = n.split(/\s+/).filter(Boolean), pri = tk[0], ult = tk[tk.length - 1];
   const exata = L.filter(x => norm(x.nome) === n);
@@ -10567,17 +10589,18 @@ function ctFichaHTML_(x) {
       ${tel ? `<div class="ctf-i"><span>💬 WhatsApp</span><b><a href="https://wa.me/55${h(tel)}" target="_blank" rel="noopener">${h(telFmt(x.tel))}</a></b></div>` : ''}
       ${it('👕', 'Fardamento', `Blusa ${x.blusa || '-'} · Calça ${x.calca || '-'} · Bota ${x.bota || '-'}`)}
     </div>
-    <div class="ctf-a"><button class="btn sm" data-ctall="0">${ic('copy')} Copiar dados</button><button class="btn sm" data-ctall="1">${ic('copy')} Copiar com fardamento</button><a class="btn sm ghost" href="#/fichas" data-ctver>Ver nas fichas</a></div>
+    <div class="ctf-a"><button class="btn sm" data-ctall="0">${ic('copy')} Copiar dados</button><button class="btn sm" data-ctall="1">${ic('copy')} Copiar com fardamento</button><a class="btn sm ghost" href="#/fichas" data-ctver>Ver nas fichas</a><a class="btn sm ghost" href="#/agenda" data-ctag>📅 Ver entrevistas</a></div>
   </div>`;
 }
-function ctFichaMonta_(m, nome) {
+function ctFichaMonta_(m, nome, cpf) {
   const box = $('#ctFicha', m.el); if (!box) return;
   const pinta = () => {
-    const b = $('#ctFicha', m.el); if (!b) return; const x = fichaDe_(nome);
+    const b = $('#ctFicha', m.el); if (!b) return; const x = fichaDe_(nome, cpf);
     b.innerHTML = ctFichaHTML_(x);
     $$('[data-ctcp]', b).forEach(e => e.onclick = () => copiar_(e.dataset.ctcp));
     $$('[data-ctall]', b).forEach(e => e.onclick = () => copiar_(fichaTexto_(x, e.dataset.ctall === '1'), 'Dados copiados. É só colar no WhatsApp.'));
     const v = $('[data-ctver]', b); if (v && x) v.onclick = () => { S.fiAberta = x.id; m.close(); };
+    const ag = $('[data-ctag]', b); if (ag) ag.onclick = () => { agBuscaQ_ = nome; S.agBuscaAuto = ''; m.close(); };
   };
   if (fichasCache_()) pinta(); else box.innerHTML = '<div class="sk" style="height:90px;border-radius:16px;margin-bottom:12px"></div>';
   api('fichasList', {}, { silent: true }).then(j => { fichasSet_(j); pinta(); }).catch(() => { if (!fichasCache_()) box.innerHTML = ''; });
@@ -10821,6 +10844,7 @@ function openContr(r) {
     const dis = ed && (edQ || k !== K.status) ? '' : 'disabled';
     if (k === K.data) return `<div class="field"><label>${h(k)}</label><input class="input" type="date" data-k="${h(k)}" value="${r ? brToISO(val) : isoD(new Date())}" ${dis}></div>`;
     if (k === K.loja) return `<div class="field"><label>${h(k)}</label><select class="input" data-k="${h(k)}" ${dis}>${novo ? '<option value="">Selecione a loja</option>' : ''}${uniq([...lojasOpc, val]).filter(Boolean).map(x => `<option ${x === val ? 'selected' : ''}>${h(x)}</option>`).join('')}</select></div>`;
+    if (k === 'CPF') { const fi = r && !cpfDig_(val) ? fichaDe_(r[K.colab]) : null, v0 = cpfDig_(val) || (fi ? cpfDig_(fi.cpf) : ''); return `<div class="field"><label>CPF ${novo ? '<span style="color:var(--bad)">*</span>' : ''} <span class="faint" style="font-weight:500" id="cpfDica">${fi && v0 ? '· preenchido pela ficha' : '· identifica a pessoa'}</span></label><input class="input" data-k="CPF" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" value="${h(v0 ? cpfFmt(v0) : '')}" ${ed ? '' : 'readonly'}></div>`; }
     if (k === K.colab) return `<div class="field"><label>${h(k)}</label><input class="input" data-k="${h(k)}" value="${h(val || '')}" ${ed ? '' : 'readonly'} placeholder="NOME COMPLETO"></div>`;
     if (novo && (k === K.setor || k === K.funcao)) return `<div class="field"><label>${h(k)} <span class="faint" style="font-weight:500">${k === K.setor ? '· setores da loja' : '· vagas do setor'}</span></label><select class="input" data-k="${h(k)}" data-dep="${k === K.setor ? 'setor' : 'funcao'}"><option value="">Selecione a loja primeiro</option></select></div>`;
     if (k === K.setor || k === K.funcao) return `<div class="field"><label>${h(k)}</label><input class="input" data-k="${h(k)}" value="${h(val || '')}" ${ed ? '' : 'readonly'} list="${k === K.funcao ? 'dlCF' : 'dlCS'}"></div>`;
@@ -10828,7 +10852,8 @@ function openContr(r) {
     if (o.length && o.length <= 25) return `<div class="field"><label>${h(k)}</label><select class="input" data-k="${h(k)}" ${dis}>${novo ? '<option value=""></option>' : ''}${uniq([...o, val]).filter(x => x !== '' || !r).map(x => `<option ${x === val ? 'selected' : ''}>${h(x)}</option>`).join('')}</select></div>`;
     return `<div class="field"><label>${h(k)}</label><input class="input" data-k="${h(k)}" value="${h(val || '')}" ${ed ? '' : 'readonly'}></div>`;
   };
-  const hdr = C.header.filter(k => !/^COL\d+$/.test(k) && (r || k !== K.status) && k !== K.envio);
+  const hdr0 = C.header.filter(k => !/^COL\d+$/.test(k) && (r || k !== K.status) && k !== K.envio && k !== 'CPF');
+  const hdr = hdr0.slice(0, 3).concat(['CPF'], hdr0.slice(3)); // CPF logo depois do nome
   modal({
     title: r ? h(r[K.colab]) : 'Nova contratação', icon: 'userplus', wide: true,
     body: `<div class="ckp" id="ckp"></div>${r && podeFichas() ? '<div id="ctFicha"></div>' : ''}<div class="row2">${hdr.map(field).join('')}</div>
@@ -10837,7 +10862,12 @@ function openContr(r) {
       ${novo ? `<div class="card mt" style="background:var(--surface2);padding:14px${edQ ? '' : ';display:none'}"><div class="field" style="margin:0"><label>${ic('swap')} Vaga do quadro que será preenchida</label><select class="input" id="ncV"></select><div class="muted" style="font-size:12px;margin-top:6px" id="ncHint"></div></div></div>` : ''}`,
     foot: ed ? `${edQ && r && r._pend && lojaBy(r._loja) ? `<button class="btn" data-a="aloc" style="margin-right:auto">${ic('swap')} Alocar no quadro</button><button class="btn ghost" data-a="alocM" title="Escolher a vaga manualmente">Escolher vaga</button>` : ''}${edQ && r && !r._deslig ? `<button class="btn danger" data-a="desl">${ic('door')} Desligado</button>` : ''}${edQ && r && S.ck.status ? `<button class="btn danger ghost" data-a="exc" title="Desistiu na contratação">${ic('trash')} Excluir</button>` : ''}${podeEnviarDP(r) ? `<button class="btn ok" data-a="edp" title="Registrar a admissão no sistema do DP">${ic('share')} Enviar ao DP</button>` : r && K.envio && /ENVIADO/.test(envioDP(r)) ? `<span class="badge b-ok" style="align-self:center">${ic('check')} Enviado ao DP</span>` : ''}<button class="btn" data-close>Cancelar</button><button class="btn primary" data-a="ok">Salvar</button>` : '<button class="btn" data-close>Fechar</button>',
     onMount: m => {
-      if (r && podeFichas()) ctFichaMonta_(m, r[K.colab]);
+      if (r && podeFichas()) ctFichaMonta_(m, r[K.colab], cpfDig_(r.CPF));
+      const cpfI = $('[data-k="CPF"]', m.el);
+      if (cpfI) cpfI.oninput = () => { const d = cpfDig_(cpfI.value).slice(0, 11); cpfI.value = d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/(\d{3})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3-$4'); cpfI.classList.toggle('inv', d.length === 11 && !cpfValido_(d)); };
+      // novo: ao digitar o nome, puxa CPF e fardamento da ficha que o candidato preencheu
+      const nomeI = $(`[data-k="${CSS.escape(K.colab)}"]`, m.el);
+      if (novo && nomeI && cpfI) nomeI.addEventListener('change', () => { const fi = fichaDe_(nomeI.value); if (!fi) return; if (!cpfDig_(cpfI.value)) { cpfI.value = cpfFmt(fi.cpf); $('#cpfDica', m.el).textContent = '· preenchido pela ficha'; } [['BLUSA', fi.blusa], ['CALÇA', fi.calca], ['BOTA', fi.bota]].forEach(([k, v]) => { const e = $(`[data-k="${k}"]`, m.el); if (e && !e.value && v) e.value = v; }); toast('Dados puxados da ficha do candidato'); });
       const a = $('[data-a=aloc]', m.el); if (a) a.onclick = () => { m.close(); openAlocar(r); }; const am = $('[data-a=alocM]', m.el); if (am) am.onclick = () => { m.close(); openAlocar(r, true); };
       const dsl = $('[data-a=desl]', m.el); if (dsl) dsl.onclick = () => { m.close(); openMarcarDesl([r]); };
       const exc = $('[data-a=exc]', m.el); if (exc) exc.onclick = () => { m.close(); openExcluirContr([r]); };
@@ -10909,6 +10939,8 @@ function openContr(r) {
         if (ok) ok.onclick = e => run(e.currentTarget, async () => {
           const data = {}; $$('[data-k]', m.el).forEach(i => { let v = i.value; if (v === '__outro') v = ''; if (i.dataset.k !== K.data) v = v.trim(); if (i.dataset.k === K.colab || i.dataset.k === K.funcao || i.dataset.k === K.setor) v = v.toUpperCase(); data[i.dataset.k] = v; });
           if (!data[K.colab]) throw new Error('Informe o colaborador');
+          if ('CPF' in data) { data.CPF = cpfDig_(data.CPF); if (novo && !data.CPF) throw new Error('Informe o CPF do colaborador (obrigatório para identificar a pessoa).'); if (data.CPF && !cpfValido_(data.CPF)) throw new Error('CPF inválido. Confira os números.'); }
+          if (data.CPF) { const dup = (S.data.contratacoes.rows || []).find(x => x !== r && cpfDig_(x.CPF) === data.CPF && !x._deslig); if (dup) throw new Error(`Já existe uma contratação ativa com este CPF: ${dup[K.colab]} (admissão ${dup[K.data] || '-'}). Abra a que já existe.`); }
           if (novo && !data[K.loja]) throw new Error('Selecione a loja');
           if (!r) { const lk = lojaKey(data[K.loja]), dn = parseISO(data[K.data]) || parseBR(data[K.data]), ja = (S.data.contratacoes.rows || []).find(x => norm(x[K.colab]) === norm(data[K.colab]) && x._loja === lk && (!x._data || !dn || Math.abs(x._data - dn) <= 60 * 864e5)); if (ja) throw new Error(`${data[K.colab]} já tem contratação lançada nesta loja (${ja[K.data] || 'sem data'}). Abra a existente para editar.`); }
           if (r) { await api('saveContratacao', { row: r.row, expectNome: r[K.colab], data }); m.close(); toast('Contratação atualizada'); }
@@ -11445,7 +11477,7 @@ async function openCruzar(btn) {
   const K = S.ck, rows = (S.data.contratacoes.rows || []).filter(r => r[K.colab]);
   // 1) duplicadas: mesmo nome + mesma loja com até 60 dias de diferença
   const dia = r => r._data ? r._data.getTime() : null, grupos = {};
-  rows.forEach(r => { const k = norm(r[K.colab]) + '|' + (r._loja || norm(r[K.loja])); (grupos[k] = grupos[k] || []).push(r); });
+  rows.forEach(r => { const c = cpfDig_(r.CPF), k = c.length === 11 ? 'cpf' + c : norm(r[K.colab]) + '|' + (r._loja || norm(r[K.loja])); (grupos[k] = grupos[k] || []).push(r); });
   const dups = [];
   Object.values(grupos).forEach(g => {
     if (g.length < 2) return;

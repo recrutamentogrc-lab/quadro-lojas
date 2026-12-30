@@ -385,3 +385,16 @@ html.site-desk .tn-menu .tn-em{transition:transform .28s cubic-bezier(.34,1.56,.
 .fi-ct>div:first-of-type b{display:block}
 .fi-ct small{display:block;font-size:12px}
 .fi-ct-a{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+/* janela única da pessoa: abas Contratação · Ficha · Entrevistas */
+.p360-tabs{display:flex;gap:4px;padding:4px;background:rgba(21,23,35,.06);border-radius:99px;margin:0 0 14px;position:sticky;top:-2px;z-index:3;backdrop-filter:blur(10px)}
+.p360-tabs button{flex:1;border:0;background:transparent;border-radius:99px;padding:9px 12px;font:inherit;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;transition:.15s}
+.p360-tabs button.on{background:#fff;color:var(--accent);box-shadow:0 1px 5px rgba(21,23,35,.14)}
+:root:not([data-theme="light"]) .p360-tabs button.on{background:var(--surface)}
+.p360-vazio{text-align:center;padding:30px 16px;color:var(--muted);font-size:14px;line-height:1.6}
+.p360-lista{display:flex;flex-direction:column;gap:6px}
+.p360-it{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.p360-it>div{flex:1;min-width:0}
+.p360-it b{display:block;font-size:13.5px}
+.p360-it small{display:block;font-size:12px;color:var(--muted)}
+.p360-ic{font-size:20px}
+[data-p3p]{min-height:380px}

@@ -1,1 +1,1 @@
-versao: CPF nas contratacoes e ficha unificada (2026-12-30)
+versao: janela unica da pessoa (2026-12-30)

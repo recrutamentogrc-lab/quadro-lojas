@@ -619,9 +619,9 @@ function compartilharFicha_(c, titulo) {
 // ficha: mostra junto a contratação da pessoa (pelo CPF) e atalho para as entrevistas na agenda
 function fiContrHTML_(x) {
   const K = S.ck || {}, c = S.data && contrDe_(x.cpf, x.nome);
-  const ag = `<button class="btn sm ghost" data-fiag="${h(x.nome)}">📅 Ver entrevistas na agenda</button>`;
+  const ag = `<button class="btn sm primary" data-fip="${h(x.id)}">🗂️ Abrir tudo da pessoa</button>`;
   if (!c) return `<div class="fi-c fi-ct"><span>Contratação</span><b class="faint" style="font-weight:600">Ainda não foi contratado(a)</b><div class="fi-ct-a">${ag}</div></div>`;
-  return `<div class="fi-c fi-ct"><span>Contratação</span><div><b>${h(LOJA_NOMES[c._loja] || c[K.loja] || '')} · ${h(c[K.funcao] || '')}${c[K.setor] ? ' · ' + h(c[K.setor]) : ''}</b><small class="muted">Admissão ${h(c[K.data] || '-')} · ${h(c[K.status] || '')}${cpfDig_(c.CPF) ? '' : ' · sem CPF na contratação'}</small></div><div class="fi-ct-a">${typeof chkStatus === 'function' && c._chk ? chkStatus(c) : ''}<button class="btn sm" data-fict="${c.row}">📄 Abrir contratação</button>${ag}</div></div>`;
+  return `<div class="fi-c fi-ct"><span>Contratação</span><div><b>${h(LOJA_NOMES[c._loja] || c[K.loja] || '')} · ${h(c[K.funcao] || '')}${c[K.setor] ? ' · ' + h(c[K.setor]) : ''}</b><small class="muted">Admissão ${h(c[K.data] || '-')} · ${h(c[K.status] || '')}${cpfDig_(c.CPF) ? '' : ' · sem CPF na contratação'}</small></div><div class="fi-ct-a">${typeof chkStatus === 'function' && c._chk ? chkStatus(c) : ''}${ag}</div></div>`;
 }
 async function pgFichas() {
   setTitle('Fichas de candidatos', 'Dados enviados pelos candidatos pelo link');
@@ -696,8 +696,7 @@ async function pgFichas() {
     $$('.fi-row').forEach(d => d.ontoggle = () => { if (d.open) { S.fiAberta = d.dataset.fid; $$('.fi-row[open]').forEach(o => { if (o !== d) o.open = false; }); } else if (S.fiAberta === d.dataset.fid) S.fiAberta = null; });
     const por = id => (fichasCache_().fichas || []).find(x => x.id === id);
     $$('[data-cpall]').forEach(b => b.onclick = () => copiar_(fichaTexto_(por(b.dataset.cpall)), 'Dados copiados. É só colar no WhatsApp.'));
-    $$('[data-fict]').forEach(b => b.onclick = e => { e.preventDefault(); const c = ((S.data.contratacoes || {}).rows || []).find(r => r.row === +b.dataset.fict); if (c) openContr(c); });
-    $$('[data-fiag]').forEach(b => b.onclick = e => { e.preventDefault(); agBuscaQ_ = b.dataset.fiag; location.hash = '#/agenda'; });
+    $$('[data-fip]').forEach(b => b.onclick = e => { e.preventDefault(); const x = por(b.dataset.fip); if (x) openPessoa_(x); });
     $$('[data-cpfar]').forEach(b => b.onclick = () => copiar_(fichaTexto_(por(b.dataset.cpfar), true), 'Dados copiados. É só colar no WhatsApp.'));
     // marca Escavador / SUB (na tela na hora; servidor em segundo plano)
     const marca = async (id, campo, valor, neg) => {
@@ -10832,7 +10831,55 @@ function rdPinta_() {
   $$('[data-fav]', p).forEach(b => b.onclick = e => { e.stopPropagation(); const st = lista.find(x => x.u === b.dataset.fav); let L = rdFavs_(); L = L.some(f => f.u === st.u) ? L.filter(f => f.u !== st.u) : L.concat([st]); rdFavsSet_(L); rdPinta_(); });
 }
 setInterval(() => { const w = document.getElementById('radioW'); if (w && !w.dataset.ok) { if (!RD.cur) { try { RD.cur = JSON.parse(localStorage.getItem('grc_radio_ult') || 'null'); } catch (e) {} } rdPinta_(); } }, 1500);
-function openContr(r) {
+/* ===== FICHA ÚNICA DA PESSOA: contratação, ficha e entrevistas na mesma janela (abas) ===== */
+function p360Ficha_(x) {
+  if (!x) return `<div class="p360-vazio">📄 Nenhuma ficha encontrada para esta pessoa.<br><small>A ficha é localizada pelo CPF ou pelo nome.</small></div>`;
+  return ctFichaHTML_(x).replace(/<div class="ctf-a">[\s\S]*?<\/div>\s*<\/div>$/, `<div class="ctf-a"><button class="btn sm" data-ctall="0">${ic('copy')} Copiar dados</button><button class="btn sm" data-ctall="1">${ic('copy')} Copiar com fardamento</button></div></div>`);
+}
+async function p360Entrevistas_(box, nome, tel) {
+  if (!podeAgenda()) { box.innerHTML = '<div class="p360-vazio">Sem acesso à agenda.</div>'; return; }
+  box.innerHTML = '<div class="sk" style="height:120px;border-radius:14px"></div>';
+  const hoje = new Date().toLocaleDateString('sv-SE');
+  try {
+    if (!agBuscaD_ || Date.now() - agBuscaEm_ > 120000) { const j = await api('agendaRelatorio', { de: agSomaF_(hoje, -120), ate: agSomaF_(hoje, 30), rec: '' }, { silent: true }); agBuscaD_ = agRelLinhas_(j); agBuscaEm_ = Date.now(); }
+    const n = norm(nome), t = String(tel || '').replace(/\D/g, '').slice(-8);
+    const L = agBuscaD_.filter(x => norm(x.nome) === n || (n.length > 8 && norm(x.nome).includes(n)) || (t.length === 8 && String(x.tel || '').replace(/\D/g, '').endsWith(t))).sort((a, b) => (b.dia + b.h).localeCompare(a.dia + a.h));
+    const bd = { realizada: 'b-ok', faltou: 'b-bad', cancelado: '', pend: 'b-warn', fut: 'b-info', marcado: 'b-info' };
+    box.innerHTML = L.length ? `<div class="p360-lista">${L.map(x => `<div class="p360-it"><span class="p360-ic">📅</span><div><b>${h(x.dia.split('-').reverse().join('/'))} às ${h(x.h)}</b><small>${x.vaga ? h(x.vaga) + ' · ' : ''}${x.recNome ? h(String(x.recNome).split(' - ')[0]) : ''}${x.remarcada ? ' · remarcada' : ''}</small></div><span class="badge ${bd[x.st] || ''}">${h(AG_REL_ST_[x.st] || x.st)}</span></div>`).join('')}</div>` : '<div class="p360-vazio">📅 Nenhuma entrevista encontrada nos últimos 4 meses.</div>';
+  } catch (e) { box.innerHTML = `<div class="p360-vazio">${h(e.message)}</div>`; }
+}
+function p360Contr_(c) {
+  const K = S.ck || {};
+  if (!c) return `<div class="p360-vazio">📋 Esta pessoa ainda não tem contratação lançada.</div>`;
+  return `<div class="ctf"><div class="ctf-h"><b>📋 Contratação</b><small>${h(c[K.status] || '')}</small><span class="ctf-cks">${c._chk ? chkStatus(c) : ''}</span></div><div class="ctf-g">
+    <div class="ctf-i"><span>🏪 Loja</span><b>${h(LOJA_NOMES[c._loja] || c[K.loja] || '-')}</b></div><div class="ctf-i"><span>💼 Função</span><b>${h(c[K.funcao] || '-')}</b></div>
+    <div class="ctf-i"><span>🧩 Setor</span><b>${h(c[K.setor] || '-')}</b></div><div class="ctf-i"><span>🗓️ Admissão</span><b>${h(c[K.data] || '-')}</b></div>
+    <div class="ctf-i"><span>📝 Contrato</span><b>${h(c[K.contrato] || '-')}</b></div><div class="ctf-i"><span>🩺 ASO</span><b>${h(c[K.aso] || '-')}</b></div></div></div>`;
+}
+// liga as abas da janela (o conteúdo de cada aba é montado só quando abre)
+function p360Abas_(m, o) {
+  const abas = $$('[data-p3]', m.el), panes = $$('[data-p3p]', m.el), feitos = {};
+  const abre = k => {
+    abas.forEach(a => a.classList.toggle('on', a.dataset.p3 === k)); panes.forEach(p => p.hidden = p.dataset.p3p !== k);
+    const f = $('.modal-f', m.el); if (f) f.style.display = k === 'ct' && o.ctForm ? '' : 'none';
+    if (feitos[k]) return; feitos[k] = 1;
+    const p = $(`[data-p3p="${k}"]`, m.el);
+    if (k === 'fi') { const pinta = () => { const x = fichaDe_(o.nome, o.cpf); p.innerHTML = p360Ficha_(x); $$('[data-ctcp]', p).forEach(e => e.onclick = () => copiar_(e.dataset.ctcp)); $$('[data-ctall]', p).forEach(e => e.onclick = () => copiar_(fichaTexto_(x, e.dataset.ctall === '1'), 'Dados copiados. É só colar no WhatsApp.')); }; pinta(); if (podeFichas()) api('fichasList', {}, { silent: true }).then(j => { fichasSet_(j); pinta(); }).catch(() => {}); }
+    if (k === 'ag') { const x = fichaDe_(o.nome, o.cpf); p360Entrevistas_(p, o.nome, x && x.tel); }
+    if (k === 'ct' && !o.ctForm) p.innerHTML = p360Contr_(o.contr);
+  };
+  abas.forEach(a => a.onclick = () => abre(a.dataset.p3));
+  abre(o.aba || 'ct');
+}
+const p360Barra_ = (temFicha) => `<div class="p360-tabs"><button data-p3="ct">📋 Contratação</button>${temFicha ? '<button data-p3="fi">📄 Ficha</button>' : ''}<button data-p3="ag">📅 Entrevistas</button></div>`;
+// pela ficha (com ou sem contratação): mesma janela de abas
+function openPessoa_(x) {
+  const c = contrDe_(x.cpf, x.nome);
+  if (c) return openContr(c, 'fi');
+  modal({ title: h(x.nome), icon: 'users', wide: true, body: p360Barra_(true) + '<div data-p3p="ct"></div><div data-p3p="fi" hidden></div><div data-p3p="ag" hidden></div>', foot: '<button class="btn" data-close>Fechar</button>',
+    onMount: m => p360Abas_(m, { nome: x.nome, cpf: x.cpf, contr: null, aba: 'fi' }) });
+}
+function openContr(r, aba) {
   const C = S.data.contratacoes, K = S.ck, op = C.opcoes || {};
   const ed = canContr(r ? r._loja : null), edQ = canEdit(r ? r._loja : null);
   const novo = !r;
@@ -10856,13 +10903,13 @@ function openContr(r) {
   const hdr = hdr0.slice(0, 3).concat(['CPF'], hdr0.slice(3)); // CPF logo depois do nome
   modal({
     title: r ? h(r[K.colab]) : 'Nova contratação', icon: 'userplus', wide: true,
-    body: `<div class="ckp" id="ckp"></div>${r && podeFichas() ? '<div id="ctFicha"></div>' : ''}<div class="row2">${hdr.map(field).join('')}</div>
+    body: `${r ? p360Barra_(podeFichas()) + '<div data-p3p="ct">' : ''}<div class="ckp" id="ckp"></div><div class="row2">${hdr.map(field).join('')}</div>
       <datalist id="dlCF">${allFuncoes().map(x => `<option value="${h(x)}">`).join('')}</datalist>
       <datalist id="dlCS">${uniq(S.all.map(x => x.setor)).map(x => `<option value="${h(x)}">`).join('')}</datalist>
-      ${novo ? `<div class="card mt" style="background:var(--surface2);padding:14px${edQ ? '' : ';display:none'}"><div class="field" style="margin:0"><label>${ic('swap')} Vaga do quadro que será preenchida</label><select class="input" id="ncV"></select><div class="muted" style="font-size:12px;margin-top:6px" id="ncHint"></div></div></div>` : ''}`,
+      ${novo ? `<div class="card mt" style="background:var(--surface2);padding:14px${edQ ? '' : ';display:none'}"><div class="field" style="margin:0"><label>${ic('swap')} Vaga do quadro que será preenchida</label><select class="input" id="ncV"></select><div class="muted" style="font-size:12px;margin-top:6px" id="ncHint"></div></div></div>` : ''}${r ? `</div><div data-p3p="fi" hidden></div><div data-p3p="ag" hidden></div>` : ''}`,
     foot: ed ? `${edQ && r && r._pend && lojaBy(r._loja) ? `<button class="btn" data-a="aloc" style="margin-right:auto">${ic('swap')} Alocar no quadro</button><button class="btn ghost" data-a="alocM" title="Escolher a vaga manualmente">Escolher vaga</button>` : ''}${edQ && r && !r._deslig ? `<button class="btn danger" data-a="desl">${ic('door')} Desligado</button>` : ''}${edQ && r && S.ck.status ? `<button class="btn danger ghost" data-a="exc" title="Desistiu na contratação">${ic('trash')} Excluir</button>` : ''}${podeEnviarDP(r) ? `<button class="btn ok" data-a="edp" title="Registrar a admissão no sistema do DP">${ic('share')} Enviar ao DP</button>` : r && K.envio && /ENVIADO/.test(envioDP(r)) ? `<span class="badge b-ok" style="align-self:center">${ic('check')} Enviado ao DP</span>` : ''}<button class="btn" data-close>Cancelar</button><button class="btn primary" data-a="ok">Salvar</button>` : '<button class="btn" data-close>Fechar</button>',
     onMount: m => {
-      if (r && podeFichas()) ctFichaMonta_(m, r[K.colab], cpfDig_(r.CPF));
+      if (r) p360Abas_(m, { nome: r[K.colab], cpf: cpfDig_(r.CPF), contr: r, ctForm: true, aba: aba || 'ct' });
       const cpfI = $('[data-k="CPF"]', m.el);
       if (cpfI) cpfI.oninput = () => { const d = cpfDig_(cpfI.value).slice(0, 11); cpfI.value = d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/(\d{3})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3-$4'); cpfI.classList.toggle('inv', d.length === 11 && !cpfValido_(d)); };
       // novo: ao digitar o nome, puxa CPF e fardamento da ficha que o candidato preencheu

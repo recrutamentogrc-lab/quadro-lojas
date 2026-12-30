@@ -3762,6 +3762,9 @@ function derive() {
   S.pendRows = {};
   (D.pendentes || []).forEach(p => { const pl = p.payload || {}; if (pl.loja && pl.row) S.pendRows[pl.loja + '|' + pl.row] = p; });
   S.desl = new Set((D.desligados || []).map(d => norm(d.nome)));
+  // data do desligamento mais recente de cada nome: quem saiu e foi recontratado só conta como desligado se a saída for DEPOIS da nova admissão
+  S.deslData = {}; (D.desligados || []).forEach(d => { const k = norm(d.nome), t = (parseISO(String(d.data || '').slice(0, 10)) || parseBR(d.data) || new Date(0)).getTime(); if (!(k in S.deslData) || t > S.deslData[k]) S.deslData[k] = t; });
+  S.saiuDepois = (nome, adm) => { const t = S.deslData[norm(nome)]; if (t == null) return false; return !adm || t >= adm.getTime(); };
   // SLA
   S.all.forEach(r => { r.sla = r.vagaAberta || r.vagaFutura ? slaInfo(r) : null; });
   S.slaEst = S.all.filter(r => r.vagaAberta && r.sla && r.sla.st === 'est').length;
@@ -3778,7 +3781,7 @@ function derive() {
     r._deslig = /DESLIG/.test(norm(r[S.ck.status]));
     r._pend = !/ALOCAD/.test(norm(r[S.ck.status])) && !r._deslig;
     r._data = parseBR(r[S.ck.data]);
-    r._consta = r._pend && S.desl.has(norm(r[S.ck.colab]));
+    r._consta = r._pend && S.saiuDepois(r[S.ck.colab], r._data);
     r._noQuadro = !!S.nomesQuadro && S.nomesQuadro.has(norm(r[S.ck.colab]));
     r._chk = chkSteps(r); r._chkOk = r._chk.filter(x => x.ok).length;
     r._falta = r._chk.find(x => !x.ok) || null;
@@ -3803,7 +3806,7 @@ function derive() {
     else if (e._d90 != null && e._d90 >= 0) { e._prox = '90'; e._dias = e._d90; e._data = e.venc90; }
     else { e._prox = ''; e._dias = null; }
     e._exp = e._prox !== '';
-    e._deslig = S.desl.has(norm(e.nome));
+    e._deslig = S.saiuDepois(e.nome, parseBR(e.admissao));
     if (e._deslig) { e._exp = false; }
   });
 }
@@ -10377,12 +10380,14 @@ function openExcluirContr(lista, done) {
   const K = S.ck; lista = lista.filter(Boolean);
   if (!K.status) return toast('A planilha de contratações não tem a coluna de status', true);
   const noQuadro = r => { const l = lojaBy(r._loja); if (!l || !r[K.colab]) return []; const n = norm(r[K.colab]); const out = []; l.setores.forEach(s => s.linhas.forEach(x => { if (x.nome && norm(x.nome) === n) out.push(Object.assign({}, x, { loja: l.key, setor: s.nome })); })); return out; };
-  const itens = lista.map(r => ({ r, pos: noQuadro(r) }));
+  // duplicata: se outra contratação ativa da mesma pessoa continua, a posição dela no quadro é da que fica (não mexe)
+  const fica = r => (S.data.contratacoes.rows || []).some(y => y !== r && lista.indexOf(y) < 0 && norm(y[K.colab]) === norm(r[K.colab]) && !/EXCLU|DESLIG/.test(norm(y[K.status])));
+  const itens = lista.map(r => ({ r, pos: fica(r) ? [] : noQuadro(r), dup: fica(r) }));
   const nPos = itens.reduce((a, i) => a + i.pos.length, 0);
   modal({
     title: `Excluir ${lista.length} contratação(ões)`, icon: 'trash',
     body: `<p class="muted" style="margin-top:0">Use quando a pessoa <b>desistiu na contratação</b>. Ela some do sistema e <b>não entra nos desligamentos</b>. Na planilha, a linha fica com o status <b>Excluído</b>, só como registro.${K.envio && lista.some(r => /ENVIADO/.test(envioDP(r))) ? ' A admissão já enviada ao DP também é <b>excluída da Central</b>.' : ''}</p>
-      <div class="alist" style="max-height:240px;margin-bottom:12px">${itens.map(({ r, pos }) => `<div class="aitem">${avatar(r[K.colab], '', 'sm soft')}<div><b>${h(r[K.colab])}</b><span>${h(r[K.funcao] || '')} · ${h(LOJA_NOMES[r._loja] || r[K.loja] || '')} · ${h(r[K.data] || '')}</span>${pos.length ? `<span style="display:block;color:var(--warn);margin-top:2px">${ic('alert')} Está no quadro: ${pos.map(p => h(p.setor + ' · ' + p.funcao)).join(', ')}</span>` : ''}</div></div>`).join('')}</div>
+      <div class="alist" style="max-height:240px;margin-bottom:12px">${itens.map(({ r, pos, dup }) => `<div class="aitem">${avatar(r[K.colab], '', 'sm soft')}<div><b>${h(r[K.colab])}</b>${dup ? ' <span class="badge b-info">duplicata · o quadro e a outra contratação não mudam</span>' : ''}<span>${h(r[K.funcao] || '')} · ${h(LOJA_NOMES[r._loja] || r[K.loja] || '')} · ${h(r[K.data] || '')}</span>${pos.length ? `<span style="display:block;color:var(--warn);margin-top:2px">${ic('alert')} Está no quadro: ${pos.map(p => h(p.setor + ' · ' + p.funcao)).join(', ')}</span>` : ''}</div></div>`).join('')}</div>
       <div class="row2"><div class="field"><label>Motivo da desistência *</label><select class="input" id="exM"><option value="">Selecione</option>${MOTIVOS_DESIST.map(t => `<option>${h(t)}</option>`).join('')}</select></div><div class="field"><label>Observação</label><input class="input" id="exO" placeholder="Detalhe, se houver"></div></div>
       ${nPos ? `<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="exQ" checked> Tirar do quadro também (${nPos} posição(ões) voltam a ficar vagas)</label>` : ''}`,
     foot: `<button class="btn" data-close>Cancelar</button><button class="btn danger" id="exOk">${ic('trash')} Excluir</button>`,
